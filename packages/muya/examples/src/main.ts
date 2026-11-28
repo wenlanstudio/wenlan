@@ -9,7 +9,6 @@ import {
     FootnoteTool,
     fr,
     ImageEditTool,
-    ImageResizeBar,
     ImageToolBar,
     InlineFormatToolbar,
     ja,
@@ -62,7 +61,6 @@ Muya.use(FootnoteTool);
 Muya.use(InlineFormatToolbar);
 Muya.use(ImageEditTool, { imagePathPicker, imageAction });
 Muya.use(ImageToolBar);
-Muya.use(ImageResizeBar);
 Muya.use(CodeBlockLanguageSelector);
 Muya.use(LinkTools, {
     jumpClick: (linkInfo: { href?: string } | null) => {
