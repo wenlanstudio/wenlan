@@ -1,11 +1,12 @@
-import type { ILexOption } from './types';
 import type { Token } from 'marked';
+import type { StructToken } from '../columns/syntax';
+import type { ILexOption } from './types';
 import { Marked } from 'marked';
 import { markedHighlight } from 'marked-highlight';
 import Prism from 'prismjs';
-import { diagramLangs } from '../diagram/fence';
 import { transformColumnTokens } from '../columns/syntax';
-import type { StructToken } from '../columns/syntax';
+import { diagramLangs } from '../diagram/fence';
+import { transformAliasToOrigin } from '../prism/loadLanguage';
 import cjkEmStrongExtension from './extensions/cjkEmStrong';
 import emojiExtension from './extensions/emoji';
 import footnoteExtension from './extensions/footnote';
@@ -28,12 +29,15 @@ function highlight(code: string, lang: string) {
     if (DIAGRAM_TYPE.includes(lang))
         return code;
 
-    const grammar = Prism.languages[lang];
+    // ```hive and friends have no prismjs grammar of their own — they alias to
+    // a base one in utils/prism (kept in lockstep with md2slides HLJS_ALIASES).
+    const [origin] = transformAliasToOrigin([lang]);
+    const grammar = Prism.languages[origin];
     if (!grammar) {
         console.warn(`Unable to find grammar for "${lang}".`);
         return code;
     }
-    return Prism.highlight(code, grammar, lang);
+    return Prism.highlight(code, grammar, origin);
 }
 
 export function getHighlightHtml(src: string, options: ILexOption = {}) {

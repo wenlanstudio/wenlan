@@ -8,21 +8,36 @@ const prism = Prism;
 window.Prism = Prism;
 import('prismjs/plugins/keep-markup/prism-keep-markup');
 
-// prismjs ships C++ without a `c++`/`h++` alias, so fenced blocks tagged
-// ```c++ never resolve to the cpp grammar and stay unhighlighted (#2910).
-// Add each alias only once — `components.languages` is a shared singleton and
-// this module may be evaluated more than once (tests, HMR); pushing duplicates
-// makes prism's dependency loader throw "c++ cannot be alias for both cpp and
-// cpp".
-if (languages.cpp) {
-    const existing = languages.cpp.alias;
-    const alias = Array.isArray(existing) ? [...existing] : existing ? [existing] : [];
-    for (const name of ['c++', 'h++']) {
+// prismjs resolves a fence language to its grammar through `components`
+// aliases, and its dependency loader resolves them too — so
+// `loadLanguage('hive')` actually loads the base grammar. `components.languages`
+// is a shared singleton and this module may be evaluated more than once
+// (tests, HMR): add each alias only once — pushing duplicates makes the loader
+// throw "c++ cannot be alias for both cpp and cpp".
+function ensurePrismAliases(base: string, names: string[]) {
+    const lang = (languages as Record<string, { alias?: string | string[] } | undefined>)[base];
+    if (!lang)
+        return;
+    const alias = Array.isArray(lang.alias) ? [...lang.alias] : lang.alias ? [lang.alias] : [];
+    for (const name of names) {
         if (!alias.includes(name))
             alias.push(name);
     }
-    languages.cpp.alias = alias;
+    lang.alias = alias;
 }
+
+// prismjs ships C++ without a `c++`/`h++` alias, so fenced blocks tagged
+// ```c++ never resolve to the cpp grammar and stay unhighlighted (#2910).
+ensurePrismAliases('cpp', ['c++', 'h++']);
+
+// prismjs has no grammars for the SQL dialects / shell aliases the fence
+// picker offers (EXTRA_LANGS below), so ```hive rendered plain while the deck
+// views colour the same blocks by borrowing the sql grammar (md2slides
+// HLJS_ALIASES). Alias them to a base grammar and keep the two tables in
+// lockstep — plsql is not folded because prismjs ships a real grammar for it.
+ensurePrismAliases('sql', ['hive', 'hiveql', 'hql', 'sparksql', 'mysql', 'psql', 'tsql']);
+ensurePrismAliases('java', ['jshell']);
+ensurePrismAliases('powershell', ['pwsh', 'ps1']);
 
 const langs: {
     name: string;
@@ -57,8 +72,9 @@ for (const name of Object.keys(languages)) {
 //   • diagram languages (utils/diagram/fence) — picking one converts the fence
 //     into a diagram block (the #5060 machinery in codeBlockLanguageSelector);
 //   • executable-language aliases (mdcode2run 语言族) that Prism has no grammar
-//     for — the picker must still suggest them; highlighting falls back to
-//     plain text while execution reads the fence lang directly.
+//     for — the picker must still suggest them; execution reads the fence lang
+//     directly, and the SQL-dialect/shell ones borrow a base grammar for
+//     highlighting via ensurePrismAliases above.
 const EXTRA_LANGS = ['pwsh', 'ps1', 'jshell', 'mysql', 'hive', 'hql', 'hiveql', 'sparksql'];
 const knownLangNames = new Set(langs.map(lang => lang.name));
 for (const name of [...diagramLangs(), ...EXTRA_LANGS]) {
