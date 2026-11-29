@@ -2,6 +2,7 @@
   <div
     v-show="showSearch"
     class="search-bar"
+    :style="{ top: topInset }"
   >
     <div
       class="left-arrow"
@@ -141,6 +142,9 @@ import FindCaseIcon from '@/assets/icons/searchIcons/iconCase.svg'
 import FindWordIcon from '@/assets/icons/searchIcons/iconWord.svg'
 import FindRegexIcon from '@/assets/icons/searchIcons/iconRegex.svg'
 import { useEditorStore } from '@/store/editor'
+import { usePreferencesStore } from '@/store/preferences'
+import { shouldShowInAppTitleBar } from '@/components/titleBar/visibility'
+import { isMac } from '@/util'
 import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
 import debounce from 'lodash/debounce'
@@ -149,6 +153,18 @@ import { ArrowDown, ArrowUp, RefreshRight, Switch } from '@element-plus/icons-vu
 const { t } = useI18n()
 
 const editorStore = useEditorStore()
+const preferencesStore = usePreferencesStore()
+const { titleBarStyle, interfaceMode } = storeToRefs(preferencesStore)
+
+// geek 模式两栏通顶、标题栏是悬浮在编辑区顶部的透明拖拽热区（正常模式有
+// title-bar-editor-bg 占位条把编辑器列顶到标题栏之下），浮窗 top:0 会压进
+// 标题栏：视觉重叠，且落在热区里的点击会被当成拖窗口。照 sideBar 的同款
+// 判据给顶部让位。
+const topInset = computed<string>(() =>
+  interfaceMode.value === 'geek' && shouldShowInAppTitleBar(titleBarStyle.value, isMac)
+    ? 'var(--titleBarHeight)'
+    : '0px'
+)
 
 const showSearch = ref(false)
 const isCaseSensitive = ref(false)
