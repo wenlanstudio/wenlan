@@ -1364,7 +1364,9 @@
     var local = readQuizFromDom(questionKey) || { questionKey: questionKey };
     quizState = Object.assign({ phase: "idle" }, local);
     openQuizOverlay(questionKey);
-    post({ type: "md2s:quiz-open", questionKey: questionKey });
+    // 讲义围栏的 limit= 随发题请求上交（v1.1.x 起漏带，服务端一律 30s，
+    // 页面倒计时与服务端收卷错位）
+    post({ type: "md2s:quiz-open", questionKey: questionKey, limitSec: local.limitSec || null });
   };
 
   /* 两栏浮层：DOM/CSS/键位统一由 Md2sQuizDeck 提供；这里只做数据桥。 */
@@ -1376,9 +1378,18 @@
     var deck = quizDeck();
     if (!deck) {
       // deck.html 未加载统一模块是构建事故；显式报错，不退回第二套自绘 UI。
+      // 本 div 的样式本来由 quiz-deck.js 的 injectCss 提供——它没加载时这里
+      // 得自足，否则无样式 div 垫在绝对定位的 deck 底下等于隐形（v1.1.x
+      // 「点击发题无反应」的现场）。右下角常驻横幅，构建事故教师一眼可见。
       var fatal = document.createElement("div");
       fatal.className = "md2s-quiz-ov";
-      fatal.textContent = "发题浮层模块未加载（quiz-deck.js）";
+      fatal.textContent = "发题浮层模块未加载（quiz-deck.js）——放映资源不完整，请重装或重跑 sync-md2slides";
+      fatal.setAttribute(
+        "style",
+        "position:fixed;right:16px;bottom:16px;z-index:2147483647;background:#3a1717;color:#ffc9c9;" +
+          "border:1px solid #c0392b;border-radius:8px;padding:12px 16px;font:600 15px/1.6 system-ui,sans-serif;" +
+          "max-width:460px;box-shadow:0 8px 28px rgba(0,0,0,.5);white-space:pre-wrap;"
+      );
       document.body.appendChild(fatal);
       quizOverlay = { el: fatal, questionKey: questionKey, fatal: true };
       return;
@@ -1394,7 +1405,12 @@
           return;
         }
         disarmQuizVoid();
-        post({ type: "md2s:quiz-action", questionKey: questionKey, action: action });
+        post({
+          type: "md2s:quiz-action",
+          questionKey: questionKey,
+          action: action,
+          limitSec: (readQuizFromDom(questionKey) || {}).limitSec || null
+        });
       }
     });
     quizOverlay = { el: el, questionKey: questionKey };
@@ -1436,6 +1452,10 @@
     // stem/options 会是空——这时保留本地 DOM 读来的题目，别把浮层左侧打回"等待发题…"。
     var prev = quizState || {};
     var merged = Object.assign({}, prev, d || {});
+    // 宿主的 error 文案进 message：kit 的 error 相位渲染的是 state.message，
+    // 此前只落在 state.error 上——教师永远只看到笼统的「发题失败」，不知道病因。
+    if (merged.phase === "error") merged.message = (d && d.error) || prev.message || "发题失败";
+    else merged.message = (d && d.message) || "";
     if (!merged.stem && prev.stem) merged.stem = prev.stem;
     if ((!merged.options || !merged.options.length) && prev.options && prev.options.length) {
       merged.options = prev.options;

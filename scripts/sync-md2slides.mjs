@@ -95,6 +95,28 @@ if (!deckHtml.includes(execTag)) {
 }
 console.log('放映执行桥已注入 → resources/md2slides/exec-present.js + deck.html')
 
+// 放映发题浮层唯一 UI（md2slides kit 产物，文览 Electron 与文枢 Web 共用）：
+// deck.html 引用 /quiz-deck.js，而本脚本整目录 rmSync 会把它抹掉——此前靠
+// 「sync 之后再手动跑 md2slides 的 sync-deck-overlay.mjs」的时序约定，漏跑即出
+// 残包（v1.1.x 装机版发题浮层全灭就是这个坑）。改为本脚本直接代拷，时序约定退役；
+// sync-deck-overlay.mjs 仍负责 dist 与文枢两个目标。
+const quizDeckSrc = resolve(here, '..', '..', 'md2slides', 'kit', 'quiz', 'deck-overlay.js')
+if (!existsSync(quizDeckSrc)) {
+  console.error('缺 md2slides/kit/quiz/deck-overlay.js——发题浮层源文件不见了')
+  process.exit(1)
+}
+copyFileSync(quizDeckSrc, resolve(dest, 'quiz-deck.js'))
+const quizTag = '<script src="/quiz-deck.js"></script>'
+const deckHtmlForQuiz = readFileSync(deckHtmlPath, 'utf-8')
+if (!deckHtmlForQuiz.includes(quizTag)) {
+  if (!deckHtmlForQuiz.includes('</body>')) {
+    console.error('deck.html 结构变了（找不到 </body>）——注入发题浮层需要人工核对')
+    process.exit(1)
+  }
+  writeFileSync(deckHtmlPath, deckHtmlForQuiz.replace('</body>', `  ${quizTag}\n</body>`))
+}
+console.log('发题浮层模块已注入 → resources/md2slides/quiz-deck.js + deck.html')
+
 // 打包前的最后一道闸门：这份目录是 extraResources 的唯一来源，缺件会让安装包
 // 静默残废（装得上、点「览/示」才炸）。宁可在这里失败，也不要出残包。
 const check = spawnSync(process.execPath, [resolve(here, 'check-md2slides-assets.mjs')], {

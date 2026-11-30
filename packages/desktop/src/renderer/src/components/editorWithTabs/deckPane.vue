@@ -461,6 +461,14 @@ const postToDeck = (msg: Record<string, unknown>): void => {
   deckFrame.value?.contentWindow?.postMessage(msg, origin.value ?? '*')
 }
 
+// postMessage 的结构化克隆不认 Vue 响应式 Proxy——从 store 读出的对象与数组
+// （race.questions / classroom.question / race.reveal）直接进载荷必炸
+// DataCloneError，quiz-state 从此永远到不了 deck 页（v1.1.x「点击发题无反应、
+// 浮层不更新」的根因之一，且炸在窗口消息层完全无提示）。载荷均为 JSON 形态，
+// 统一过一道圆整去活性再出窗。
+const deckPlain = (msg: Record<string, unknown>): Record<string, unknown> =>
+  JSON.parse(JSON.stringify(msg)) as Record<string, unknown>
+
 // —— 放映发题·页面注入模式（2026-11-16）：按钮/浮层都在 deck 页面内（exec-present），
 // 宿主只当数据桥：capability（教师进房开页面按钮）与 quiz-state（实况/揭晓投影）两条推送。
 // 实况数据全部来自 teaching store（opened 广播的 classroom.question 为本班显示序选项，
@@ -483,7 +491,7 @@ const pushQuizState = (): void => {
   const remainingMs = race.openId != null && countdownBase
     ? Math.max(0, countdownBase - Date.now())
     : 0
-  postToDeck({
+  postToDeck(deckPlain({
     type: 'md2s:quiz-state',
     phase,
     questionKey: q?.questionKey ?? null,
@@ -504,7 +512,7 @@ const pushQuizState = (): void => {
         }
       : null,
     error: race.error || null
-  })
+  }))
 }
 watch(quizCapability, (enabled) => {
   pushQuizCapability()
@@ -516,6 +524,21 @@ watch(quizCapability, (enabled) => {
     pushQuizState()
   }
 })
+// 发题被闸时给教师一句能行动的话。笼统的「不在本发布物的题列表」分不清三种
+// 病因：讲义没发布 / 房间绑的是别的讲义（课表 auto 会绑该班最新发布物）/
+// 改了讲义没重发布（内容指纹变了）。2026-11-28 真机：放映未发布的 4-3-1，
+// 房间还是 4-8-1 的发布物，教师只见「发题失败」不知所以。
+const quizOpenBlockReason = (key: string): string => {
+  const docReleases = pathname.value ? teachingStore.releasesFor(pathname.value) : []
+  if (!docReleases.length) {
+    return '本讲义尚未发布——请先在教学菜单「发布」本讲义，再对本讲义重新开课'
+  }
+  const roomRelease = teachingStore.classroom.releaseId
+  if (roomRelease != null && !docReleases.some(r => r.releaseId === roomRelease)) {
+    return '课堂绑定的是其他讲义的发布物——请先下课，再放映本讲义重新开课'
+  }
+  return `题目 ${key} 与发布物不同步（讲义改过未重发布）——请重新发布本讲义后再发题`
+}
 watch(
   () => [
     teachingStore.race.openId,
@@ -557,6 +580,9 @@ const sendBuild = (preservePage = false): void => {
       view: props.leaf === 'slide' ? 'list' : 'present',
       // 代码块行粒度遍历（front-matter stepLines: true）：页面侧 player 逐行拆步。
       stepLines: stepLines.value,
+      // 2026-11-29 拍板「放映时 echarts 是动态的」：deck 挂活实例（翻到该页才
+      // init，动画随翻页播，翻走 dispose）；导出走 exportImages 的冻帧契约。
+      liveCharts: true,
       // drawio 围栏的 embed 服务（deck 页面自己渲染 drawio 时用，与编辑器预览同一偏好）。
       drawioServer: preferencesStore.drawioServer || undefined,
       ...(startIndex !== undefined ? { startIndex } : {})
@@ -676,7 +702,7 @@ const sendExecCapability = async (): Promise<void> => {
         code: fenceBodyOf(mdLines, b.line, b.end)
       }
     })
-    postToDeck({ type: 'md2s:exec-capability', docPath, enabled: true, blocks })
+    postToDeck(deckPlain({ type: 'md2s:exec-capability', docPath, enabled: true, blocks }))
   } catch (e) {
     // parse 挂了别把放映拖下水：静默降级为无 ▶，只在控制台留痕。
     console.error('[deckPane] mdcode2run parse failed:', e)
@@ -959,13 +985,20 @@ const onMessage = (ev: MessageEvent): void => {
     case 'md2s:quiz-open': {
       // 页面内「发题」按钮：宿主执行发题，成功/失败都回推 quiz-state
       const key = String((data as { questionKey?: unknown }).questionKey ?? '')
+      const limitRaw = Number((data as { limitSec?: unknown }).limitSec)
+      const limit = Number.isFinite(limitRaw) && limitRaw > 0 ? limitRaw : undefined
       const q = teachingStore.race.questions.find(item => item.questionKey === key)
       if (!q) {
-        teachingStore.race.error = `题目 ${key} 不在本发布物的题列表`
+        // 空表多为回帧丢失（断线重连/装载竞态）：顺手重拉一次，教师再点即可成；
+        // 错误现在会经 quiz-state（error 相位）在浮层里显形，不再无声吞掉。
+        if (!teachingStore.race.loading && teachingStore.race.questions.length === 0) {
+          teachingStore.loadRaceQuestions()
+        }
+        teachingStore.race.error = quizOpenBlockReason(key)
         pushQuizState()
         break
       }
-      void teachingStore.openRaceQuestion(q).then(() => pushQuizState())
+      void teachingStore.openRaceQuestion(q, limit).then(() => pushQuizState())
       break
     }
     case 'md2s:quiz-close':
@@ -980,8 +1013,10 @@ const onMessage = (ev: MessageEvent): void => {
         teachingStore.voidRaceRound()
       } else if (action === 'reopen') {
         const key = String((data as { questionKey?: unknown }).questionKey ?? '')
+        const limitRaw = Number((data as { limitSec?: unknown }).limitSec)
+        const limit = Number.isFinite(limitRaw) && limitRaw > 0 ? limitRaw : undefined
         const q = teachingStore.race.questions.find(item => item.questionKey === key)
-        if (q) void teachingStore.openRaceQuestion(q).then(() => pushQuizState())
+        if (q) void teachingStore.openRaceQuestion(q, limit).then(() => pushQuizState())
       }
       break
     }

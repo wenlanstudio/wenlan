@@ -32,6 +32,7 @@ const REQUIRED_FILES = [
   'deck.html', // 服务的页面壳
   'assets.json', // 主题 / 图表运行时清单
   'exec-present.js', // 本仓放映执行桥（sync 注入）
+  'quiz-deck.js', // 发题浮层唯一 UI（md2slides kit，sync 注入——漏了就是 v1.1.x 残包事故）
   'dist/deck-full.js',
   'katex/katex.min.css',
   'lib/mermaid.min.js',
@@ -83,6 +84,9 @@ if (!problems.length) {
   const deckHtml = readFileSync(at('deck.html'), 'utf-8')
   if (!deckHtml.includes('/exec-present.js')) {
     problems.push('deck.html 没注入 /exec-present.js（sync-md2slides.mjs 的注入步骤没跑？）')
+  }
+  if (!deckHtml.includes('/quiz-deck.js')) {
+    problems.push('deck.html 没注入 /quiz-deck.js（发题浮层脚本缺失——浮层全灭）')
   }
   if (!existsSync(vendorLayoutCore)) {
     problems.push('renderer vendor 缺 src/renderer/src/vendor/md2slides/layout-core.js')

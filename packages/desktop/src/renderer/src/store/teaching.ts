@@ -333,7 +333,10 @@ const parseQuestionList = (raw: unknown): RaceQuestion[] => {
 
 const parseLeaderboard = (raw: unknown): LeaderboardRow[] => {
   if (!Array.isArray(raw)) return []
-  return raw.slice(0, 20).map((item) => {
+  // 全量保留（服务端本就按名单口径发全量；此前的 slice(0,20) 把大班榜单
+  // 悄悄截成前 20——「榜单帧 20 幻影 vs 64 行」悬案真身）。展示层的滚动
+  // 由浮层容器负责，数据层不再替 UI 做瘦身。
+  return raw.map((item) => {
     const row = (item ?? {}) as Record<string, unknown>
     return {
       rank: asNumber(row.rank),
@@ -937,8 +940,15 @@ export const useTeachingStore = defineStore('teaching', () => {
    * 所以这里先在本地挡一次，避免把错误刷到界面上。
    */
   const openRaceQuestion = async(question: RaceQuestion, limitSec?: number): Promise<string> => {
-    if (classroom.value.role !== 'host') return t('teaching.quizNeedClassroom')
-    if (race.value.openId != null) return t('teaching.quizRoundRunning')
+    // 守卫路径也落 error：deck 页调用方只 push 不读返回值，不落就等于无声吞掉
+    if (classroom.value.role !== 'host') {
+      race.value.error = t('teaching.quizNeedClassroom')
+      return race.value.error
+    }
+    if (race.value.openId != null) {
+      race.value.error = t('teaching.quizRoundRunning')
+      return race.value.error
+    }
     const limit = Math.min(300, Math.max(5, Math.floor(limitSec ?? race.value.limitSec)))
     race.value.limitSec = limit
     race.value.error = ''
