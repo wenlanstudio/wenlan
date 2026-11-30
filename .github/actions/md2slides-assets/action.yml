@@ -11,7 +11,7 @@ inputs:
       Pinned commit in wenlanstudio/md2slides. Bump deliberately when the
       asset bundle changes; never track a moving branch from a release build.
     required: false
-    default: '15e1a1347424d9ba2e8075bfd1eec3bef71c2779'
+    default: '0c8c73c2e6b09b2164c81a9dfba9556ce27717e3'
 
 runs:
   using: composite
