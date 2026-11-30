@@ -15,7 +15,7 @@
  * render as `< Invalid Diagram Code >`, while the line-oriented types beside
  * them (PlantUML, ABC) were fine. Read them here first: lift the display
  * options out of the header, drop the comments and the assignment, and accept
- * the trailing commas people leave in a hand-edited config.
+ * the single quotes and trailing commas people leave in a hand-edited config.
  */
 
 /** Lower-cased `@`-options from the block config header. */
@@ -58,6 +58,99 @@ function skipString(src: string, start: number): number {
         i++;
     }
     return src.length;
+}
+
+/**
+ * Rewrite a raw single-quoted JavaScript string literal — outer quotes
+ * included — as the JSON double-quoted literal for the same value. JS allows
+ * escapes JSON does not (`\'`, `\v`, `\xHH`, `\u{...}`, a backslash before
+ * almost anything), so the run is decoded to its actual value and
+ * `JSON.stringify` re-encodes it, quotes, backslashes and control characters
+ * included. An escape that does not decode leaves the run untouched, which
+ * fails at `JSON.parse` the way the copy-through used to, rather than
+ * silently changing what the block says.
+ */
+/** The escapes JSON already knows, keyed by the letter JS writes after `\`. */
+const SIMPLE_ESCAPES: Readonly<Record<string, string>> = {
+    n: '\n',
+    t: '\t',
+    r: '\r',
+    b: '\b',
+    f: '\f',
+    v: '\v',
+    0: '\0',
+};
+
+function jsonFromSingleQuoted(run: string): string {
+    let value = '';
+    // The outer quotes are `run[0]` and `run[run.length - 1]`; walk inside them.
+    let i = 1;
+    while (i < run.length - 1) {
+        const ch = run[i];
+
+        if (ch !== '\\') {
+            value += ch;
+            i++;
+            continue;
+        }
+
+        const next = run[i + 1];
+        if (next === undefined)
+            return run;
+
+        if (next in SIMPLE_ESCAPES) {
+            value += SIMPLE_ESCAPES[next];
+            i += 2;
+            continue;
+        }
+
+        switch (next) {
+            case 'x': {
+                const hex = run.slice(i + 2, i + 4);
+                if (!/^[0-9a-f]{2}$/i.test(hex))
+                    return run;
+                value += String.fromCharCode(Number.parseInt(hex, 16));
+                i += 4;
+                break;
+            }
+
+            case 'u': {
+                if (run[i + 2] === '{') {
+                    const end = run.indexOf('}', i + 3);
+                    const hex = end === -1 ? '' : run.slice(i + 3, end);
+                    if (!/^[0-9a-f]+$/i.test(hex))
+                        return run;
+                    const codePoint = Number.parseInt(hex, 16);
+                    if (codePoint > 0x10FFFF)
+                        return run;
+                    value += String.fromCodePoint(codePoint);
+                    i = end + 1;
+                }
+                else {
+                    const hex = run.slice(i + 2, i + 6);
+                    if (!/^[0-9a-f]{4}$/i.test(hex))
+                        return run;
+                    value += String.fromCharCode(Number.parseInt(hex, 16));
+                    i += 6;
+                }
+                break;
+            }
+
+            case '\n':
+            case '\r':
+                // A backslash before a real newline joins the lines it spans.
+                i += next === '\r' && run[i + 2] === '\n' ? 3 : 2;
+                break;
+
+            default:
+                // `\'`, `\"`, `\\` and every other identity escape keep the
+                // escaped character itself.
+                value += next;
+                i += 2;
+        }
+    }
+
+    return JSON.stringify(value);
 }
 
 /** A run of characters that can stand as an unquoted property name. */
@@ -120,8 +213,8 @@ function trackStructure(ch: string, state: IScanState, out: string[]): void {
 
 /**
  * Rewrite what is legal in a JavaScript object literal and illegal in JSON, so
- * a config copied out of a document parses: comments, trailing commas, and
- * property names without quotes.
+ * a config copied out of a document parses: comments, trailing commas,
+ * property names without quotes, and strings in single quotes.
  *
  * Walks the source instead of pattern-matching it, because a URL such as
  * `http://cdn.example/a.drawio` carries both a `//` and characters that look
@@ -140,7 +233,7 @@ function relaxJson(src: string): string {
 
         if (ch === '"' || ch === '\'') {
             const end = skipString(src, i);
-            out.push(src.slice(i, end));
+            out.push(ch === '"' ? src.slice(i, end) : jsonFromSingleQuoted(src.slice(i, end)));
             i = end;
             state.comma = -1;
             continue;

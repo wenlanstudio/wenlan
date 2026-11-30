@@ -114,6 +114,7 @@ export const CLASS_NAMES = genUpper2LowerKeyHash([
     'MU_COLUMN',
     'MU_COLUMNS',
     'MU_COLUMNS_LAYOUT',
+    'MU_PAPER_LAYOUT',
     'MU_CONTAINER_BLOCK',
     'MU_CONTAINER_PREVIEW',
     'MU_CONTAINER_ICON',

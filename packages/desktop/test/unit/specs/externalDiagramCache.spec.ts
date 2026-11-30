@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const renderExternal = vi.fn()
-const rasterizeSvgFence = vi.hoisted(() => vi.fn())
+const normalizeSvgFence = vi.hoisted(() => vi.fn())
 
-vi.mock('@/util/svgFence', () => ({ rasterizeSvgFence: rasterizeSvgFence }))
+vi.mock('@/util/svgFence', () => ({ normalizeSvgFence: normalizeSvgFence }))
 
 import { clearExternalDiagramCache, renderExternalDiagram } from '@/util/externalDiagram'
 
@@ -19,7 +19,7 @@ describe('renderExternalDiagram — matplotlib/svg 结果缓存', () => {
   beforeEach(() => {
     clearExternalDiagramCache()
     renderExternal.mockReset()
-    rasterizeSvgFence.mockReset()
+    normalizeSvgFence.mockReset()
     Object.defineProperty(window, 'diagram', {
       value: { renderExternal },
       configurable: true,
@@ -72,16 +72,27 @@ describe('renderExternalDiagram — matplotlib/svg 结果缓存', () => {
     expect(renderExternal).toHaveBeenCalledTimes(2)
   })
 
-  it('svg fence 光栅化结果被缓存，目标拿到引擎标记的 img', async() => {
-    rasterizeSvgFence.mockResolvedValue('data:image/png;base64,AA==')
+  it('svg fence 校验结果被缓存，目标拿到矢量 svg（引擎标记 + 逻辑尺寸）', async() => {
+    normalizeSvgFence.mockResolvedValue({
+      markup: '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="60"></svg>',
+      width: 100,
+      height: 60
+    })
 
     const a = makeTarget()
     const b = makeTarget()
     await renderExternalDiagram('svg', '<svg xmlns="http://www.w3.org/2000/svg"/>', a)
     await renderExternalDiagram('svg', '<svg xmlns="http://www.w3.org/2000/svg"/>', b)
 
-    expect(rasterizeSvgFence).toHaveBeenCalledTimes(1)
-    expect(a.querySelector('img[data-diagram-engine="svg"]')).not.toBeNull()
-    expect(b.querySelector('img[data-diagram-engine="svg"]')).not.toBeNull()
+    expect(normalizeSvgFence).toHaveBeenCalledTimes(1)
+    for (const target of [a, b]) {
+      const svg = target.querySelector('svg[data-diagram-engine="svg"]')
+      expect(svg).not.toBeNull()
+      // 声明值即显示值；normalizeSvgSize 顺带回填 viewBox 供纸面钳制按比例缩。
+      expect(svg!.getAttribute('width')).toBe('100')
+      expect(svg!.getAttribute('viewBox')).toBe('0 0 100 60')
+      expect(svg!.getAttribute('role')).toBe('img')
+      expect(target.querySelector('img')).toBeNull()
+    }
   })
 })

@@ -1,7 +1,8 @@
 export { CODE_RUN_EVENT } from './config';
+export { PREVIEW_DOMPURIFY_CONFIG } from './config';
 export type { ISerializedHistory } from './history';
-export type { ILocale } from './i18n/types';
 
+export type { ILocale } from './i18n/types';
 export { de, en, es, fr, ja, ko, nl, pt, ru, tr, zhCN, zhTW } from './locales';
 export { Muya } from './muya';
 export type { TableActionType } from './muya';
@@ -13,16 +14,16 @@ export { MarkdownToHtml } from './state/markdownToHtml';
 export { renderToStaticHTML } from './state/renderToStaticHTML';
 export type { IRenderToStaticHTMLOptions } from './state/renderToStaticHTML';
 export type { TState } from './state/types';
-export type { IMuyaOptions } from './types';
 
+export type { IMuyaOptions } from './types';
 export { CodeBlockLanguageSelector } from './ui/codeBlockLanguageSelector';
 // Export ui tools.
 export { EmojiSelector } from './ui/emojiSelector';
 export { FootnoteTool } from './ui/footnoteTool';
 export { ImageEditTool } from './ui/imageEditTool';
 export { ImagePathPicker } from './ui/imagePicker';
-export type { IImagePathSuggestion } from './ui/imagePicker';
 
+export type { IImagePathSuggestion } from './ui/imagePicker';
 export { ImageToolBar } from './ui/imageToolbar';
 export { InlineFormatToolbar } from './ui/inlineFormatToolbar';
 export { default as LinkTools } from './ui/linkTools';
@@ -61,3 +62,7 @@ export type { IImageInfo } from './utils/image';
 export { getImageInfo } from './utils/image';
 export { escapeHTML, sanitize, unescapeHTML, wordCount } from './utils/index';
 export { generateGithubSlug } from './utils/slug';
+// Author-supplied `<svg>` sizing (html-block preview + desktop's svg-fence
+// vector injection share one implementation) and the sanitizer profile hosts
+// must reuse, so injected svg passes the same allowlist as previews do.
+export { normalizeSvgSize } from './utils/svg';

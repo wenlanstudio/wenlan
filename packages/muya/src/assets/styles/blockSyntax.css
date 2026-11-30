@@ -893,9 +893,9 @@ figure.mu-diagram-block .mu-diagram-preview img {
     max-width: 100%;
 }
 
-/* to prevent rendered diagram <svg> (e.g. a wide sequence diagram) overflowing
-   and getting clipped by the block */
-figure.mu-diagram-block .mu-diagram-preview > svg {
+/* Rendered diagram <svg>（mermaid 时序图一族）：纸面钳进版心；编辑视图（文/栏）
+   跟 svg 媒体同一版式分工——真实尺寸 + 横向滚动，见下方 2026-11-29 拍板注释。 */
+.mu-paper-layout .mu-diagram-preview > svg {
     max-width: 100%;
     height: auto;
 }
@@ -923,6 +923,28 @@ figure.mu-html-block .mu-html-preview > pre {
     background: inherit;
     border: 0;
     border-radius: 0.3em;
+}
+
+/* svg 媒体的版式分工（2026-11-29 拍板）：编辑视图（文/栏）是作者的画布——
+   声明尺寸原样渲染，超出版心横向滚动，绝不悄悄缩小；纸面（页）是硬版式——
+   钳进版心按比例缩放（height:auto 按内在比例跟随，缩放不变形）。无尺寸的
+   svg 已由 htmlPreview.ts / svgFence 钉在固有尺寸（viewBox），这里只管超宽
+   情形。overflow-x:auto 只在内容真超宽时才出现滚动条，钳制生效的纸面不会出。 */
+.mu-html-preview,
+.mu-diagram-preview {
+    overflow-x: auto;
+}
+
+.mu-paper-layout .mu-html-preview svg,
+.mu-paper-layout .mu-diagram-preview > svg {
+    max-width: 100%;
+    height: auto;
+}
+
+/* 围栏插图在纸面居中（览/映的 deck 主题本就给 img margin:auto 居中，页视图
+   在这里对齐同一语义）；裸 svg 块是正文里的画，保持左对齐。 */
+.mu-paper-layout .mu-diagram-preview {
+    text-align: center;
 }
 
 /* `disableHtml` is a preference, not an edit state: with rendering off there

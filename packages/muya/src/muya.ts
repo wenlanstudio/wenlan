@@ -1894,7 +1894,7 @@ function applyAppearance(domNode: HTMLElement, options: Partial<IMuyaOptions>) {
  * [ensureContainerDiv ensure container element is div]
  */
 function getContainer(originContainer: HTMLElement, options: IMuyaOptions) {
-    const { spellcheckEnabled, spellcheckHideMarks, hideQuickInsertHint, focusMode, columnsLayout } = options;
+    const { spellcheckEnabled, spellcheckHideMarks, hideQuickInsertHint, focusMode, columnsLayout, paperLayout } = options;
     const newContainer = document.createElement('div');
     const attrs = originContainer.attributes;
     // Copy attrs from origin container to new container
@@ -1912,6 +1912,12 @@ function getContainer(originContainer: HTMLElement, options: IMuyaOptions) {
     // leaves them in the text flow. The class is the switch the CSS reads.
     if (columnsLayout === 'columns')
         newContainer.classList.add(CLASS_NAMES.MU_COLUMNS_LAYOUT);
+
+    // The paper projection is a hard-layout surface (A4 width): CSS scopes
+    // media clamping (svg fitting the page) to `.mu-paper-layout`, while the
+    // editing views keep author-declared sizes. See IMuyaOptions.paperLayout.
+    if (paperLayout)
+        newContainer.classList.add(CLASS_NAMES.MU_PAPER_LAYOUT);
 
     // Apply focus mode at construction when initially enabled; `setFocusMode`
     // toggles it thereafter.

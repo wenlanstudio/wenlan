@@ -4,8 +4,8 @@ import { applyBlockStyle, parseDiagramBlock, parseJsonBlock, pixelSize } from '.
 import { loadDrawioDiagram, renderDrawio } from './drawio';
 import loadRenderer from './index';
 import {
-    getCachedDiagramMarkup,
     diagramMarkupKey,
+    getCachedDiagramMarkup,
     putCachedDiagramMarkup,
 } from './renderCache';
 
@@ -292,10 +292,11 @@ export async function renderDiagram({
         }
     }
 
-    // An `svg` fence carries the complete drawing as markup. Like matplotlib
-    // it needs a host facility — here a canvas to freeze the vector into a
-    // bitmap — so muya itself owns no rasteriser. Ahead of `loadRenderer` so
-    // the type is fully handled by the host before any renderer is looked up.
+    // An `svg` fence carries the complete drawing as markup. The host
+    // validates + normalizes it (same rules as the deck's svgHost) and
+    // injects a vector `<svg>` — 2026-11-29 拍板：视图里一切矢量，栅格化只在
+    // 导出边界。Ahead of `loadRenderer` so the type is fully handled by the
+    // host before any renderer is looked up.
     if (type === 'svg') {
         if (!renderExternalDiagram) {
             throw new Error(

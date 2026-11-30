@@ -1,17 +1,19 @@
 /**
- * svgFence.ts — ` ```svg ` 围栏的 SVG 文本 → PNG data URL。
+ * svgFence.ts — ` ```svg ` 围栏的校验、规范化与栅格化。
  *
- * 与 md2slides `host/browser/svgHost.js` 同口径（同一份校验规则），这样「文 / 栏 / 页」
- * 与「览 / 示」看到的是同一张图：围栏在进 DOM 之前就被冻结成 2x 位图，
- * 分页量到的高度是真的，导出拿到的媒体是 .png，python-pptx 也认。
+ * 2026-11-29 拍板「视图里一切矢量，栅格化只在导出边界」后，本文件的分工：
+ * - `normalizeSvgFence`：校验+规范化（单源，与 md2slides svgHost.js 同一份校验
+ *   规则），产出可独立使用的 SVG markup——externalDiagram 的矢量注入用它。
+ * - `rasterizeSvgFence`：SVG 文本 → PNG data URL，只服务导出链（diagramExport
+ *   的 Word/文本导出）——视图渲染不再经过它。
  *
- * 为什么不放进 muya：muya 是独立 workspace 包，不依赖 desktop；栅格要用
- * `Image` + `canvas`，属于宿主设施。走 `renderExternalDiagram` 回调，
- * 与 matplotlib / dot.exe 同构（buildMuyaViewOptions 会把回调注入每个实例）。
+ * 栅格为什么仍是 2x：导出的 .png 在纸面/幻灯上可能被放大，1 像素对应 0.5 CSS px
+ * 保留余量。
  *
  * SVG 作为 `<img>` 的 data URL 加载时处于 secure static mode：不执行脚本、
  * 不加载外部资源——所以 `<foreignObject>` / 外链图片 / 外部字体画不出来，
- * 对这几样直接硬失败，不给一张空白图。
+ * 对这几样直接硬失败，不给一张空白图。矢量注入路径同规则（校验单源），
+ * 这样视图、导出、deck 看到的是同一份合法图。
  */
 
 const XMLNS = 'http://www.w3.org/2000/svg'
@@ -95,6 +97,13 @@ export interface NormalizedSvg {
   height: number
 }
 
+/** 位图是 PNG_SCALE 倍的；显示尺寸要用这里的逻辑值（声明值），不是位图像素。 */
+export interface RasterizedSvgFence {
+  dataUrl: string
+  width: number
+  height: number
+}
+
 /**
  * 校验并规范化围栏源码，产出可独立使用的 SVG markup。
  *
@@ -137,14 +146,16 @@ export const normalizeSvgFence = (code: string): NormalizedSvg => {
 
 /**
  * @param code 围栏里的完整 SVG/XML 源码
- * @returns PNG data URL（2x，白底）
+ * @returns PNG data URL（2x，白底）+ 逻辑显示尺寸（viewBox/width·height 声明值；
+ *   位图本身是 2x，调用方须把 <img> 的显示尺寸钉在逻辑值上，否则 100×100 的
+ *   画面会按位图自然尺寸显示成 200×200）
  * @throws normalizeSvgFence 的全部条件，外加栅格空白 / canvas 不可用
  */
-export const rasterizeSvgFence = async(code: string): Promise<string> => {
+export const rasterizeSvgFence = async(code: string): Promise<RasterizedSvgFence> => {
   const { markup, width, height } = normalizeSvgFence(code)
   const dataUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(markup)}`
 
-  return new Promise<string>((resolve, reject) => {
+  return new Promise<RasterizedSvgFence>((resolve, reject) => {
     const image = new Image()
     image.onload = () => {
       const scale = Math.min(PNG_SCALE, Math.sqrt(MAX_PIXELS / (width * height)))
@@ -163,7 +174,7 @@ export const rasterizeSvgFence = async(code: string): Promise<string> => {
         reject(new Error('SVG 栅格出来是空白：多半用了外链图片或外部字体，请内嵌素材或先导出 PNG'))
         return
       }
-      resolve(canvas.toDataURL('image/png'))
+      resolve({ dataUrl: canvas.toDataURL('image/png'), width, height })
     }
     image.onerror = () => reject(new Error('SVG 装载失败：不是可被当作图片加载的合法 SVG'))
     image.src = dataUrl

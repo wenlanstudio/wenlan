@@ -93,7 +93,46 @@ describe('parseJsonBlock', () => {
         expect(value.type).toBe('bar');
     });
 
-    it('rejects a block that is not a chart config', () => {
+    it('reads single-quoted strings, as the ECharts docs write them', () => {
+        const { value } = parseJsonBlock<Record<string, unknown>>(
+            `config = { name: '销量', labels: ['衬衫', '羊毛衫'] }`,
+        );
+
+        expect(value.name).toBe('销量');
+        expect(value.labels).toEqual(['衬衫', '羊毛衫']);
+    });
+
+    it('reads single-quoted property names', () => {
+        const { value } = parseJsonBlock<Record<string, unknown>>(`config = { 'type': 'bar' }`);
+
+        expect(value.type).toBe('bar');
+    });
+
+    it('re-encodes a double quote inside a single-quoted string', () => {
+        const { value } = parseJsonBlock<Record<string, unknown>>(`config = { text: 'say "hi"' }`);
+
+        expect(value.text).toBe('say "hi"');
+    });
+
+    it('re-encodes the escaped apostrophe of a possessive', () => {
+        const { value } = parseJsonBlock<Record<string, unknown>>(`config = { text: 'Tom\\'s chart' }`);
+
+        expect(value.text).toBe('Tom\'s chart');
+    });
+
+    it('keeps the escapes a single-quoted string carries', () => {
+        const { value } = parseJsonBlock<Record<string, unknown>>(
+            `config = { text: 'a\\tb\\n\\u4e2d\\x41' }`,
+        );
+
+        expect(value.text).toBe('a\tb\n中A');
+    });
+
+    it('still rejects a single quote that only looks like a string', () => {
+        expect(() => parseJsonBlock(`config = { text: 'unterminated }`)).toThrow();
+    });
+
+    it('still rejects a block that is not a chart config', () => {
         expect(() => parseJsonBlock('X:1\nK:C')).toThrow();
     });
 });

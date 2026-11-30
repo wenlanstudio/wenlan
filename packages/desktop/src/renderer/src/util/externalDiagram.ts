@@ -1,6 +1,8 @@
 import type { IMuyaOptions } from '@muyajs/core'
+import type { NormalizedSvg } from './svgFence'
+import { normalizeSvgSize, PREVIEW_DOMPURIFY_CONFIG, sanitize } from '@muyajs/core'
 import { renderGraphvizWithExe } from './graphvizRender'
-import { rasterizeSvgFence } from './svgFence'
+import { normalizeSvgFence } from './svgFence'
 
 /**
  * Result cache for the remaining out-of-process renderers — matplotlib (spawns
@@ -49,7 +51,7 @@ class PromiseLru<T> {
 }
 
 const externalRenders = new PromiseLru<ExternalRenderResult>()
-const svgRasters = new PromiseLru<string>()
+const svgNormalizations = new PromiseLru<NormalizedSvg>()
 
 /** FNV-1a over type and source: results are keyed by content, not block identity. */
 const hashExternalSource = (type: string, code: string): string => {
@@ -69,24 +71,44 @@ const renderExternalCached = (type: string, code: string): Promise<ExternalRende
     (result) => result.ok
   )
 
-const rasterizeSvgFenceCached = (code: string): Promise<string> =>
-  svgRasters.run(
+const normalizeSvgFenceCached = (code: string): Promise<NormalizedSvg> =>
+  svgNormalizations.run(
     hashExternalSource('svg', code),
-    () => rasterizeSvgFence(code),
+    async() => normalizeSvgFence(code),
     () => true
   )
+
+/**
+ * 围栏 markup → 矢量 `<svg>` 元素。走 muya 同一份 DOMPurify 白名单（与 HTML 块
+ * 预览同口径），再钉固有尺寸（normalizeSvgFence 已设 width/height，缺 viewBox
+ * 的在这里回填，纸面钳制才能按比例缩）。校验失败在 normalizeSvgFence 就抛——
+ * 错误卡由 muya 的 diagramPreview 统一画，与其它图引擎同一条路。
+ */
+const buildVectorSvg = (markup: string): SVGSVGElement | null => {
+  const html = sanitize(markup, PREVIEW_DOMPURIFY_CONFIG, false) as string
+  const doc = new DOMParser().parseFromString(html, 'text/html')
+  const svg = doc.querySelector('svg')
+  if (!svg) return null
+  normalizeSvgSize(svg)
+  svg.setAttribute('role', 'img')
+  const title = svg.querySelector('title')?.textContent?.trim()
+  if (title) svg.setAttribute('aria-label', title)
+  svg.dataset.diagramEngine = 'svg'
+  return svg
+}
 
 /** Test helper: forget cached external renders. */
 export const clearExternalDiagramCache = (): void => {
   externalRenders.clear()
-  svgRasters.clear()
+  svgNormalizations.clear()
 }
 
 /**
  * Out-of-process diagram rendering, shared by every Muya instance through
  * `buildMuyaViewOptions`. Matplotlib runs the document's Python; Graphviz
  * prefers the installed `dot.exe` over the bundled WASM compiler; an `svg`
- * fence is frozen into a bitmap on a local canvas.
+ * fence is validated here and injected as vector markup (2026-11-29 拍板：
+ * 视图里一切矢量，栅格化只在导出边界).
  *
  * A Graphviz failure throws on purpose: muya catches it and draws the same
  * diagram with WASM, so a machine without Graphviz never shows an error card.
@@ -100,13 +122,17 @@ export const renderExternalDiagram: NonNullable<IMuyaOptions['renderExternalDiag
   // here so every Muya instance (文 / 栏 / 页) measures real pixels, and the
   // export chain receives a media file python-pptx can actually insert.
   if (type === 'svg') {
-    const dataUrl = await rasterizeSvgFenceCached(code)
+    // 2026-11-29 拍板：视图里一切矢量。围栏进 DOM 前只做校验+规范化
+    // （normalizeSvgFence 单源，与 md2slides svgHost 同一份校验规则），渲染成
+    // 真 <svg>——缩放/字号下永远锐，暗色主题无白疤。栅格化退役到导出边界
+    // （diagramExport 的 PNG 链仍走 rasterizeSvgFence；deck 的 python-pptx 链
+    // 由 md2slides svgHost 自管）。尺寸：声明值即显示值（viewBox 单位 = CSS px），
+    // 编辑视图真实大小 + 横滚，纸面由 mu-paper-layout 钳进版心。
+    const { markup } = await normalizeSvgFenceCached(code)
     target.innerHTML = ''
-    const img = document.createElement('img')
-    img.src = dataUrl
-    img.alt = type
-    img.dataset.diagramEngine = 'svg'
-    target.appendChild(img)
+    const svg = buildVectorSvg(markup)
+    if (!svg) throw new Error('SVG 注入失败：白名单过滤后拿不到 <svg> 根元素')
+    target.appendChild(svg)
     return
   }
 

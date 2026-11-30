@@ -446,7 +446,10 @@ onMounted(() => {
     focusMode: false,
     // 引擎保持 flat：分栏布局是纸面投影自己的版式（paperLens.css），切
     // columnsLayout 会连 pagebreak 徽标一起隐藏，强制分页符就量不到了。
-    columnsLayout: 'flat'
+    columnsLayout: 'flat',
+    // 硬版式面（A4 宽度）：muya 根挂 mu-paper-layout，CSS 据此对 svg 类媒体
+    // 改走「钳进版心」，编辑视图则保持作者声明尺寸。
+    paperLayout: true
   }
   const instance = new Muya(host.value, options)
   instance.init()

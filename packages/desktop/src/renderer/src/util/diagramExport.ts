@@ -376,7 +376,8 @@ export const renderDiagramCodeToPngDataUrl = async(
     // The fence already carries the finished drawing. Rasterise it directly:
     // renderDiagramForExport deliberately has no external callback injected,
     // so going through the generic path below would find no renderer.
-    return rasterizeSvgFence(code)
+    const { dataUrl } = await rasterizeSvgFence(code)
+    return dataUrl
   }
 
   if (type === 'matplotlib') {

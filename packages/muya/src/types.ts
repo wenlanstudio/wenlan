@@ -60,6 +60,16 @@ export interface IMuyaOptions {
      * switch. See `utils/columns/DESIGN.md`.
      */
     columnsLayout: 'flat' | 'columns';
+    /**
+     * Hard-layout projection (paper / A4). Marks the editor root with
+     * `mu-paper-layout` so view-scoped CSS can differ from the free-flowing
+     * editing views: media that declares its own size (raw `<svg>` blocks,
+     * ` ```svg ` fences) renders true-size there and is clamped to the page
+     * width, while the editing views (default + columns) keep it unclamped
+     * with horizontal scrolling. Purely presentational — the block tree and
+     * pagination measure the same DOM either way.
+     */
+    paperLayout?: boolean;
     softNewlineAsSpace: boolean;
     autoMoveCheckedToEnd: boolean;
     disableHtml: boolean;

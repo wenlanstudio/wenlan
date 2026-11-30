@@ -6,7 +6,11 @@ import { parseMarker } from '../../../utils/columns/syntax';
 import { getImageSrc } from '../../../utils/image';
 import logger from '../../../utils/logger';
 import { isPagebreakMarker } from '../../../utils/markers/pagebreak';
+import { normalizeSvgSize } from '../../../utils/svg';
 import Parent from '../../base/parent';
+// Shared svg sizing (also consumed by the desktop host for svg fences) — the
+// implementation lives in utils/svg.ts, re-exported here for its specs.
+export { normalizeSvgSize } from '../../../utils/svg';
 
 const debug = logger('htmlPreview:');
 
@@ -197,6 +201,9 @@ class HTMLPreview extends Parent {
                 const imageSrc = getImageSrc(src);
                 img.setAttribute('src', imageSrc.src);
             }
+
+            for (const svg of doc.documentElement.querySelectorAll('svg'))
+                normalizeSvgSize(svg);
 
             this.domNode!.innerHTML
                 = doc.documentElement!.querySelector('body')!.innerHTML;
