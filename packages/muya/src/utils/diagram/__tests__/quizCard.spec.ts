@@ -1,0 +1,187 @@
+// @vitest-environment happy-dom
+import { describe, expect, it } from 'vitest';
+import { isQuizCardType, renderQuizCard } from '../quizCard';
+
+/**
+ * quizCard.spec.ts — 题面 JSON 围栏（C′）的题卡渲染。
+ *
+ * 锁四件事：语言判定、四形态 DOM、judge 糖与揭晓交互、坏结构必须 throw
+ * （错误卡是老师发现笔误的唯一通道，静默渲染空卡比报错更糟）。
+ */
+
+const SINGLE = JSON.stringify({
+    id: 'CH2-001',
+    stem: '不启动任何守护进程的是哪一种？',
+    options: ['单机模式', '伪分布式', '完全分布式'],
+    answer: 0,
+    point: 2,
+    difficulty: 2,
+    kp: ['部署模式'],
+    explain: '单机模式无守护进程。',
+});
+
+function render(code: string, fenceType = 'quiz-single') {
+    const target = document.createElement('div');
+    renderQuizCard(target, code, fenceType);
+    return target;
+}
+
+describe('quiz card language gate', () => {
+    it('claims the four quiz-* languages and nothing else', () => {
+        for (const type of ['quiz-single', 'quiz-multi', 'quiz-fill', 'quiz-essay']) {
+            expect(isQuizCardType(type)).toBe(true);
+        }
+        for (const type of ['quiz', 'mermaid', 'json', '']) {
+            expect(isQuizCardType(type)).toBe(false);
+        }
+    });
+});
+
+describe('quiz card rendering', () => {
+    it('renders a single-choice card: head chips, letters, stem', () => {
+        const root = render(SINGLE);
+        const card = root.querySelector('.mu-quiz-card')!;
+        expect(card.classList.contains('mu-quiz-single')).toBe(true);
+
+        const badge = root.querySelector('.mu-quiz-badge')!;
+        expect(badge.textContent).toBe('Single Choice');
+        const chips = [...root.querySelectorAll('.mu-quiz-chip')].map(c => c.textContent);
+        expect(chips).toEqual(['★★', '部署模式']);
+        expect(root.querySelector('.mu-quiz-point')!.textContent).toContain('2');
+        expect(root.querySelector('.mu-quiz-id')!.textContent).toBe('CH2-001');
+
+        const letters = [...root.querySelectorAll('.mu-quiz-letter')].map(l => l.textContent);
+        expect(letters).toEqual(['A', 'B', 'C']);
+        expect(root.querySelector('.mu-quiz-stem')!.textContent).toContain('不启动任何守护进程');
+    });
+
+    it('multi uses checkbox markers; fill/essay have no option list', () => {
+        const multi = render(JSON.stringify({
+            stem: '多选',
+            options: ['甲', '乙', '丙'],
+            answer: [0, 2],
+        }), 'quiz-multi');
+        expect(multi.querySelector('.mu-quiz-card')!.classList.contains('mu-quiz-multi')).toBe(true);
+        expect(multi.querySelectorAll('.mu-quiz-marker').length).toBe(3);
+
+        for (const fenceType of ['quiz-fill', 'quiz-essay']) {
+            const root = render(JSON.stringify({ stem: '题干', answer: '文本' }), fenceType);
+            expect(root.querySelectorAll('.mu-quiz-options').length).toBe(0);
+        }
+    });
+
+    it('judge sugar: quiz-single + type=judge renders 正确/错误 with ✓/✗', () => {
+        const root = render(JSON.stringify({
+            type: 'judge',
+            stem: '单机模式需要 SSH 免密。',
+            answer: 'F',
+        }));
+        const card = root.querySelector('.mu-quiz-card')!;
+        expect(card.classList.contains('mu-quiz-judge')).toBe(true);
+        const letters = [...root.querySelectorAll('.mu-quiz-letter')].map(l => l.textContent);
+        expect(letters).toEqual(['✓', '✗']);
+        const texts = [...root.querySelectorAll('.mu-quiz-text')].map(t => t.textContent);
+        expect(texts).toEqual(['正确', '错误']);
+    });
+
+    it('judge/fill/essay do not take options (same rule as the publish gate)', () => {
+        expect(() => render(JSON.stringify({
+            type: 'judge',
+            stem: '题干',
+            options: ['甲', '乙'],
+            answer: true,
+        }))).toThrow(/options/);
+        expect(() => render(JSON.stringify({
+            stem: '题干',
+            options: ['甲'],
+            answer: '答',
+        }), 'quiz-essay')).toThrow(/options/);
+    });
+
+    it('type conflicts with the fence language throw', () => {
+        expect(() => render(JSON.stringify({
+            type: 'multi',
+            stem: '题干',
+            options: ['甲', '乙', '丙'],
+            answer: [0],
+        }), 'quiz-single')).toThrow();
+    });
+
+    it('answer text goes to the answer line for fill/essay', () => {
+        const root = render(JSON.stringify({
+            stem: '查看进程的命令是 ______。',
+            answer: 'jps',
+        }), 'quiz-fill');
+        expect(root.querySelector('.mu-quiz-answer-line')!.textContent).toContain('jps');
+        expect(root.querySelector('.mu-quiz-answer')!.classList.toString()).not.toContain('hidden');
+    });
+
+    it('difficulty renders as ★ stars; out-of-range values show no badge', () => {
+        const three = render(JSON.stringify({ stem: '题干', options: ['甲', '乙'], answer: 0, difficulty: 3 }));
+        expect(three.querySelector('.mu-quiz-difficulty')!.textContent).toBe('★★★');
+        const six = render(JSON.stringify({ stem: '题干', options: ['甲', '乙'], answer: 0, difficulty: 6 }));
+        expect(six.querySelector('.mu-quiz-difficulty')).toBeNull();
+        const word = render(JSON.stringify({ stem: '题干', options: ['甲', '乙'], answer: 0, difficulty: 'hard' }));
+        expect(word.querySelector('.mu-quiz-difficulty')).toBeNull();
+    });
+});
+
+describe('reveal interaction', () => {
+    it('answer area is gated until revealed; the button toggles it', () => {
+        const root = render(SINGLE);
+        const card = root.querySelector('.mu-quiz-card')!;
+        expect(card.classList.contains('mu-quiz-revealed')).toBe(false);
+        expect(card.querySelector('.mu-quiz-correct')).toBeTruthy(); // DOM 在，CSS 门关着
+
+        const button = root.querySelector('.mu-quiz-reveal') as HTMLButtonElement;
+        button.click();
+        expect(card.classList.contains('mu-quiz-revealed')).toBe(true);
+        expect(button.textContent).toBe('Hide Answer');
+        expect(root.querySelector('.mu-quiz-answer-line')!.textContent).toContain('A');
+        expect(root.querySelector('.mu-quiz-explain')!.textContent).toContain('单机模式无守护进程');
+
+        button.click();
+        expect(card.classList.contains('mu-quiz-revealed')).toBe(false);
+        expect(button.textContent).toBe('Reveal Answer');
+    });
+
+    it('the reveal button stops propagation (preview click would open the JSON source)', () => {
+        const root = render(SINGLE);
+        let bubbled = false;
+        root.addEventListener('click', () => {
+            bubbled = true;
+        });
+        const button = root.querySelector('.mu-quiz-reveal') as HTMLButtonElement;
+        button.click();
+        expect(bubbled).toBe(false);
+    });
+
+    it('labels go through the translate hook', () => {
+        const target = document.createElement('div');
+        renderQuizCard(target, SINGLE, 'quiz-single', key => (key === 'Reveal Answer' ? '揭晓答案' : key));
+        expect((target.querySelector('.mu-quiz-reveal') as HTMLButtonElement).textContent).toBe('揭晓答案');
+    });
+});
+
+describe('bad structures must throw', () => {
+    it('unparseable JSON', () => {
+        expect(() => render('这不是 JSON')).toThrow(/not valid JSON/);
+    });
+
+    it('non-object body', () => {
+        expect(() => render('[1, 2]')).toThrow(/JSON object/);
+    });
+
+    it('missing stem', () => {
+        expect(() => render(JSON.stringify({ options: ['甲', '乙'], answer: 0 }))).toThrow(/stem/);
+    });
+
+    it('single/multi without options', () => {
+        expect(() => render(JSON.stringify({ stem: '题干', answer: 0 }))).toThrow(/options/);
+    });
+
+    it('relaxed JSON still renders (same leniency as the publish gate)', () => {
+        const relaxed = '{ stem: \'题干\', options: [\'甲\', \'乙\',], answer: 0 }';
+        expect(render(relaxed).querySelector('.mu-quiz-stem')!.textContent).toBe('题干');
+    });
+});

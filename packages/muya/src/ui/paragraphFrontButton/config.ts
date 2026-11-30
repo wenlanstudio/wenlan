@@ -58,6 +58,11 @@ const DIAGRAM_ICONS = {
     // An `svg` fence is hand-written markup; reuse the HTML icon rather than
     // adding a one-off asset for a type that has no renderer library.
     'svg': htmlIcon,
+    // 题面 JSON 围栏（C′）：题卡没有自己的图标资产，同 svg 的策略复用 htmlIcon
+    'quiz-single': htmlIcon,
+    'quiz-multi': htmlIcon,
+    'quiz-fill': htmlIcon,
+    'quiz-essay': htmlIcon,
 };
 
 export function getIcon(block: Parent) {

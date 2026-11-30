@@ -30,6 +30,11 @@ describe('diagram fence language → type', () => {
         expect(diagramTypeOfLang('drawio')).toBe('drawio');
         expect(diagramTypeOfLang('matplotlib')).toBe('matplotlib');
         expect(diagramTypeOfLang('svg')).toBe('svg');
+        // 题面 JSON 围栏（C′）：围栏语言即题型
+        expect(diagramTypeOfLang('quiz-single')).toBe('quiz-single');
+        expect(diagramTypeOfLang('quiz-multi')).toBe('quiz-multi');
+        expect(diagramTypeOfLang('quiz-fill')).toBe('quiz-fill');
+        expect(diagramTypeOfLang('quiz-essay')).toBe('quiz-essay');
     });
 
     // An `svg` fence carries the drawing as markup: there is no library to
@@ -37,6 +42,15 @@ describe('diagram fence language → type', () => {
     // throws "Unknown diagram name svg" before the host callback is reached.
     it('claims svg as a library-free renderer', async () => {
         await expect(loadRenderer('svg')).resolves.toBeNull();
+    });
+
+    // 题卡同样零外部依赖（纯 DOM），但也要在 loadRenderer 里占位——
+    // 否则任何绕过 render.ts 分支的调用方都会吃到 Unknown diagram name。
+    it('claims the quiz card types as library-free renderers', async () => {
+        const types = ['quiz-single', 'quiz-multi', 'quiz-fill', 'quiz-essay'] as const;
+        for (const type of types) {
+            await expect(loadRenderer(type)).resolves.toBeNull();
+        }
     });
 
     it('keeps code languages out of the diagram path', () => {
@@ -65,6 +79,8 @@ describe('diagram fence language → type', () => {
         expect(createDiagramState('drawio').meta.lang).toBe('json');
         expect(createDiagramState('matplotlib').meta.lang).toBe('python');
         expect(createDiagramState('svg').meta.lang).toBe('markup');
+        expect(createDiagramState('quiz-single').meta.lang).toBe('json');
+        expect(createDiagramState('quiz-essay').meta.lang).toBe('json');
         expect(createDiagramState('graphviz').meta.lang).toBe('yaml');
         expect(createDiagramState('abc').meta.lang).toBe('yaml');
 

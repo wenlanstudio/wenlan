@@ -123,6 +123,8 @@ class DiagramPreview extends Parent {
                     sequenceTheme,
                     drawioServer,
                     renderExternalDiagram,
+                    // 题卡的徽章与揭晓按钮用界面语言；其余图表类型不用此字段
+                    translate: (key: string) => i18n.t(key),
                 });
                 this._cancelFinalize = finalizeRenderedDiagram(this.domNode!, i18n.t('Diagram'));
             }

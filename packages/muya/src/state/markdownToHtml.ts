@@ -1,21 +1,21 @@
 import type { Muya } from '../muya';
 import type { IMuyaOptions } from '../types';
+import type { ColumnDiagnostic } from '../utils/columns/syntax';
 import githubMarkdownCss from 'github-markdown-css/github-markdown-light.css?inline';
 import katexCss from 'katex/dist/katex.css?inline';
 import prismCss from 'prismjs/themes/prism.css?inline';
 import exportStyle from '../assets/styles/exportStyle.css?inline';
 import { EXPORT_DOMPURIFY_CONFIG } from '../config';
 import { isHTMLElement, sanitize, unescapeHTML } from '../utils';
+import { postProcessColumns } from '../utils/columns/postProcess';
+import { analyzeColumns } from '../utils/columns/syntax';
+
 import loadRenderer from '../utils/diagram';
 import { diagramTypeOfLang } from '../utils/diagram/fence';
 import { renderDiagram } from '../utils/diagram/render';
-
 import { getHighlightHtml } from '../utils/marked';
 import { sanitizeExportHtml } from '../utils/sanitizeExportHtml';
 import { generateGithubSlug } from '../utils/slug';
-import type { ColumnDiagnostic } from '../utils/columns/syntax';
-import { analyzeColumns } from '../utils/columns/syntax';
-import { postProcessColumns } from '../utils/columns/postProcess';
 import { transformFootnotes } from './transformFootnotes';
 
 // The core stylesheets (github-markdown-css, katex, prism) are inlined into the
@@ -50,7 +50,7 @@ const SOFT_NEWLINE_AS_SPACE_OVERRIDE = `
  * `.options`, so the desktop Columns preview (§4.4 #3) can pass a plain
  * options object instead of instantiating a whole editor for rendering.
  */
-export type MuyaOptionsLike = { options: Partial<IMuyaOptions> };
+export interface IMuyaOptionsLike { options: Partial<IMuyaOptions> }
 
 export class MarkdownToHtml {
     private _exportContainer: HTMLDivElement | null = null;
@@ -62,7 +62,13 @@ export class MarkdownToHtml {
      */
     warnings: ColumnDiagnostic[] = [];
 
-    constructor(public markdown: string, private _muya?: Muya | MuyaOptionsLike) {}
+    constructor(public markdown: string, private _muya?: Muya | IMuyaOptionsLike) {}
+
+    /** 题卡徽章用界面语言；宿主只给了 options（无 i18n）时回退英文键名。 */
+    private get _translate(): ((key: string) => string) | undefined {
+        const muya = this._muya;
+        return muya && 'i18n' in muya && muya.i18n ? (key: string) => muya.i18n.t(key) : undefined;
+    }
 
     private async _renderMermaid() {
         const codes = this._exportContainer!.querySelectorAll(
@@ -164,6 +170,8 @@ export class MarkdownToHtml {
                     sequenceTheme: options?.sequenceTheme ?? 'hand',
                     drawioServer: options?.drawioServer ?? 'https://embed.diagrams.net',
                     renderExternalDiagram: options?.renderExternalDiagram,
+                    // 题卡徽章用界面语言（无 i18n 实例时 quizCard 回退英文键名）
+                    translate: this._translate,
                     // The result is written out as an HTML file, and a canvas
                     // copied as markup is an empty rectangle.
                     vector: true,

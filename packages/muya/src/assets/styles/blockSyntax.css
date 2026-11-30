@@ -915,6 +915,186 @@ figure.mu-diagram-block .mu-diagram-preview iframe.mu-diagram-drawio {
     border-radius: 0.3em;
 }
 
+/* 题面 JSON 围栏的题卡（C′）。全部颜色取主题变量——深浅两套主题自动跟随，
+   不引入自己的调色板。答案/正确项默认收起，.mu-quiz-revealed 才显示：
+   卡片在编辑器里默认是「干净的题面」，揭晓是显式动作。
+   760px 居中约束加在 figure 上而不是卡上：语言水印（span.mu-language-input）
+   是 figure 的直接子元素、absolute 锚 figure 右下角——figure 收缩到卡宽后
+   水印恰好贴在卡角内侧；约束写在卡上则水印悬在卡右侧的空白栏里，越出边界。
+   展开的 JSON 源码区随之同宽。:has() 限定 quiz 卡，错误卡/其它图表不受影响。 */
+figure.mu-diagram-block:has(.mu-quiz-card) {
+    max-width: 760px;
+    margin: 0 auto;
+}
+
+.mu-quiz-card {
+    padding: 0.9em 1.1em 1em;
+
+    font-family: var(--mu-font-family);
+    font-size: 1em;
+    line-height: 1.6;
+    color: var(--editor-color);
+    text-align: left;
+
+    background: var(--editor-bg-color);
+    border: 1px solid var(--editor-color-30);
+    border-radius: 0.5em;
+}
+
+.mu-quiz-head {
+    display: flex;
+    gap: 0.5em;
+    align-items: center;
+
+    margin-bottom: 0.6em;
+}
+
+.mu-quiz-badge {
+    padding: 0.1em 0.6em;
+
+    font-size: 0.78em;
+    font-weight: 600;
+    color: var(--editor-bg-color);
+    white-space: nowrap;
+
+    background: var(--editor-color-80);
+    border-radius: 0.9em;
+}
+
+.mu-quiz-chip {
+    padding: 0.1em 0.6em;
+
+    font-size: 0.78em;
+    white-space: nowrap;
+
+    background: var(--editor-color-10);
+    border-radius: 0.9em;
+}
+
+.mu-quiz-point {
+    font-size: 0.78em;
+    color: var(--editor-color-50);
+    white-space: nowrap;
+}
+
+.mu-quiz-id {
+    margin-left: auto;
+
+    font-family: var(--mu-code-font-family);
+    font-size: 0.72em;
+    color: var(--editor-color-50);
+}
+
+.mu-quiz-stem {
+    margin-bottom: 0.5em;
+    white-space: pre-wrap;
+}
+
+.mu-quiz-options {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25em;
+}
+
+.mu-quiz-option {
+    display: flex;
+    gap: 0.55em;
+    align-items: baseline;
+
+    padding: 0.15em 0.4em;
+
+    border-radius: 0.3em;
+}
+
+.mu-quiz-marker {
+    flex: none;
+    align-self: center;
+    width: 0.95em;
+    height: 0.95em;
+
+    border: 1.5px solid var(--editor-color-50);
+}
+
+.mu-quiz-single .mu-quiz-marker,
+.mu-quiz-judge .mu-quiz-marker {
+    border-radius: 50%;
+}
+
+.mu-quiz-multi .mu-quiz-marker {
+    border-radius: 0.2em;
+}
+
+.mu-quiz-letter {
+    flex: none;
+    font-family: var(--mu-code-font-family);
+    font-size: 0.85em;
+    color: var(--editor-color-50);
+}
+
+.mu-quiz-text {
+    min-width: 0;
+}
+
+.mu-quiz-answer {
+    margin-top: 0.7em;
+    padding: 0.6em 0.8em;
+
+    background: var(--editor-color-04);
+    border-left: 3px solid var(--editor-color-50);
+    border-radius: 0.3em;
+}
+
+/* 揭晓前：答案区整体不存在，正确项不点亮——题面就是干净的题面。 */
+.mu-quiz-card:not(.mu-quiz-revealed) .mu-quiz-answer {
+    display: none;
+}
+
+.mu-quiz-revealed .mu-quiz-correct {
+    background: var(--editor-color-10);
+}
+
+.mu-quiz-revealed .mu-quiz-correct .mu-quiz-marker {
+    border-color: var(--editor-color);
+}
+
+.mu-quiz-revealed .mu-quiz-correct .mu-quiz-letter {
+    color: var(--editor-color);
+}
+
+.mu-quiz-answer-line {
+    font-weight: 600;
+}
+
+.mu-quiz-explain {
+    margin-top: 0.4em;
+
+    font-size: 0.92em;
+    color: var(--editor-color-80);
+}
+
+.mu-quiz-explain-label {
+    margin-right: 0.5em;
+    font-weight: 600;
+}
+
+.mu-quiz-reveal {
+    margin-top: 0.8em;
+    padding: 0.25em 1em;
+
+    font-family: inherit;
+    font-size: 0.82em;
+    color: var(--editor-color);
+
+    background: var(--editor-color-10);
+    border: 1px solid var(--editor-color-30);
+    border-radius: 0.9em;
+    cursor: pointer;
+}
+
+.mu-quiz-reveal:hover {
+    background: var(--editor-color-30);
+}
+
 figure.mu-html-block .mu-html-preview > pre {
     padding: 0 1rem;
 

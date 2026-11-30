@@ -73,10 +73,15 @@ async function loadRenderer(name: TDiagramType) {
             // Python in the host process, and an `svg` fence carries the whole
             // drawing as markup: none has a library to import. Claiming them
             // here is what keeps `renderDiagram` from rejecting them before
-            // their branch is reached.
+            // their branch is reached. The quiz-* cards build plain DOM in
+            // quizCard.ts — also library-free, registered for the same reason.
             case 'drawio':
             case 'matplotlib':
             case 'svg':
+            case 'quiz-single':
+            case 'quiz-multi':
+            case 'quiz-fill':
+            case 'quiz-essay':
                 rendererCache.set(name, null);
                 break;
 

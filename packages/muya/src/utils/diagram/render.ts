@@ -3,6 +3,7 @@ import type { TExternalDiagramRenderer } from '../../types';
 import { applyBlockStyle, parseDiagramBlock, parseJsonBlock, pixelSize } from './blockSource';
 import { loadDrawioDiagram, renderDrawio } from './drawio';
 import loadRenderer from './index';
+import { isQuizCardType, renderQuizCard } from './quizCard';
 import {
     diagramMarkupKey,
     getCachedDiagramMarkup,
@@ -241,6 +242,12 @@ export interface IRenderOptions {
      * drawing as markup. Only ECharts draws both ways today.
      */
     vector?: boolean;
+    /**
+     * i18n lookup for diagram types that render labels of their own (the quiz
+     * card badges and its reveal button). Optional: callers without a locale
+     * fall back to the English key text.
+     */
+    translate?: (key: string) => string;
 }
 
 export interface IExportRenderOptions extends IRenderOptions {
@@ -275,6 +282,7 @@ export async function renderDiagram({
     drawioServer,
     renderExternalDiagram,
     vector,
+    translate,
 }: IRenderOptions) {
     // Wenlan prefers the installed Graphviz binary over the bundled WASM
     // compiler. The host callback is optional (muya standalone has no IPC),
@@ -304,6 +312,13 @@ export async function renderDiagram({
             );
         }
         await renderExternalDiagram(type, code, target);
+        return;
+    }
+
+    // 题面 JSON 围栏（C′）：纯 DOM 题卡，没有库可加载，赶在 loadRenderer
+    // 之前接住。结构坏掉时 throw，由调用方转为 `< Invalid Diagram Code >` 错误卡。
+    if (isQuizCardType(type)) {
+        renderQuizCard(target, code, type, translate);
         return;
     }
 

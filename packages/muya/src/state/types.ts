@@ -184,7 +184,13 @@ export type TDiagramType
         | 'abc'
         | 'drawio'
         | 'matplotlib'
-        | 'svg';
+        | 'svg'
+        // 题面 JSON 围栏（C′，2026-11-30 裁决）：块体是题目 JSON，渲染成题卡。
+        // 与其它图表同为「围栏语言 → 卡片」的一族，复用 diagram 块管线。
+        | 'quiz-single'
+        | 'quiz-multi'
+        | 'quiz-fill'
+        | 'quiz-essay';
 
 export interface IDiagramMeta {
     lang: string; // 'yaml' | 'json' | 'dot' | ...

@@ -21,6 +21,11 @@ const DIAGRAM_LANGS: Readonly<Record<string, IDiagramMeta['type']>> = {
     'drawio': 'drawio',
     'matplotlib': 'matplotlib',
     'svg': 'svg',
+    // 题面 JSON 围栏（C′）：围栏语言即题型，块体是题目 JSON，渲染成题卡
+    'quiz-single': 'quiz-single',
+    'quiz-multi': 'quiz-multi',
+    'quiz-fill': 'quiz-fill',
+    'quiz-essay': 'quiz-essay',
 };
 
 /**
@@ -37,6 +42,11 @@ const DIAGRAM_GRAMMARS: Readonly<Record<string, string>> = {
     'drawio': 'json',
     'matplotlib': 'python',
     'svg': 'markup',
+    // 题面 JSON 围栏的源码高亮与导出 HTML 的 language-* 类名
+    'quiz-single': 'json',
+    'quiz-multi': 'json',
+    'quiz-fill': 'json',
+    'quiz-essay': 'json',
 };
 
 /**

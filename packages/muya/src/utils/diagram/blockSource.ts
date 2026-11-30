@@ -222,8 +222,12 @@ function trackStructure(ch: string, state: IScanState, out: string[]): void {
  * computed values, no spread, no functions. Those stay unsupported rather than
  * being eval'd, since the CSP MarkText ships forbids eval anyway; such a block
  * reports a syntax error naming the offending line.
+ *
+ * 导出给 quizCard：题面 JSON 围栏的宽容口径必须与 chart/wavedrom 一致，且与
+ * md2slides 发布门的 relaxJson（逐字同源移植）对齐——编辑器认得出的题，
+ * 发布门也必须认得出。
  */
-function relaxJson(src: string): string {
+export function relaxJson(src: string): string {
     const out: string[] = [];
     const state: IScanState = { stack: [], comma: -1, expectKey: false };
     let i = 0;
