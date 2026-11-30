@@ -304,6 +304,9 @@ importers:
         specifier: 3.3.11
         version: 3.3.11(typescript@6.0.3)
     optionalDependencies:
+      '@vscode/ripgrep-win32-x64':
+        specifier: 1.18.0
+        version: 1.18.0
       native-keymap:
         specifier: ^3.3.9
         version: 3.3.9
