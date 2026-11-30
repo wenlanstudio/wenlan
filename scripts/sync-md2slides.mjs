@@ -100,12 +100,12 @@ console.log('放映执行桥已注入 → resources/md2slides/exec-present.js + 
 // 「sync 之后再手动跑 md2slides 的 sync-deck-overlay.mjs」的时序约定，漏跑即出
 // 残包（v1.1.x 装机版发题浮层全灭就是这个坑）。改为本脚本直接代拷，时序约定退役；
 // sync-deck-overlay.mjs 仍负责 dist 与文枢两个目标。
-// kit 源文件按布局探测：本地是仓外兄弟目录；CI 上 md2slides 被 action 克隆到
-// .ci-md2slides（v1.1.0 mdcode2run link: 悬空同款教训——仓外路径必须给 CI 布局
-// 一个出口）。action 已把包目录放进 MD2SLIDES_ASSETS，kit 相对同一克隆根。
+// kit 源文件按布局探测：本地是仓外兄弟目录（scripts/../..）；CI 上 md2slides
+// 被 action 克隆到仓根下 .ci-md2slides（scripts/..）。v1.1.0 mdcode2run link:
+// 悬空同款教训——仓外路径必须给 CI 布局一个出口。
 const quizDeckCandidates = [
   resolve(here, '..', '..', 'md2slides', 'kit', 'quiz', 'deck-overlay.js'),
-  resolve(here, '..', '..', '.ci-md2slides', 'kit', 'quiz', 'deck-overlay.js')
+  resolve(here, '..', '.ci-md2slides', 'kit', 'quiz', 'deck-overlay.js')
 ]
 const quizDeckSrc = quizDeckCandidates.find(p => existsSync(p))
 if (!quizDeckSrc) {
