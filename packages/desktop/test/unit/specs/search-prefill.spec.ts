@@ -39,14 +39,15 @@ const loadComponent = (deps: Record<string, unknown>) => {
   const js = ts.transpileModule(noImports, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 }
   }).outputText
-  // eslint-disable-next-line no-new-func
+   
   const factory = new Function(
     '__deps',
     'exports',
     'module',
     `const { _defineComponent, ref, computed, watch, onMounted, onBeforeUnmount,
       nextTick, bus, FindCaseIcon, FindWordIcon, FindRegexIcon, useEditorStore,
-      storeToRefs, useI18n, debounce, ArrowDown, ArrowUp, RefreshRight, Switch } = __deps
+      usePreferencesStore, storeToRefs, useI18n, debounce, ArrowDown, ArrowUp,
+      RefreshRight, Switch } = __deps
     ${js}
     return module.exports`
   ) as (deps: Record<string, unknown>, exports: object, module: object) => {
@@ -78,8 +79,13 @@ const makeBindings = () => {
     ArrowUp: {},
     RefreshRight: {},
     Switch: {},
-    useEditorStore: () => new Proxy({}, { get: () => () => {} }),
-    storeToRefs: () => ({ currentFile }),
+    useEditorStore: () => ({ __kind: 'editor' }),
+    // b41abbc88 起浮窗按界面模式让位标题栏——preferences 仓的 refs 一并供给。
+    usePreferencesStore: () => ({ __kind: 'prefs' }),
+    storeToRefs: (store: { __kind?: string }) =>
+      store.__kind === 'prefs'
+        ? { titleBarStyle: ref('custom'), interfaceMode: ref('normal') }
+        : { currentFile },
     useI18n: () => ({ t: (k: string) => k }),
     debounce: (fn: (...a: unknown[]) => unknown) => fn
   }
