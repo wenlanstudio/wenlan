@@ -129,6 +129,17 @@ jobs:
           git clone --depth 1 https://github.com/wenlanstudio/mdcode2run "${{ github.workspace }}/../mdcode2run"
           node -e "console.log('mdcode2run resolved @', require.resolve('mdcode2run', { paths: ['packages/desktop'] }))"
 
+      # v1.3.0: mdcode2run gained hard requires on mysql2/hive-driver (mysql &
+      # hive session work). Locally the link: junction resolves them from
+      # mdcode2run's own node_modules; the packed asar resolves from desktop's
+      # node_modules — which only carries them if listed in desktop/package.json.
+      # Assert BEFORE electron-builder runs, or a missing dep ships as a
+      # startup crash again.
+      - name: "Assert mdcode2run runtime deps resolvable from desktop"
+        shell: bash
+        run: |
+          node -e "for (const m of ['mysql2/promise', 'hive-driver']) { const p = require.resolve(m, { paths: ['packages/desktop'] }); console.log(m, '→', p) }"
+
       - name: build-linux
         if: matrix.platform == 'linux'
         run: pnpm run build:linux
