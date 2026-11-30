@@ -35,7 +35,7 @@ autoUpdater.on('update-available', (_info) => {
   if (win) {
     win.webContents.send(
       'mt::UPDATE_AVAILABLE',
-      'Found an update, do you want download and install now?'
+      '发现新版本，要下载并安装吗？'
     )
   }
   silentCheck = false
@@ -44,7 +44,7 @@ autoUpdater.on('update-available', (_info) => {
 
 autoUpdater.on('update-not-available', (_info) => {
   if (win && !silentCheck) {
-    win.webContents.send('mt::UPDATE_NOT_AVAILABLE', 'Current version is up-to-date.')
+    win.webContents.send('mt::UPDATE_NOT_AVAILABLE', '当前已是最新版本。')
   }
   silentCheck = false
   runningUpdate = false
@@ -57,7 +57,7 @@ autoUpdater.on('update-downloaded', (_event) => {
   if (win) {
     win.webContents.send(
       'mt::UPDATE_DOWNLOADED',
-      'Update downloaded, application will be quit for update...'
+      '更新已下载，应用即将退出并安装更新…'
     )
   }
   setImmediate(() => autoUpdater.quitAndInstall())
