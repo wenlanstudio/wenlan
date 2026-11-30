@@ -474,6 +474,10 @@
         "description": "Salvamento automático",
         "delayDescription": "Atraso do salvamento automático"
       },
+      "telemetryEnabled": {
+        "title": "Estatísticas de uso anônimas",
+        "description": "Envia um evento de inicialização anônimo por dia. Sem conteúdo de documentos ou caminhos de arquivos."
+      },
       "window": {
         "title": "Janela",
         "titleBarStyle": {

@@ -474,6 +474,10 @@
         "description": "Otomatik kaydet",
         "delayDescription": "Otomatik kaydetme gecikmesi"
       },
+      "telemetryEnabled": {
+        "title": "Anonim kullanım istatistikleri",
+        "description": "Günde bir kez anonim başlatma olayı gönderir. Belge içeriği veya dosya yolları gönderilmez."
+      },
       "window": {
         "title": "Pencere",
         "titleBarStyle": {

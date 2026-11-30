@@ -474,6 +474,10 @@
         "description": "Automatisches Speichern",
         "delayDescription": "Verzögerung beim automatischen Speichern"
       },
+      "telemetryEnabled": {
+        "title": "Anonyme Nutzungsstatistiken",
+        "description": "Sendet einmal täglich ein anonymes Startereignis. Keine Dokumentinhalte oder Dateipfade."
+      },
       "window": {
         "title": "Fenster",
         "titleBarStyle": {

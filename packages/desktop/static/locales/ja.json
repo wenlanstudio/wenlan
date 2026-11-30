@@ -474,6 +474,10 @@
         "description": "自動保存",
         "delayDescription": "自動保存の遅延"
       },
+      "telemetryEnabled": {
+        "title": "匿名利用統計",
+        "description": "1 日 1 回、匿名の起動イベントを送信します。文書の内容やファイルパスは送信しません。"
+      },
       "window": {
         "title": "ウィンドウ",
         "titleBarStyle": {

@@ -474,6 +474,10 @@
         "description": "Guardado automático",
         "delayDescription": "Retraso del guardado automático"
       },
+      "telemetryEnabled": {
+        "title": "Estadísticas de uso anónimas",
+        "description": "Envía un evento de inicio anónimo al día. Sin contenido de documentos ni rutas de archivos."
+      },
       "window": {
         "title": "Ventana",
         "titleBarStyle": {

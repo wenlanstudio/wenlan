@@ -474,6 +474,10 @@
         "description": "Enregistrement automatique",
         "delayDescription": "Délai d'enregistrement automatique"
       },
+      "telemetryEnabled": {
+        "title": "Statistiques d'utilisation anonymes",
+        "description": "Envoie un événement de lancement anonyme par jour. Aucun contenu de document ni chemin de fichier."
+      },
       "window": {
         "title": "Fenêtre",
         "titleBarStyle": {

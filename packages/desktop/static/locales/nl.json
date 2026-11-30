@@ -474,6 +474,10 @@
         "description": "Automatisch opslaan",
         "delayDescription": "Vertraging automatisch opslaan"
       },
+      "telemetryEnabled": {
+        "title": "Anonieme gebruiksstatistieken",
+        "description": "Stuurt dagelijks één anonieme startgebeurtenis. Geen documentinhoud of bestandspaden."
+      },
       "window": {
         "title": "Venster",
         "titleBarStyle": {

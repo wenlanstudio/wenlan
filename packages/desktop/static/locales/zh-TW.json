@@ -474,6 +474,10 @@
         "description": "自動儲存",
         "delayDescription": "自動儲存延遲"
       },
+      "telemetryEnabled": {
+        "title": "匿名使用統計",
+        "description": "每日傳送一次匿名啟動事件。不含文件內容或檔案路徑。"
+      },
       "window": {
         "title": "視窗",
         "titleBarStyle": {

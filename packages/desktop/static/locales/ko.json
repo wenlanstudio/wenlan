@@ -474,6 +474,10 @@
         "description": "자동 저장",
         "delayDescription": "자동 저장 지연"
       },
+      "telemetryEnabled": {
+        "title": "익명 사용 통계",
+        "description": "하루에 한 번 익명 실행 이벤트를 보냅니다. 문서 내용이나 파일 경로는 포함되지 않습니다."
+      },
       "window": {
         "title": "창",
         "titleBarStyle": {
