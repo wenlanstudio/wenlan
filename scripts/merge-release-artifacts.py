@@ -9,7 +9,8 @@ import yaml
 
 def merge_artifacts(source: Path, destination: Path, version: str) -> None:
     manifests = {}
-    for name, count in [('latest.yml', 2), ('latest-mac.yml', 2), ('latest-linux.yml', 1)]:
+    # 2026-12-01 裁决：未来不发 Linux / win-arm64——windows 只剩 x64 一份 manifest
+    for name, count in [('latest.yml', 1), ('latest-mac.yml', 2)]:
         documents = [yaml.safe_load(path.read_text()) for path in sorted(source.glob(f'*/{name}'))]
         if len(documents) != count:
             raise ValueError(f'{name}: expected {count} architecture manifests')
