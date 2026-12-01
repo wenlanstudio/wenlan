@@ -156,6 +156,7 @@
               <span
                 v-if="resultOf(b.line)?.ok === false"
                 class="failed"
+                :title="resultOf(b.line)?.error || t('execPanel.failed')"
               >{{
                 t('execPanel.failed')
               }}</span>
