@@ -280,7 +280,7 @@ jobs:
           python -m pip install --quiet oss2==2.19.1
           for attempt in 1 2 3; do
             echo "=== OSS sync attempt $attempt ==="
-            if timeout 1200 python scripts/sync-release-to-oss.py dist; then
+            if timeout 3600 python scripts/sync-release-to-oss.py dist; then
               exit 0
             fi
             echo "attempt $attempt failed or timed out"
