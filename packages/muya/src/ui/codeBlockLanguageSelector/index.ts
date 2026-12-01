@@ -6,6 +6,7 @@ import { ScrollPage } from '../../block/scrollPage';
 import { EVENT_KEYS } from '../../config';
 import { firstWordOfInfo, parseFenceLine } from '../../utils';
 import { createDiagramState, diagramTypeOfLang } from '../../utils/diagram/fence';
+import { isQuizCardType, quizSkeletonText } from '../../utils/diagram/quizCard';
 import { search } from '../../utils/prism';
 
 import { h, patch } from '../../utils/snabbdom';
@@ -51,8 +52,11 @@ function newBlockStateForLang(
         return { name: 'math-block', meta: { mathStyle: 'gfm' }, text: '' };
 
     const diagramType = diagramTypeOfLang(typedLang) ?? diagramTypeOfLang(matchedLang);
-    if (diagramType)
-        return createDiagramState(diagramType);
+    if (diagramType) {
+        // quiz-* 确认即得合法骨架（用户只改值；插入即成卡），其余图表沿空体。
+        const text = isQuizCardType(diagramType) ? quizSkeletonText(diagramType) : '';
+        return createDiagramState(diagramType, text);
+    }
 
     return {
         name: 'code-block',

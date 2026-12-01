@@ -20,6 +20,7 @@ import { tokenizer } from '../../../inlineRenderer/lexer';
 import { isBlockQuoteState, isListItemState, isTaskListItemState } from '../../../state/types';
 import { firstWordOfInfo, isKeyboardEvent, isLengthEven, parseFenceLine } from '../../../utils';
 import { createDiagramState, diagramTypeOfLang } from '../../../utils/diagram/fence';
+import { isQuizCardType, quizSkeletonText } from '../../../utils/diagram/quizCard';
 import logger from '../../../utils/logger';
 import Format from '../../base/format';
 import { insertFrontMatterAtStart } from '../../blockTransforms';
@@ -365,7 +366,10 @@ class ParagraphContent extends Format {
                 // else is a fenced code block.
                 const diagramType = diagramTypeOfLang(lang);
                 if (diagramType) {
-                    const state = createDiagramState(diagramType);
+                    // quiz-* 直建即得合法骨架（用户只改值；插入即成卡），
+                    // 其余图表沿默认空体。
+                    const text = isQuizCardType(diagramType) ? quizSkeletonText(diagramType) : '';
+                    const state = createDiagramState(diagramType, text);
                     const diagramBlock = ScrollPage.loadBlock(state.name).create(
                         this.muya,
                         state,

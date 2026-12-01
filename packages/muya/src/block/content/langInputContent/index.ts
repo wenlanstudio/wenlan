@@ -7,6 +7,7 @@ import { CLASS_NAMES } from '../../../config';
 import emptyStates from '../../../config/emptyStates';
 import { deepClone, firstWordOfInfo } from '../../../utils';
 import { createDiagramState, diagramTypeOfLang } from '../../../utils/diagram/fence';
+import { isQuizCardType, quizSkeletonText } from '../../../utils/diagram/quizCard';
 import Content from '../../base/content';
 import { ScrollPage } from '../../scrollPage';
 import { escapeLangInputInnerHtml } from './escape';
@@ -120,9 +121,15 @@ class LangInputContent extends Content {
     private _convertCodeBlockToDiagram(codeBlock: CodeBlock, type: NonNullable<ReturnType<typeof diagramTypeOfLang>>) {
         const code = codeBlock.lastContentInDescendant()!;
         const caretInCode = this.muya.editor.activeContentBlock === code;
+        // quiz-* 空块体播种 JSON 骨架（用户只改值，插入即成卡）；已有内容
+        // 不覆盖——来回改语言不丢已写题面。
+        let seededText = code.text;
+        if (isQuizCardType(type) && !seededText.trim()) {
+            seededText = quizSkeletonText(type);
+        }
         const diagramBlock = ScrollPage.loadBlock('diagram').create(
             this.muya,
-            createDiagramState(type, code.text),
+            createDiagramState(type, seededText),
         );
         codeBlock.replaceWith(diagramBlock);
 

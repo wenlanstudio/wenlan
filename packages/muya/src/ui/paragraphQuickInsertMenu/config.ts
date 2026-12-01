@@ -132,15 +132,14 @@ export const MENU_CONFIG: IQuickInsertMenuItem[] = [
         ],
     },
     {
-        // `/quiz` 快速插入（#36）：课堂竞答题骨架，产 ```quiz 题面围栏——
-        // ADR-26 定围栏为默认形态（边界确定、源码可见）。answer=? 是刻意占位：
-        // 认不出的答案在发布校验会拦（宁拒不猜），不会带着错答案静默发布；
-        // id 省略走内容寻址（md2slides scan），插入两道也不撞号。
+        // `/quiz` 快速插入（#36 → C′ 修订）：插入即成卡的 JSON 题面围栏骨架
+        // （quiz-single；multi/fill/essay 改围栏语言）。答案占位是合法值，
+        // 发布不拦；id 省略走内容寻址（md2slides scan），插入两道也不撞号。
         name: 'teaching',
         children: [
             {
                 title: 'Quiz',
-                subTitle: '```quiz answer=?',
+                subTitle: '```quiz-single（JSON 骨架）',
                 label: 'quiz',
                 icon: codeIcon,
             },

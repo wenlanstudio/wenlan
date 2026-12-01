@@ -6,6 +6,7 @@ import { getCursorReference } from '../selection';
 import { isParagraphState } from '../state/types';
 import { deepClone } from '../utils';
 import { createDiagramState, diagramTypeOfLang } from '../utils/diagram/fence';
+import { quizSkeletonText } from '../utils/diagram/quizCard';
 import logger from '../utils/logger';
 import { ScrollPage } from './scrollPage';
 
@@ -203,24 +204,15 @@ const COLUMN_MARKER_TEXT: Record<'column-begin' | 'column-split' | 'column-end',
 // 认不出的占位——发布校验会拦（宁拒不猜），不会带着错答案静默发布；id 省略
 // 走 md2slides scan 的内容寻址，同一文档连插两道也不撞号。骨架题干占位句
 // 插入后处于选中态，键入即替换。
-const QUIZ_SKELETON_INFO = 'quiz answer=?';
-const QUIZ_SKELETON_STEM = '（在这里输入题干）';
-const QUIZ_SKELETON_BODY = [
-    QUIZ_SKELETON_STEM,
-    '',
-    '- A. 选项一',
-    '- B. 选项二',
-    '- C. 选项三',
-    '- D. 选项四',
-].join('\n');
 
 function buildQuizFenceBlock(muya: Muya) {
-    const quizState = deepClone(emptyStates['code-block']);
-    // meta.lang 保存整条 info string 原文且序列化原样回吐，```quiz answer=? 得以往返；
-    // 高亮只认首词，quiz 不是已知语言 → 普通无高亮代码块（编辑态对教学围栏 neutral）。
-    quizState.meta.lang = QUIZ_SKELETON_INFO;
-    quizState.text = QUIZ_SKELETON_BODY;
-    return ScrollPage.loadBlock('code-block').create(muya, quizState);
+    // /quiz（#36 → C′ 修订）：插入即成卡的 JSON 骨架（quiz-single；multi/fill/essay
+    // 改围栏语言即可，langInput 转换时空块体会自动播种对应骨架）。
+    // id 省略走内容寻址（ADR-26），插入两道也不撞号。
+    return ScrollPage.loadBlock('diagram').create(
+        muya,
+        createDiagramState('quiz-single', quizSkeletonText('quiz-single')),
+    );
 }
 
 export function buildReplacementBlock(label: string, muya: Muya, text: string) {
@@ -345,11 +337,10 @@ function finishInsertedBlock(newBlock: Parent, muya: Muya, label: string) {
 // stem placeholder line (type to replace it), between <div>\n\n</div> for an
 // html-block, otherwise to the end of its text.
 function placeCaretInNewBlock(newBlock: Parent, label: string) {
-    // quiz 骨架的第一内容块是语言输入行（lang=quiz answer=?），要落的是代码体：
-    // 选中题干占位句，键入即替换。
+    // quiz 骨架直插成卡（diagram 块）：光标落进源码 JSON 首行——落位即激活
+    // 源码编辑，改完点卡片收起（与点卡片展开源码的既有交互一致）。
     if (label === 'quiz') {
-        const codeContent = newBlock.lastContentInDescendant();
-        codeContent?.setCursor(0, QUIZ_SKELETON_STEM.length, true);
+        newBlock.firstContentInDescendant()?.setCursor(0, 0, true);
         return;
     }
 

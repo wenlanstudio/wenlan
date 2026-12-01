@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
-import { isQuizCardType, renderQuizCard } from '../quizCard';
+import { isQuizCardType, quizSkeletonText, renderQuizCard } from '../quizCard';
 
 /**
  * quizCard.spec.ts — 题面 JSON 围栏（C′）的题卡渲染。
@@ -160,6 +160,31 @@ describe('reveal interaction', () => {
         const target = document.createElement('div');
         renderQuizCard(target, SINGLE, 'quiz-single', key => (key === 'Reveal Answer' ? '揭晓答案' : key));
         expect((target.querySelector('.mu-quiz-reveal') as HTMLButtonElement).textContent).toBe('揭晓答案');
+    });
+});
+
+describe('insert skeleton (C′)', () => {
+    it('every quiz-* language gets a legal, renderable skeleton', () => {
+        for (const type of ['quiz-single', 'quiz-multi', 'quiz-fill', 'quiz-essay']) {
+            const spec = JSON.parse(quizSkeletonText(type));
+            expect(typeof spec.stem).toBe('string');
+            if (type === 'quiz-multi')
+                expect(spec.options.length).toBeGreaterThanOrEqual(3);
+            else if (type === 'quiz-single')
+                expect(spec.options.length).toBeGreaterThanOrEqual(2);
+            expect(spec.answer !== undefined).toBe(true);
+            // 骨架必须过自己的渲染（合法到能立即成卡）
+            const root = render(quizSkeletonText(type), type);
+            expect(root.querySelector('.mu-quiz-card')).toBeTruthy();
+        }
+    });
+    it('single skeleton carries four options and answer A', () => {
+        const spec = JSON.parse(quizSkeletonText('quiz-single'));
+        expect(spec.options).toEqual(['选项一', '选项二', '选项三', '选项四']);
+        expect(spec.answer).toBe('A');
+    });
+    it('fill skeleton keeps the ______ blank in its stem', () => {
+        expect(JSON.parse(quizSkeletonText('quiz-fill')).stem).toContain('______');
     });
 });
 

@@ -72,6 +72,22 @@ export function isQuizCardType(type: string): boolean {
 }
 
 /**
+ * /quiz 快插与 quiz-* 语言回车的 JSON 骨架（C′）：合法且可渲染——插入即成卡，
+ * 用户只改值。刻意不带 id（ADR-26 内容寻址）与 difficulty/point（发布缺省即合理值）。
+ */
+const QUIZ_SKELETONS: Readonly<Record<string, object>> = {
+    'quiz-single': { stem: '题干：在这里写问题？', options: ['选项一', '选项二', '选项三', '选项四'], answer: 'A' },
+    'quiz-multi': { stem: '题干：以下说法正确的有（多选）？', options: ['选项一', '选项二', '选项三', '选项四'], answer: 'AB' },
+    'quiz-fill': { stem: '题干中用 ______ 留出空位。', answer: '答案' },
+    'quiz-essay': { stem: '题干：谈谈你的理解。', answer: '参考答案（essay 可省）' },
+};
+
+export function quizSkeletonText(fenceType: string): string {
+    const spec = QUIZ_SKELETONS[fenceType] ?? QUIZ_SKELETONS['quiz-single'];
+    return JSON.stringify(spec, null, 2);
+}
+
+/**
  * 把围栏块体渲染成题卡。结构坏掉时 throw（调用方转为图表错误卡）。
  * @param target 渲染目标容器
  * @param code 围栏块体（题目 JSON）
