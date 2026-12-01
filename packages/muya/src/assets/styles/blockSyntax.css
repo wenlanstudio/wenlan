@@ -924,7 +924,7 @@ figure.mu-diagram-block .mu-diagram-preview iframe.mu-diagram-drawio {
    展开的 JSON 源码区随之同宽。:has() 限定 quiz 卡，错误卡/其它图表不受影响。 */
 figure.mu-diagram-block:has(.mu-quiz-card) {
     max-width: 760px;
-    margin: 0 auto;
+    margin: 1.25em auto;
 }
 
 .mu-quiz-card {
