@@ -1306,6 +1306,30 @@
     "evidenceMissing": "沒有可作證據的學生程式碼"
   },
   "codeExec": {
+    "groups": {
+      "shell": "遠端 Shell",
+      "hive": "Hive / Beeline",
+      "mysql": "MySQL",
+      "shellNotes": "遠端 Shell 使用 ssh2 純 JS 庫，不吃 SSH_BIN；SSH_BIN 只屬於 Hive。",
+      "hiveNotes": "SSH_BIN 以系統 ssh.exe 連 Beeline，其餘鍵設定資料庫連線。",
+      "mysqlNotes": "sql / mysql 程式碼區塊使用這些連線參數。"
+    },
+    "status": {
+      "loadedLabel": "已載入：",
+      "none": "尚未設定",
+      "unknownFamily": "未知族 {family}（{count} 鍵）——引擎不辨識，不會生效",
+      "deprecatedFamily": "廢棄設定段 {family}（{count} 鍵）——引擎已不再讀取，建議刪除",
+      "unknownKey": "未知鍵 {family}.{key}——引擎不辨識",
+      "removeFamily": "刪除該段",
+      "openFile": "開啟設定檔",
+      "clear": "清空",
+      "dirty": "有未儲存的變更",
+      "effective": "儲存只會寫入檔案；已開啟的文件仍用舊設定，需重建執行引擎或重開文件。",
+      "reload": "重建執行引擎",
+      "reloaded": "已重建 {count} 個文件的執行引擎；工作階段已重設，請重新執行。",
+      "reloadNone": "目前沒有開啟的文件引擎，新設定將於下次開啟文件時生效。",
+      "saveOkDetail": "已儲存 · 已載入 {families} 個族 / {keys} 個鍵"
+    },
     "title": "程式碼執行",
     "notes": "執行程式碼區塊所用的機器環境。",
     "save": "儲存",

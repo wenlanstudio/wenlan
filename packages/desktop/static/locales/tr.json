@@ -1306,6 +1306,30 @@
     "evidenceMissing": "Kanıt olarak gönderilecek öğrenci kodu yok"
   },
   "codeExec": {
+    "groups": {
+      "shell": "Uzak Shell",
+      "hive": "Hive / Beeline",
+      "mysql": "MySQL",
+      "shellNotes": "Uzak Shell ssh2 kitapligini kullanir; SSH_BIN yalnizca Hive aittir.",
+      "hiveNotes": "SSH_BIN Beeline icin sistem ssh.exe dosyasini calistirir; diger anahtarlar SQL baglantisini ayarlar.",
+      "mysqlNotes": "sql / mysql kod bloklarinin baglanti ayarlari."
+    },
+    "status": {
+      "loadedLabel": "Yuklendi:",
+      "none": "Yapilandirma yok",
+      "unknownFamily": "Bilinmeyen aile {family} ({count} anahtar) - motor yok sayar",
+      "deprecatedFamily": "Kullanimdan kaldirilmis bolum {family} ({count} anahtar) - artik okunmuyor",
+      "unknownKey": "Bilinmeyen anahtar {family}.{key} - motor yok sayar",
+      "removeFamily": "Bolumunu sil",
+      "openFile": "Dosyayi ac",
+      "clear": "Temizle",
+      "dirty": "Kaydedilmemis degisiklikler",
+      "effective": "Kaydetme yalnizca dosyayi yazar. Acik belgeler eski ayarlari kullanir; motorlari yeniden kurun veya belgeyi yeniden acin.",
+      "reload": "Motorlari yeniden kur",
+      "reloaded": "{count} belge motoru yeniden kuruldu; oturumlar sifirlandi, yeniden calistirin.",
+      "reloadNone": "Acik belge motoru yok; yeni ayarlar sonraki belgede gecerli olur.",
+      "saveOkDetail": "Kaydedildi - {families} aile / {keys} anahtar yuklendi"
+    },
     "title": "Kod Yürütme",
     "notes": "Kod bloklarını çalıştırmak için kullanılan makine ortamı.",
     "save": "Kaydet",

@@ -391,6 +391,30 @@ export type Md2rEngineFamilyConfig = Record<string, unknown>
 /** 引擎层配置全文：family → { KEY: value }。`secrets` 给 preset ${NAME} 取真值。 */
 export type Md2rEngineConfig = Record<string, Md2rEngineFamilyConfig>
 
+/**
+ * 写回补丁：`null` 是显式删除语义——族值 null = 删整族，键值 null = 删该键。
+ * 面板清空输入框、删除废弃段都靠它（旧版 merge 空串删不掉键）。
+ */
+export type Md2rEngineConfigPatch = Record<string, Md2rEngineFamilyConfig | null>
+
+export type Md2rConfigIssueKind = 'unknownFamily' | 'unknownKey' | 'deprecatedFamily'
+
+export interface Md2rConfigIssue {
+  kind: Md2rConfigIssueKind
+  family: string
+  /** unknownKey 时点名具体键 */
+  key?: string
+  /** unknownFamily / deprecatedFamily 时的键数 */
+  count?: number
+}
+
+export interface Md2rConfigSummary {
+  /** 已识别族的键数清单（只列落盘文件里存在的族；空文件由面板显示「尚未配置」）。 */
+  loaded: { family: string; count: number }[]
+  /** 未知族 / 未知键 / 废弃段；渲染端按 i18n 拼文案。 */
+  issues: Md2rConfigIssue[]
+}
+
 /** 只读环境探测结果（跟随系统变量 / PATH / 内置默认，面板展示用，不可编辑）。 */
 export interface Md2rDetectedEnv {
   /** 系统 HADOOP_HOME（未设为空串）；原生层 bin 固定与之同目录。 */
@@ -411,10 +435,21 @@ export interface Md2rGetEngineConfigResult {
   saved: Md2rEngineConfig
   /** 只读环境探测：Hadoop / Graphviz dot / PlantUML。 */
   detected: Md2rDetectedEnv
+  /** 落盘原文的识别结果：已加载族 / 未知键 / 废弃段（面板回显与黄条）。 */
+  summary: Md2rConfigSummary
 }
 
 /** 写回引擎配置。merge 到现有文件，不整文件覆盖。 */
 export interface Md2rSetEngineConfigResult {
   ok: boolean
   error?: string
+  /** 保存成功时带回的最新摘要，面板无需再发一次 IPC。 */
+  summary?: Md2rConfigSummary
+}
+
+/** 重建已打开文档的引擎实例，让新配置生效（会话会丢）。 */
+export interface Md2rReloadEngineConfigResult {
+  ok: boolean
+  /** 被重建的文档引擎数；0 表示当前没有打开的文档。 */
+  count: number
 }

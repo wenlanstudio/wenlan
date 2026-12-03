@@ -35,7 +35,7 @@ import type { BufferedState as BufferedStateType } from './bufferedState'
 import type { MenuTemplate, MenuPopupPosition, MenuStructureItem } from './menu'
 import type { PandocCommandInfo } from './pandoc'
 import type {
-  Md2rEngineConfig,
+  Md2rEngineConfigPatch,
   Md2rEvent,
   Md2rFillResult,
   Md2rFillTodosOpts,
@@ -49,6 +49,7 @@ import type {
   Md2rRunDocumentOpts,
   Md2rRunReport,
   Md2rRunResult,
+  Md2rReloadEngineConfigResult,
   Md2rSetEngineConfigResult,
   Md2rSetTeacherTraceOpts,
   Md2rStepsOpts,
@@ -223,10 +224,15 @@ export interface IpcInvokeChannels {
     args: []
     ret: Md2rGetEngineConfigResult
   }
-  // 写：merge 到现有文件（不整文件覆盖，避免抹掉面板不认识的外族键）。
+  // 写：merge 到现有文件（不整文件覆盖）；null 表示删键 / 删族。
   'mt::mdcode2run::set-engine-config': {
-    args: [patch: Md2rEngineConfig]
+    args: [patch: Md2rEngineConfigPatch]
     ret: Md2rSetEngineConfigResult
+  }
+  // 重建已打开文档的引擎实例（配置立刻生效；常驻会话 / JVM 会被丢弃）。
+  'mt::mdcode2run::reload-engine-config': {
+    args: []
+    ret: Md2rReloadEngineConfigResult
   }
   // M2 一键导出的出片半边（取数在 renderer 经 deck 页面完成）。大位图走服务旁路
   // 落盘（/x），IPC 只传目录路径——数百 MB 过 invoke 会把进程挂死（真机教训）。

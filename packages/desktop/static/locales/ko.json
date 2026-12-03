@@ -1306,6 +1306,30 @@
     "evidenceMissing": "증거로 제출할 학생 코드가 없습니다"
   },
   "codeExec": {
+    "groups": {
+      "shell": "원격 Shell",
+      "hive": "Hive / Beeline",
+      "mysql": "MySQL",
+      "shellNotes": "원격 Shell은 ssh2 라이브러리를 사용합니다. SSH_BIN은 Hive 전용입니다.",
+      "hiveNotes": "SSH_BIN은 시스템 ssh.exe로 Beeline에 연결하며, 나머지 키는 DB 연결 설정입니다.",
+      "mysqlNotes": "sql / mysql 코드 블록에 사용되는 연결 설정입니다."
+    },
+    "status": {
+      "loadedLabel": "불러옴:",
+      "none": "설정 없음",
+      "unknownFamily": "알 수 없는 그룹 {family}({count}개 키) - 엔진이 무시합니다",
+      "deprecatedFamily": "더 이상 사용하지 않는 설정 {family}({count}개 키) - 엔진이 읽지 않습니다",
+      "unknownKey": "알 수 없는 키 {family}.{key} - 엔진이 무시합니다",
+      "removeFamily": "섹션 삭제",
+      "openFile": "설정 파일 열기",
+      "clear": "지우기",
+      "dirty": "저장하지 않은 변경 사항",
+      "effective": "저장은 파일에만 기록합니다. 열려 있는 문서는 이전 설정을 사용하므로 엔진을 재구성하거나 문서를 다시 열어야 합니다.",
+      "reload": "엔진 재구성",
+      "reloaded": "문서 엔진 {count}개를 재구성했습니다. 세션이 초기화되었으므로 다시 실행하세요.",
+      "reloadNone": "열려 있는 문서 엔진이 없습니다. 새 설정은 다음 문서부터 적용됩니다.",
+      "saveOkDetail": "저장됨 · {families}개 그룹 / {keys}개 키 불러옴"
+    },
     "title": "코드 실행",
     "notes": "코드 블록을 실행하는 데 사용되는 머신 환경입니다.",
     "save": "저장",

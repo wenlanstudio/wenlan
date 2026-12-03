@@ -1306,6 +1306,30 @@
     "evidenceMissing": "証拠として提出できる学生コードがありません"
   },
   "codeExec": {
+    "groups": {
+      "shell": "リモート Shell",
+      "hive": "Hive / Beeline",
+      "mysql": "MySQL",
+      "shellNotes": "リモート Shell は ssh2 ライブラリを使用します。SSH_BIN は Hive 専用です。",
+      "hiveNotes": "SSH_BIN はシステムの ssh.exe で Beeline に接続します。他のキーは DB 接続用です。",
+      "mysqlNotes": "sql / mysql コードブロックで使用する接続設定です。"
+    },
+    "status": {
+      "loadedLabel": "読み込み済み：",
+      "none": "未設定",
+      "unknownFamily": "未知の族 {family}（{count} キー）——エンジンは無視します",
+      "deprecatedFamily": "廃止された設定 {family}（{count} キー）——エンジンは読み込みません",
+      "unknownKey": "未知のキー {family}.{key}——エンジンは無視します",
+      "removeFamily": "この段を削除",
+      "openFile": "設定ファイルを開く",
+      "clear": "クリア",
+      "dirty": "未保存の変更があります",
+      "effective": "保存はファイルに書き込むだけです。開いている文書は旧設定のままです。エンジンの再構築または文書の開き直しが必要です。",
+      "reload": "エンジンを再構築",
+      "reloaded": "{count} 個の文書エンジンを再構築しました。セッションはリセットされました。再度実行してください。",
+      "reloadNone": "開いている文書エンジンはありません。新しい設定は次回の文書オープン時に適用されます。",
+      "saveOkDetail": "保存しました · {families} 族 / {keys} キーを読み込み"
+    },
     "title": "コード実行",
     "notes": "コードブロックを実行するマシン環境です。",
     "save": "保存",

@@ -18,6 +18,7 @@ import os from 'os'
 import path from 'path'
 import { createEngine, type MdcodeEngine, type MdcodeRunResultRaw } from 'mdcode2run'
 import type {
+  Md2rEngineConfigPatch,
   Md2rEvent,
   Md2rRunResult,
   Md2rTeacherTraceResult,
@@ -137,17 +138,33 @@ export const loadEngineProfile = (): Record<string, Record<string, unknown>> => 
  * 用户手工加进去、面板不认识的外族键抹掉。写前确保 `.wenlan` 目录存在，原子写
  * （先写临时文件再 rename，Windows 上 rename 覆盖已有文件会失败，先删再 rename）。
  * 密码这类秘密参数本阶段仍走明文 JSON（M5 后续接 keytar 再加密落盘）。
+ *
+ * 删除语义：族值 `null` = 删整族（面板「删除该段」），键值 `null` = 删该键
+ * （输入框清空）。旧版只 merge 非空串，导致清空一个密码 / 去掉废弃段在面板里做不到；
+ * 删空后整族为空也一并移除，避免留下空壳。
  * @returns {ok:boolean, error?:string} 失败不抛，让面板拿到可读原因。
  */
 export const saveEngineProfile = (
-  patch: Record<string, Record<string, unknown>>
+  patch: Md2rEngineConfigPatch
 ): { ok: boolean; error?: string } => {
   const file = engineConfigPath()
   try {
     const merged: Record<string, unknown> = { ...loadEngineProfile() }
     for (const [family, value] of Object.entries(patch)) {
+      if (value === null) {
+        delete merged[family]
+        continue
+      }
       if (!value || typeof value !== 'object' || Array.isArray(value)) continue
-      merged[family] = { ...(merged[family] as Record<string, unknown> | undefined), ...value }
+      const current: Record<string, unknown> = {
+        ...((merged[family] as Record<string, unknown> | undefined) ?? {})
+      }
+      for (const [key, fieldValue] of Object.entries(value)) {
+        if (fieldValue === null) delete current[key]
+        else current[key] = fieldValue
+      }
+      if (Object.keys(current).length === 0) delete merged[family]
+      else merged[family] = current
     }
     fs.mkdirSync(path.dirname(file), { recursive: true })
     const tmp = `${file}.tmp`
@@ -160,6 +177,19 @@ export const saveEngineProfile = (
     console.warn(`[mdcode2run] 配置写回失败：${file}`, error)
     return { ok: false, error: message }
   }
+}
+
+/**
+ * 配置保存后重建已打开文档的引擎实例：createEngine 时固化了 config，不重建则
+ * 用户改完配置回文档点 ▶ 仍是旧值。返回被重建的文档数。
+ *
+ * 用 keepTeacherTrace 走「显式回收」而非退出清理：发布物下发的教师序列要留给
+ * 重建的实例注回。代价是常驻会话 / JVM 被丢弃——面板必须提前告知用户。
+ */
+export const reloadEngineConfigs = (): number => {
+  const keys = [...entries.keys()]
+  for (const key of keys) disposeEngine(key, { keepTeacherTrace: true })
+  return keys.length
 }
 
 /** 自动探测打底，文件配置覆盖同族同键（文件只给部分参数时不丢探测结果）。 */

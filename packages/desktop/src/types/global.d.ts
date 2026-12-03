@@ -16,7 +16,7 @@ import type {
 import type { MenuTemplate, MenuPopupPosition, MenuStructureItem } from '@shared/types/menu'
 import type { SerializedStat } from '@shared/types/files'
 import type {
-  Md2rEngineConfig,
+  Md2rEngineConfigPatch,
   Md2rEvent,
   Md2rFillResult,
   Md2rFillTodosOpts,
@@ -29,6 +29,7 @@ import type {
   Md2rParseResult,
   Md2rRunReport,
   Md2rRunResult,
+  Md2rReloadEngineConfigResult,
   Md2rSetEngineConfigResult,
   Md2rSetTeacherTraceOpts,
   Md2rStepsOpts,
@@ -386,7 +387,8 @@ declare global {
       labReport(opts: Md2rLabReportOpts): Promise<Md2rLabReport>
       // ── 引擎层配置（设置面板读写 ~/.wenlan/mdcode2run.json）──
       getEngineConfig(): Promise<Md2rGetEngineConfigResult>
-      setEngineConfig(patch: Md2rEngineConfig): Promise<Md2rSetEngineConfigResult>
+      setEngineConfig(patch: Md2rEngineConfigPatch): Promise<Md2rSetEngineConfigResult>
+      reloadEngineConfig(): Promise<Md2rReloadEngineConfigResult>
       onEvent(listener: (event: Md2rEvent) => void): () => void
     }
     process: ProcessShim

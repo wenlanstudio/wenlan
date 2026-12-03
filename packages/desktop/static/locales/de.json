@@ -1306,6 +1306,30 @@
     "evidenceMissing": "Kein Studentencode als Nachweis vorhanden"
   },
   "codeExec": {
+    "groups": {
+      "shell": "Remote-Shell",
+      "hive": "Hive / Beeline",
+      "mysql": "MySQL",
+      "shellNotes": "Remote-Shell nutzt die ssh2-Bibliothek; SSH_BIN gehoert nur zu Hive.",
+      "hiveNotes": "SSH_BIN startet die System-ssh.exe fuer Beeline; die anderen Schluessel konfigurieren die DB-Verbindung.",
+      "mysqlNotes": "Verbindungseinstellungen fuer sql / mysql-Codebloecke."
+    },
+    "status": {
+      "loadedLabel": "Geladen:",
+      "none": "Keine Konfiguration",
+      "unknownFamily": "Unbekannte Familie {family} ({count} Schluessel) - wird von der Engine ignoriert",
+      "deprecatedFamily": "Veralteter Abschnitt {family} ({count} Schluessel) - wird nicht mehr gelesen",
+      "unknownKey": "Unbekannter Schluessel {family}.{key} - wird ignoriert",
+      "removeFamily": "Abschnitt entfernen",
+      "openFile": "Datei oeffnen",
+      "clear": "Leeren",
+      "dirty": "Ungespeicherte Aenderungen",
+      "effective": "Speichern schreibt nur die Datei. Offene Dokumente behalten die alte Konfiguration; Engines neu aufbauen oder Dokument erneut oeffnen.",
+      "reload": "Engines neu aufbauen",
+      "reloaded": "{count} Dokument-Engine(s) neu aufgebaut; Sitzungen zurueckgesetzt, bitte erneut ausfuehren.",
+      "reloadNone": "Keine Dokument-Engine offen; die neue Konfiguration gilt ab dem naechsten Dokument.",
+      "saveOkDetail": "Gespeichert - {families} Familien / {keys} Schluessel geladen"
+    },
     "title": "Codeausführung",
     "notes": "Maschinenumgebung zum Ausführen von Codeblöcken.",
     "save": "Speichern",

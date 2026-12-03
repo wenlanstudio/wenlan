@@ -21,7 +21,7 @@ import { app, ipcMain, webContents, type IpcMainInvokeEvent } from 'electron'
 
 import type {
   Md2rChapterInfo,
-  Md2rEngineConfig,
+  Md2rEngineConfigPatch,
   Md2rEvent,
   Md2rFillResult,
   Md2rFillTodosOpts,
@@ -36,6 +36,7 @@ import type {
   Md2rRunDocumentOpts,
   Md2rRunReport,
   Md2rRunResult,
+  Md2rReloadEngineConfigResult,
   Md2rSetEngineConfigResult,
   Md2rSetTeacherTraceOpts,
   Md2rStepSourceOverride,
@@ -53,6 +54,7 @@ import {
   engineConfigPath,
   loadEngineProfile,
   mrJdkHome,
+  reloadEngineConfigs,
   resolveEngineConfig,
   saveEngineProfile,
   setEventSink,
@@ -63,6 +65,7 @@ import {
 } from '../mdcode2run/registry'
 import { resolveDotBinary } from './graphviz'
 import { DEFAULT_PLANTUML_SERVER } from '@shared/types/preferences'
+import { describeEngineConfig } from '@shared/mdcode2runConfig'
 
 /** parse 结果的序列化投影：剥离 fences（含 code 正文）、章只留围栏行号，体裁透传。 */
 const serializeParse = (parsed: {
@@ -308,38 +311,57 @@ const labReportHandler = (e: IpcMainInvokeEvent, opts: Md2rLabReportOpts): Md2rL
 // ── 引擎层配置（~/.wenlan/mdcode2run.json）：设置面板读写 ──────────────────
 
 /** 读：合并探测打底 + 文件覆盖（config），另带落盘原文（saved）供面板编辑。 */
-const getEngineConfigHandler = async(_e: IpcMainInvokeEvent): Promise<Md2rGetEngineConfigResult> => ({
-  path: engineConfigPath(),
-  config: resolveEngineConfig(),
-  saved: loadEngineProfile(),
-  // 只读探测区：Hadoop 走系统变量、dot 走 PATH/安装目录自动探测、PlantUML 内置默认。
-  detected: {
-    hadoopHome: (process.env.HADOOP_HOME ?? '').trim(),
-    dotPath: (await resolveDotBinary('')) ?? '',
-    plantumlServer: DEFAULT_PLANTUML_SERVER
+const getEngineConfigHandler = async(
+  _e: IpcMainInvokeEvent
+): Promise<Md2rGetEngineConfigResult> => {
+  const saved = loadEngineProfile()
+  return {
+    path: engineConfigPath(),
+    config: resolveEngineConfig(),
+    saved,
+    // 只读探测区：Hadoop 走系统变量、dot 走 PATH/安装目录自动探测、PlantUML 内置默认。
+    detected: {
+      hadoopHome: (process.env.HADOOP_HOME ?? '').trim(),
+      dotPath: (await resolveDotBinary('')) ?? '',
+      plantumlServer: DEFAULT_PLANTUML_SERVER
+    },
+    // 「我写了什么 / 引擎认了什么」：未知族、未知键、废弃段都点名，不再静默忽略。
+    summary: describeEngineConfig(saved)
   }
-})
+}
 
 /**
- * 写：merge 到现有文件。只收 family → 对象 的形状，标量/数组键忽略。
+ * 写：merge 到现有文件。只收 family → 对象 / null 的形状，标量/数组键忽略；
+ * null 保留给删除语义（族 null 删整段、键 null 删单键）。
  * 保存成功后，已建的引擎实例仍持旧配置（createEngine 时固化了 config）——
- * 面板保存后提示「重启或重开文档生效」，不做热更新（引擎会话/JVM 长驻，热更风险大）。
+ * 面板提示「重建执行引擎或重开文档」，热重建走 reload-engine-config 并明说会话会丢。
  */
 const setEngineConfigHandler = (
   _e: IpcMainInvokeEvent,
-  patch: Md2rEngineConfig
+  patch: Md2rEngineConfigPatch
 ): Md2rSetEngineConfigResult => {
   if (!patch || typeof patch !== 'object' || Array.isArray(patch)) {
     throw new Error('Invalid mdcode2run set-engine-config request')
   }
-  const clean: Md2rEngineConfig = {}
+  const clean: Md2rEngineConfigPatch = {}
   for (const [family, value] of Object.entries(patch)) {
-    if (value && typeof value === 'object' && !Array.isArray(value)) {
-      clean[family] = value as Record<string, unknown>
+    if (value === null) {
+      clean[family] = null
+    } else if (value && typeof value === 'object' && !Array.isArray(value)) {
+      clean[family] = value
     }
   }
-  return saveEngineProfile(clean)
+  const result = saveEngineProfile(clean)
+  return result.ok
+    ? { ...result, summary: describeEngineConfig(loadEngineProfile()) }
+    : result
 }
+
+/** 重建已打开文档的引擎实例，让刚保存的配置立即生效（会话 / JVM 会丢）。 */
+const reloadEngineConfigHandler = (): Md2rReloadEngineConfigResult => ({
+  ok: true,
+  count: reloadEngineConfigs()
+})
 
 export const registerMdcode2runHandlers = (): void => {
   // 引擎事件 → 定向推给 watcher（fromId 可能为 null：销毁竞态，跳过即静默丢帧）
@@ -367,6 +389,7 @@ export const registerMdcode2runHandlers = (): void => {
   ipcMain.handle('mt::mdcode2run::lab-report', labReportHandler)
   ipcMain.handle('mt::mdcode2run::get-engine-config', getEngineConfigHandler)
   ipcMain.handle('mt::mdcode2run::set-engine-config', setEngineConfigHandler)
+  ipcMain.handle('mt::mdcode2run::reload-engine-config', reloadEngineConfigHandler)
 
   // watcher 离场：webContents 销毁（关窗/reload）→ 从所有引擎摘掉该 watcher。
   app.on('web-contents-created', (_event, contents) => {

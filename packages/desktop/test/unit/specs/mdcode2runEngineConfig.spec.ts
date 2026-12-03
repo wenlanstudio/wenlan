@@ -7,7 +7,9 @@ import {
   engineConfigPath,
   loadEngineProfile,
   mrJdkHome,
-  resolveEngineConfig
+  reloadEngineConfigs,
+  resolveEngineConfig,
+  saveEngineProfile
 } from '../../../src/main/mdcode2run/registry'
 
 /**
@@ -107,5 +109,43 @@ describe('mdcode2run 引擎配置文件', () => {
     expect(mrJdkHome()).toBeUndefined()
     vi.stubEnv('MD2R_CONFIG_FILE', writeConfig(JSON.stringify({ hive: {} })))
     expect(mrJdkHome()).toBeUndefined()
+  })
+
+  // B1：面板清空输入框 / 黄条「删除该段」靠 null 删除语义，旧版 merge 做不到。
+  it('null 删单键与整族，面板不认识的外族原样保留', () => {
+    vi.stubEnv(
+      'MD2R_CONFIG_FILE',
+      writeConfig(
+        JSON.stringify({
+          hive: { HOST: 'node0', PASSWORD: '123456' },
+          mr: { jdkHome: 'D:/old' },
+          secrets: { CLUSTER_HOST: 'node0' }
+        })
+      )
+    )
+    expect(saveEngineProfile({ hive: { PASSWORD: null }, mr: null }).ok).toBe(true)
+    const after = loadEngineProfile()
+    expect(after.hive).toEqual({ HOST: 'node0' })
+    expect(after.mr).toBeUndefined()
+    expect(after.secrets).toEqual({ CLUSTER_HOST: 'node0' })
+  })
+
+  it('删掉一族最后一个键时整族移除，不留空壳', () => {
+    vi.stubEnv(
+      'MD2R_CONFIG_FILE',
+      writeConfig(JSON.stringify({ mysql: { PASSWORD: '123456' } }))
+    )
+    expect(saveEngineProfile({ mysql: { PASSWORD: null } }).ok).toBe(true)
+    expect(loadEngineProfile().mysql).toBeUndefined()
+  })
+
+  it('数值键写回仍是 number，非数值输入退回字符串', () => {
+    vi.stubEnv('MD2R_CONFIG_FILE', writeConfig(JSON.stringify({ mysql: {} })))
+    expect(saveEngineProfile({ mysql: { PORT: 3307 } }).ok).toBe(true)
+    expect(loadEngineProfile().mysql.PORT).toBe(3307)
+  })
+
+  it('导出重建入口供保存后调用（此处不实际 dispose，避免干扰其它用例的引擎实例）', () => {
+    expect(typeof reloadEngineConfigs).toBe('function')
   })
 })

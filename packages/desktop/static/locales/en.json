@@ -1306,6 +1306,30 @@
     "evidenceMissing": "No student code to submit as evidence"
   },
   "codeExec": {
+    "groups": {
+      "shell": "Remote Shell",
+      "hive": "Hive / Beeline",
+      "mysql": "MySQL",
+      "shellNotes": "Remote shell uses the ssh2 library; SSH_BIN belongs to Hive only.",
+      "hiveNotes": "SSH_BIN spawns the system ssh.exe for Beeline; the other keys configure the SQL connection.",
+      "mysqlNotes": "Connection settings used by sql / mysql code blocks."
+    },
+    "status": {
+      "loadedLabel": "Loaded:",
+      "none": "No config loaded",
+      "unknownFamily": "Unknown family {family} ({count} keys) - the engine ignores it",
+      "deprecatedFamily": "Deprecated section {family} ({count} keys) - no longer read by the engine",
+      "unknownKey": "Unknown key {family}.{key} - the engine ignores it",
+      "removeFamily": "Remove section",
+      "openFile": "Open file",
+      "clear": "Clear",
+      "dirty": "Unsaved changes",
+      "effective": "Saving only writes the file. Open documents keep their old config; rebuild the engines or reopen the document.",
+      "reload": "Rebuild engines",
+      "reloaded": "Rebuilt {count} document engine(s); sessions were reset, please run again.",
+      "reloadNone": "No document engine is open; the new config applies to the next document.",
+      "saveOkDetail": "Saved - {families} families / {keys} keys loaded"
+    },
     "title": "Code Execution",
     "notes": "Machine environment used to run code blocks.",
     "save": "Save",

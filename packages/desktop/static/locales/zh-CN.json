@@ -1306,6 +1306,30 @@
     "evidenceMissing": "没有可作证据的学生代码"
   },
   "codeExec": {
+    "groups": {
+      "shell": "远端 Shell",
+      "hive": "Hive / Beeline",
+      "mysql": "MySQL",
+      "shellNotes": "远端 Shell 走 ssh2 纯 JS 库，不吃 SSH_BIN；SSH_BIN 只属于 Hive。",
+      "hiveNotes": "SSH_BIN 用系统 ssh.exe 连 Beeline，其余键配置数据库连接。",
+      "mysqlNotes": "sql / mysql 代码块使用这些连接参数。"
+    },
+    "status": {
+      "loadedLabel": "已加载：",
+      "none": "尚未配置",
+      "unknownFamily": "未知族 {family}（{count} 键）——引擎不识别，不会生效",
+      "deprecatedFamily": "废弃配置段 {family}（{count} 键）——引擎已不再读取，建议删除",
+      "unknownKey": "未知键 {family}.{key}——引擎不识别",
+      "removeFamily": "删除该段",
+      "openFile": "打开配置文件",
+      "clear": "清空",
+      "dirty": "有未保存改动",
+      "effective": "保存只写盘；已打开的文档仍用旧配置，需重建执行引擎或重开文档。",
+      "reload": "重建执行引擎",
+      "reloaded": "已重建 {count} 个文档的执行引擎；会话已重置，请重新执行。",
+      "reloadNone": "当前没有打开的文档引擎，新配置将在下次打开文档时生效。",
+      "saveOkDetail": "已保存 · 已加载 {families} 个族 / {keys} 个键"
+    },
     "title": "代码执行",
     "notes": "运行代码块所用的机器环境。",
     "save": "保存",

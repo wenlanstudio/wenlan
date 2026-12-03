@@ -1306,6 +1306,30 @@
     "evidenceMissing": "No hay código de estudiante para enviar como evidencia"
   },
   "codeExec": {
+    "groups": {
+      "shell": "Shell remoto",
+      "hive": "Hive / Beeline",
+      "mysql": "MySQL",
+      "shellNotes": "El Shell remoto usa la biblioteca ssh2; SSH_BIN pertenece solo a Hive.",
+      "hiveNotes": "SSH_BIN ejecuta ssh.exe para Beeline; las demas claves configuran la conexion SQL.",
+      "mysqlNotes": "Parametros de conexion de los bloques sql / mysql."
+    },
+    "status": {
+      "loadedLabel": "Cargado:",
+      "none": "Sin configuracion",
+      "unknownFamily": "Familia desconocida {family} ({count} claves): el motor la ignora",
+      "deprecatedFamily": "Seccion obsoleta {family} ({count} claves): el motor ya no la lee",
+      "unknownKey": "Clave desconocida {family}.{key}: el motor la ignora",
+      "removeFamily": "Eliminar seccion",
+      "openFile": "Abrir archivo",
+      "clear": "Vaciar",
+      "dirty": "Cambios sin guardar",
+      "effective": "Guardar solo escribe el archivo. Los documentos abiertos mantienen la configuracion anterior; reconstruya los motores o reabra el documento.",
+      "reload": "Reconstruir motores",
+      "reloaded": "Se reconstruyeron {count} motores; las sesiones se reiniciaron, vuelva a ejecutar.",
+      "reloadNone": "No hay motores abiertos; la nueva configuracion se aplicara al proximo documento.",
+      "saveOkDetail": "Guardado - {families} familias / {keys} claves cargadas"
+    },
     "title": "Ejecución de código",
     "notes": "Entorno de la máquina usado para ejecutar los bloques de código.",
     "save": "Guardar",

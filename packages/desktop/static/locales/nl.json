@@ -1306,6 +1306,30 @@
     "evidenceMissing": "Geen studentcode om als bewijs in te dienen"
   },
   "codeExec": {
+    "groups": {
+      "shell": "Externe shell",
+      "hive": "Hive / Beeline",
+      "mysql": "MySQL",
+      "shellNotes": "De externe shell gebruikt de ssh2-bibliotheek; SSH_BIN hoort alleen bij Hive.",
+      "hiveNotes": "SSH_BIN start ssh.exe voor Beeline; de overige sleutels configureren de SQL-verbinding.",
+      "mysqlNotes": "Verbindingsinstellingen voor sql / mysql-codeblokken."
+    },
+    "status": {
+      "loadedLabel": "Geladen:",
+      "none": "Geen configuratie",
+      "unknownFamily": "Onbekende familie {family} ({count} sleutels) - genegeerd door de engine",
+      "deprecatedFamily": "Verouderde sectie {family} ({count} sleutels) - wordt niet meer gelezen",
+      "unknownKey": "Onbekende sleutel {family}.{key} - genegeerd door de engine",
+      "removeFamily": "Sectie verwijderen",
+      "openFile": "Bestand openen",
+      "clear": "Wissen",
+      "dirty": "Niet-opgeslagen wijzigingen",
+      "effective": "Opslaan schrijft alleen het bestand. Geopende documenten houden de oude configuratie; bouw de engines opnieuw op of heropen het document.",
+      "reload": "Engines herbouwen",
+      "reloaded": "{count} document-engine(s) herbouwd; sessies zijn hersteld, voer opnieuw uit.",
+      "reloadNone": "Geen document-engine geopend; de nieuwe configuratie geldt vanaf het volgende document.",
+      "saveOkDetail": "Opgeslagen - {families} families / {keys} sleutels geladen"
+    },
     "title": "Code-uitvoering",
     "notes": "Machine-omgeving voor het uitvoeren van codeblokken.",
     "save": "Opslaan",

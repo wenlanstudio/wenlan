@@ -20,7 +20,7 @@ import type {
   SaveDialogRequest
 } from '@shared/types/ipc'
 import type {
-  Md2rEngineConfig,
+  Md2rEngineConfigPatch,
   Md2rEvent,
   Md2rFillTodosOpts,
   Md2rGuardOpts,
@@ -355,8 +355,9 @@ const mdcode2runAPI = {
   labReport: (opts: Md2rLabReportOpts) => invoke('mt::mdcode2run::lab-report', opts),
   // ── 引擎层配置（设置面板读写 ~/.wenlan/mdcode2run.json）──
   getEngineConfig: () => invoke('mt::mdcode2run::get-engine-config'),
-  setEngineConfig: (patch: Md2rEngineConfig) =>
+  setEngineConfig: (patch: Md2rEngineConfigPatch) =>
     invoke('mt::mdcode2run::set-engine-config', patch),
+  reloadEngineConfig: () => invoke('mt::mdcode2run::reload-engine-config'),
   onEvent: (listener: (event: Md2rEvent) => void): (() => void) =>
     ipcWrapper.on('mt::mdcode2run::event', (_event, payload) => listener(payload))
 }
