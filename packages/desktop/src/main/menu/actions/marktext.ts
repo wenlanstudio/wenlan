@@ -11,9 +11,11 @@ import {
   downloadUpdateAcrossFeeds,
   isDownloadChainRunning,
   isFeedChainRunning,
+  isStaleUpdaterEvent,
   readReadyState,
   writeReadyState
 } from '../../updateFeeds'
+import type { FeedChainResult } from '../../updateFeeds'
 import { probeDownloadSpeed } from '../../updateNetwork'
 
 export const RELEASES_URL = 'https://github.com/wenlanstudio/wenlan/releases'
@@ -49,13 +51,18 @@ autoUpdater.on('error', (error: Error) => {
   const err = error as Error | null
   const message = err === null ? 'Error: unknown' : (err.message || err).toString()
   // 换源链进行中的中间源失败只记日志——最终失败由调用方统一上报，
-  // 否则用户会看到 OSS 失败的假警报（后续源可能成功）。
-  if (silentCheck || isFeedChainRunning() || isDownloadChainRunning()) {
+  // 否则用户会看到 OSS 失败的假警报（后续源可能成功）。超时后被放弃的
+  // 请求也可能迟到报错，同样不能弹给用户。
+  if (
+    silentCheck ||
+    isFeedChainRunning() ||
+    isDownloadChainRunning() ||
+    isStaleUpdaterEvent()
+  ) {
     log.warn('[update] update check failed:', message)
   } else {
     broadcast('mt::UPDATE_ERROR', message)
   }
-  silentCheck = false
 })
 
 /**
@@ -80,7 +87,6 @@ const startAutoDownload = (): void => {
     probe: probeDownloadSpeed,
     minSpeedKbps: 150
   }).then((result) => {
-    runningUpdate = false
     if (result.ok) {
       const version = activeVersion ?? 'unknown'
       writeReadyState({ version, source: result.source, downloadedAt: Date.now() })
@@ -98,29 +104,65 @@ const startAutoDownload = (): void => {
       return
     }
     broadcast('mt::UPDATE_ERROR', `Error: ${result.error.message}`)
+  }).finally(() => {
+    // 无论结果分支、广播是否抛错，都必须解锁；旧版靠每个分支手写复位，
+    // 一旦某个分支抛异常，之后再点「检查更新」就会被静默忽略。
+    runningUpdate = false
   })
 }
 
-autoUpdater.on('update-available', (info) => {
-  // 只记录版本，绝不能在这里起下载链：事件是在 checkForUpdates() 内部同步
-  // emit 的，此刻检查链尚未结束，两个 checkForUpdates 会并发踩同一个
-  // autoUpdater。下载由 checkForUpdatesAcrossFeeds() 的调用方在结果返回后启动。
-  if (isDownloadChainRunning()) {
-    log.info('[update] re-check during download chain; ignoring duplicate event')
+/**
+ * 统一的检查入口：锁只在这里复位，且用 finally 保证任何异常都不留死锁。
+ * 检查链自身对每个源也有超时，不会再出现「一个源挂起 → 整个入口失灵」。
+ */
+const runCheck = async(): Promise<FeedChainResult> => {
+  try {
+    return await checkForUpdatesAcrossFeeds()
+  } finally {
+    runningUpdate = false
+    silentCheck = false
+  }
+}
+
+/** 检查结果统一广播一次；链期间 autoUpdater 的事件全部静默，避免重复/误报。 */
+const applyCheckResult = (result: FeedChainResult, silent: boolean): void => {
+  if (!result.ok) {
+    if (silent) {
+      log.warn('[update] silent update check failed:', result.error.message)
+    } else {
+      broadcast('mt::UPDATE_ERROR', `Error: ${result.error.message}`)
+    }
     return
   }
-  silentCheck = false
+  if (!result.updateAvailable) {
+    if (!silent) broadcast('mt::UPDATE_NOT_AVAILABLE', '当前已是最新版本。')
+    return
+  }
+  activeVersion = result.version ?? activeVersion
+  broadcast('mt::UPDATE_PHASE', { phase: 'available', version: activeVersion })
+  startAutoDownload()
+}
+
+autoUpdater.on('update-available', (info) => {
+  // 检查链逐源 emit、下载链换源重 check 也 emit：链期间一律只记日志。
+  // 版本与阶段由 applyCheckResult / 下载阶段回调统一广播一次，避免被
+  // 末位的陈旧缓存源覆盖。绝不能在这里起下载链（会与检查链并发）。
+  if (isFeedChainRunning() || isDownloadChainRunning() || isStaleUpdaterEvent()) {
+    log.info(`[update] (chain) update-available: ${info.version}`)
+    return
+  }
   activeVersion = info.version
   broadcast('mt::UPDATE_PHASE', { phase: 'available', version: info.version })
 })
 
 autoUpdater.on('update-not-available', () => {
-  if (isDownloadChainRunning()) return
-  if (!silentCheck) {
-    broadcast('mt::UPDATE_NOT_AVAILABLE', '当前已是最新版本。')
+  // 「这个源没有更新」不等于「没有任何源有更新」：链期间必须静默，
+  // 由 applyCheckResult 在整条链跑完后统一判定。
+  if (isFeedChainRunning() || isDownloadChainRunning() || isStaleUpdaterEvent()) {
+    log.info('[update] (chain) update-not-available')
+    return
   }
-  silentCheck = false
-  runningUpdate = false
+  broadcast('mt::UPDATE_NOT_AVAILABLE', '当前已是最新版本。')
 })
 
 autoUpdater.on('download-progress', (info) => {
@@ -171,14 +213,12 @@ ipcMain.on('mt::RETRY_UPDATE', () => {
   if (runningUpdate || isDownloadChainRunning()) return
   runningUpdate = true
   broadcast('mt::UPDATE_PHASE', { phase: 'checking', version: activeVersion })
-  void checkForUpdatesAcrossFeeds().then((result) => {
-    runningUpdate = false
-    if (!result.ok) {
-      broadcast('mt::UPDATE_ERROR', `Error: ${result.error.message}`)
-      return
-    }
-    if (result.updateAvailable) startAutoDownload()
-  })
+  void runCheck()
+    .then((result) => applyCheckResult(result, false))
+    .catch((err) => {
+      runningUpdate = false
+      broadcast('mt::UPDATE_ERROR', `Error: ${err instanceof Error ? err.message : String(err)}`)
+    })
 })
 
 ipcMain.on('mt::UPDATE_SAVE_DATA', (_event, enabled: boolean) => {
@@ -211,14 +251,12 @@ export const checkUpdates = (browserWindow: BrowserWindow | null): void => {
   runningUpdate = true
   win = browserWindow
   broadcast('mt::UPDATE_PHASE', { phase: 'checking', version: activeVersion })
-  void checkForUpdatesAcrossFeeds().then((result) => {
-    runningUpdate = false
-    if (!result.ok) {
-      broadcast('mt::UPDATE_ERROR', `Error: ${result.error.message}`)
-      return
-    }
-    if (result.updateAvailable) startAutoDownload()
-  })
+  void runCheck()
+    .then((result) => applyCheckResult(result, false))
+    .catch((err) => {
+      runningUpdate = false
+      broadcast('mt::UPDATE_ERROR', `Error: ${err instanceof Error ? err.message : String(err)}`)
+    })
 }
 
 /** 返回检查是否成功，供启动自检决定要不要消耗 24h 配额。 */
@@ -229,17 +267,15 @@ export const checkUpdatesSilently = async(
   runningUpdate = true
   silentCheck = true
   win = browserWindow
-  const result = await checkForUpdatesAcrossFeeds()
-  if (!result.ok) {
-    log.warn('[update] silent update check failed:', result.error.message)
-    runningUpdate = false
-    silentCheck = false
+  try {
+    // runCheck 的 finally 已解锁，这时起下载链才不会和 checkForUpdates 并发。
+    const result = await runCheck()
+    applyCheckResult(result, true)
+    return result.ok
+  } catch (err) {
+    log.warn('[update] silent update check failed:', err)
     return false
   }
-  // 检查链已彻底结束，这时起下载链才不会和 checkForUpdates 并发。
-  runningUpdate = false
-  if (result.updateAvailable) startAutoDownload()
-  return true
 }
 
 export const osxHide = (): void => {

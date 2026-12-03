@@ -4,18 +4,29 @@ import os from 'os'
 import path from 'path'
 
 const {
+  updaterMock,
   setFeedURLMock,
   checkForUpdatesMock,
   downloadUpdateMock,
   logMocks,
   tmpDirHolder
-} = vi.hoisted(() => ({
-  setFeedURLMock: vi.fn(),
-  checkForUpdatesMock: vi.fn(),
-  downloadUpdateMock: vi.fn(),
-  logMocks: { info: vi.fn(), warn: vi.fn() },
-  tmpDirHolder: { dir: '' }
-}))
+} = vi.hoisted(() => {
+  const updaterMock = {
+    setFeedURL: vi.fn(),
+    checkForUpdates: vi.fn(),
+    downloadUpdate: vi.fn(),
+    // electron-updater 6.8.9 的内部去重锁：单源挂起后必须被超时逻辑清空
+    checkForUpdatesPromise: null as Promise<unknown> | null
+  }
+  return {
+    updaterMock,
+    setFeedURLMock: updaterMock.setFeedURL,
+    checkForUpdatesMock: updaterMock.checkForUpdates,
+    downloadUpdateMock: updaterMock.downloadUpdate,
+    logMocks: { info: vi.fn(), warn: vi.fn() },
+    tmpDirHolder: { dir: '' }
+  }
+})
 
 vi.mock('electron', () => ({
   app: {
@@ -23,13 +34,7 @@ vi.mock('electron', () => ({
   }
 }))
 
-vi.mock('electron-updater', () => ({
-  autoUpdater: {
-    setFeedURL: setFeedURLMock,
-    checkForUpdates: checkForUpdatesMock,
-    downloadUpdate: downloadUpdateMock
-  }
-}))
+vi.mock('electron-updater', () => ({ autoUpdater: updaterMock }))
 
 vi.mock('electron-log', () => ({
   default: {
@@ -41,10 +46,12 @@ vi.mock('electron-log', () => ({
 import {
   orderedCandidates,
   checkForUpdatesAcrossFeeds,
+  compareVersions,
   downloadUpdateAcrossFeeds,
   cancelActiveDownload,
   isFeedChainRunning,
   isDownloadChainRunning,
+  isStaleUpdaterEvent,
   readReadyState,
   writeReadyState,
   clearReadyState
@@ -62,29 +69,34 @@ function readState(): Record<string, unknown> {
   return JSON.parse(fs.readFileSync(stateFile(), 'utf8')) as Record<string, unknown>
 }
 
-/** checkForUpdates 按 setFeedURL 最后一次收到的 url 决定成败：url 含 oss 字样
- *  时 reject（模拟 OSS 挂掉），否则 resolve 出"无更新"。 */
+let currentUrl = ''
+let currentOptions: { provider?: string; url?: string } = {}
+
+/** 当前 setFeedURL 对应哪个源：oss / github（provider 无 url）/ ghproxy。 */
+function feedOf(): string {
+  if (currentOptions.url?.includes('oss-cn-qingdao')) return 'oss'
+  if (currentOptions.provider === 'github') return 'github'
+  return 'ghproxy'
+}
+
+/** 默认所有源都 resolve「无更新」，正好模拟缓存陈旧的场景。 */
 function stubUpdaterBehavior(opts: { ossRejects: boolean } = { ossRejects: true }): void {
-  let currentUrl = ''
-  setFeedURLMock.mockImplementation((options: { url?: string }) => {
-    currentUrl = options?.url ?? ''
-  })
+  trackCurrentUrl()
   checkForUpdatesMock.mockImplementation(() => {
-    if (opts.ossRejects && currentUrl.includes('oss-cn-qingdao')) {
+    if (opts.ossRejects && feedOf() === 'oss') {
       return Promise.reject(new Error('ETIMEDOUT (oss unreachable)'))
     }
     return Promise.resolve({ isUpdateAvailable: false, updateInfo: { version: '0' } })
   })
 }
 
-/** 让下载链里 setFeedURL 的 url 可被 downloadUpdateMock 读取。 */
+/** 让下载链里 setFeedURL 的 url / provider 可被 mock 读取。 */
 function trackCurrentUrl(): void {
-  setFeedURLMock.mockImplementation((options: { url?: string }) => {
+  setFeedURLMock.mockImplementation((options: { url?: string; provider?: string }) => {
+    currentOptions = options ?? {}
     currentUrl = options?.url ?? ''
   })
 }
-
-let currentUrl = ''
 
 describe('updateFeeds', () => {
   beforeEach(() => {
@@ -93,6 +105,8 @@ describe('updateFeeds', () => {
     checkForUpdatesMock.mockReset()
     downloadUpdateMock.mockReset()
     currentUrl = ''
+    currentOptions = {}
+    updaterMock.checkForUpdatesPromise = null
     logMocks.info.mockClear()
     logMocks.warn.mockClear()
   })
@@ -114,30 +128,60 @@ describe('updateFeeds', () => {
     expect((orderedCandidates()[0].options as { url: string }).url.endsWith('/linux')).toBe(true)
   })
 
-  it('OSS 成功：链即停、lastGood 落盘、updateAvailable 透传', async() => {
+  it('多源都报有更新：取最高版本的源，检查阶段不写 lastGood', async() => {
     setPlatform('win32')
-    stubUpdaterBehavior({ ossRejects: false })
-    checkForUpdatesMock.mockResolvedValue({ isUpdateAvailable: true, updateInfo: { version: '9' } })
+    trackCurrentUrl()
+    checkForUpdatesMock.mockImplementation(() => {
+      const version = feedOf() === 'github' ? '1.4.5' : '1.4.4'
+      return Promise.resolve({ isUpdateAvailable: true, updateInfo: { version } })
+    })
 
     const result = await checkForUpdatesAcrossFeeds()
 
-    expect(result).toEqual({ ok: true, source: 'oss', updateAvailable: true })
-    expect(checkForUpdatesMock).toHaveBeenCalledTimes(1)
-    expect(readState()).toEqual({ lastGood: 'oss' })
+    expect(result).toEqual({
+      ok: true,
+      source: 'github',
+      updateAvailable: true,
+      version: '1.4.5'
+    })
+    expect(checkForUpdatesMock).toHaveBeenCalledTimes(3)
+    // 清单可达 ≠ 清单新鲜：只有真正下载成功才记好源
+    expect(fs.existsSync(stateFile())).toBe(false)
+    // 结束后 autoUpdater 必须停在胜出源，否则下载会用末位缓存源的清单
+    expect(feedOf()).toBe('github')
   })
 
-  it('OSS 挂：自动换到 github 且 lastGood 记忆生效（下次 github 排最前）', async() => {
+  it('首个源清单陈旧（无更新）：继续试后面的源，命中新版本', async() => {
+    setPlatform('win32')
+    trackCurrentUrl()
+    checkForUpdatesMock.mockImplementation(() => {
+      // gh-proxy / OSS 缓存的还是 1.4.4：旧逻辑会在第一个源直接 return
+      if (feedOf() === 'oss' || feedOf() === 'ghproxy') {
+        return Promise.resolve({ isUpdateAvailable: false, updateInfo: { version: '1.4.4' } })
+      }
+      return Promise.resolve({ isUpdateAvailable: true, updateInfo: { version: '1.4.5' } })
+    })
+
+    const result = await checkForUpdatesAcrossFeeds()
+
+    expect(result).toEqual({
+      ok: true,
+      source: 'github',
+      updateAvailable: true,
+      version: '1.4.5'
+    })
+    expect(checkForUpdatesMock).toHaveBeenCalledTimes(3)
+  })
+
+  it('OSS 挂：继续试后面的源，不把「清单可达」写成 lastGood', async() => {
     setPlatform('win32')
     stubUpdaterBehavior({ ossRejects: true })
 
     const result = await checkForUpdatesAcrossFeeds()
 
     expect(result).toEqual({ ok: true, source: 'github', updateAvailable: false })
-    expect(setFeedURLMock).toHaveBeenCalledTimes(2)
-    expect(readState()).toEqual({ lastGood: 'github' })
-
-    // 记忆生效：github 升到首位
-    expect(orderedCandidates().map((c) => c.id)).toEqual(['github', 'oss', 'ghproxy'])
+    expect(checkForUpdatesMock).toHaveBeenCalledTimes(3)
+    expect(fs.existsSync(stateFile())).toBe(false)
   })
 
   it('全部源失败：ok:false 且链旗标复位', async() => {
@@ -190,8 +234,8 @@ describe('updateFeeds', () => {
 
     expect(result).toEqual({ ok: true, source: 'github' })
     expect(downloadUpdateMock).toHaveBeenCalledTimes(2)
-    // 换源必须重新 checkForUpdates：检查阶段 1 次 + 下载阶段 2 次
-    expect(checkForUpdatesMock).toHaveBeenCalledTimes(3)
+    // 换源必须重新 checkForUpdates：检查阶段遍历 3 个源 + 下载阶段 2 次
+    expect(checkForUpdatesMock).toHaveBeenCalledTimes(5)
     expect(readState().lastGood).toBe('github')
     expect(typeof (readState().degraded as Record<string, number>).oss).toBe('number')
     // 降权优先于 lastGood：OSS 排到所有健康源之后
@@ -323,5 +367,58 @@ describe('updateFeeds', () => {
     })
     clearReadyState()
     expect(readReadyState()).toBeNull()
+  })
+
+  // ---------------------------------------------------------------
+  // 检查链根治（2026-12-03 本机实证）：超时解锁 / 陈旧清单 / 源排序
+  // ---------------------------------------------------------------
+
+  it('单源请求挂起：超时换源、清掉 electron-updater 内部去重锁、链旗标复位', async() => {
+    setPlatform('win32')
+    trackCurrentUrl()
+    // 模拟内部那个永不 settle 的 checkForUpdatesPromise：旧逻辑下后续换源
+    // 也只会拿到它，整个「检查更新」入口从此永久失灵。
+    updaterMock.checkForUpdatesPromise = new Promise(() => {})
+    checkForUpdatesMock.mockImplementation(() => {
+      if (feedOf() === 'oss') return new Promise(() => {})
+      return Promise.resolve({ isUpdateAvailable: true, updateInfo: { version: '1.4.5' } })
+    })
+
+    const result = await checkForUpdatesAcrossFeeds({ timeoutMs: 20 })
+
+    expect(result).toEqual({
+      ok: true,
+      source: 'github',
+      updateAvailable: true,
+      version: '1.4.5'
+    })
+    expect(checkForUpdatesMock).toHaveBeenCalledTimes(3)
+    expect(updaterMock.checkForUpdatesPromise).toBeNull()
+    expect(isFeedChainRunning()).toBe(false)
+    // 被放弃的请求若几十秒后才迟到 emit error，事件必须被标记为陈旧
+    expect(isStaleUpdaterEvent()).toBe(true)
+  })
+
+  it('全部源可达但都没有更新：ok:true / updateAvailable:false', async() => {
+    setPlatform('win32')
+    stubUpdaterBehavior({ ossRejects: false })
+
+    const result = await checkForUpdatesAcrossFeeds()
+
+    expect(result).toEqual({ ok: true, source: 'oss', updateAvailable: false })
+    expect(checkForUpdatesMock).toHaveBeenCalledTimes(3)
+  })
+
+  it('gh-proxy 即使被记为 lastGood 也固定末位', () => {
+    setPlatform('win32')
+    fs.writeFileSync(stateFile(), JSON.stringify({ lastGood: 'ghproxy' }))
+    expect(orderedCandidates().map((c) => c.id)).toEqual(['oss', 'github', 'ghproxy'])
+  })
+
+  it('compareVersions：稳定版优先于预发布，build 元数据不影响', () => {
+    expect(compareVersions('1.5.0', '1.4.9')).toBe(1)
+    expect(compareVersions('1.5.0-beta.1', '1.5.0')).toBe(-1)
+    expect(compareVersions('1.5.0', '1.5.0-beta.1')).toBe(1)
+    expect(compareVersions('1.5.0+build.1', '1.5.0')).toBe(0)
   })
 })

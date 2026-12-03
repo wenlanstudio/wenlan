@@ -22,11 +22,21 @@ import log from 'electron-log'
  *   检查阶段只拿 latest*.yml，清单存在就算成功——但清单可能领先于安装包
  *   （OSS 已写 1.4.1 的 latest.yml、exe 却还是 404），此时用户会看到
  *   「发现新版本」却下载失败。故：
- *     - 检查阶段：逐源 checkForUpdates，成功即停，记忆 lastGood（清单可达）。
  *     - 下载阶段：downloadUpdateAcrossFeeds 逐源「重 check + downloadUpdate」，
  *       某源下载失败即降权该源并换下一源，直到成功或全部失败。
  *     - 排序：未降权源优先于已降权源，其次 lastGood；降权 24h 后自动恢复，
  *       避免 OSS 修好后被永久拉黑。
+ *
+ * 2026-12-03（检查链根治，本机实证）：
+ *   - 旧逻辑「第一个可达源就 return」，gh-proxy 缓存陈旧清单时直接判
+ *     「无更新」，后面清单已是新版的 OSS / GitHub 根本不会被问到。
+ *     现在：清单可达但无更新时继续试下一源，在所有「有更新」的源里取最高版本。
+ *   - electron-updater 内部用 checkForUpdatesPromise 给在途检查去重：某个源的
+ *     请求一旦挂起，之后即便 setFeedURL 换了源，checkForUpdates() 也只返回
+ *     同一个挂起的 promise，整个更新入口永久失灵。现在每次检查带超时，
+ *     超时后清掉内部去重锁，并把该源的迟到事件标记为陈旧、不再弹给用户。
+ *   - 检查阶段不再写 lastGood：清单可达 ≠ 清单新鲜，只有真正下载成功才记好源。
+ *     gh-proxy 固定末位，也不允许被 lastGood 提升。
  */
 
 const OSS_BASE = 'https://wenlanstudio-downloads.oss-cn-qingdao.aliyuncs.com'
@@ -37,6 +47,12 @@ const GH_PROXY_DIR = `https://gh-proxy.com/${GH_LATEST_DIR}`
 
 // 下载失败的源被降到健康源之后；到期自动恢复。
 const DEGRADE_TTL_MS = 24 * 60 * 60 * 1000
+// 单个源拉 latest*.yml 的上限。清单只有几百字节，8 秒足够；超时即换源，
+// 绝不让它把整条链（以及 electron-updater 的内部去重锁）拖死。
+const CHECK_TIMEOUT_MS = 8_000
+// 被放弃的请求可能在几十秒后才 emit error / update-available，这些迟到事件
+// 不能弹错误、不能改状态机。
+const STALE_EVENT_WINDOW_MS = 60_000
 
 export type FeedId = 'oss' | 'github' | 'ghproxy'
 const FEED_IDS: FeedId[] = ['oss', 'github', 'ghproxy']
@@ -111,10 +127,6 @@ function writeState(state: FeedState): void {
   }
 }
 
-function writeLastGood(id: FeedId): void {
-  writeState({ ...readState(), lastGood: id })
-}
-
 /** 下载失败：降权该源；若它还是 lastGood，一并清掉好源记忆。 */
 function markDownloadFailed(id: FeedId): void {
   const state = readState()
@@ -135,26 +147,29 @@ function markDownloadSucceeded(id: FeedId): void {
 
 export function orderedCandidates(): FeedCandidate[] {
   const { lastGood, degraded = {} } = readState()
-  return [...allCandidates()].sort((a, b) => {
-    // 降权优先于 lastGood：坏源即使上次检查成功，也必须排到健康源之后。
-    const penalty = Number(Boolean(degraded[a.id])) - Number(Boolean(degraded[b.id]))
-    if (penalty !== 0) return penalty
-    if (a.id === lastGood) return -1
-    if (b.id === lastGood) return 1
-    return 0 // 稳定排序：保留 oss → github → ghproxy 的固定次序
-  })
+  const rank = (candidate: FeedCandidate): number => {
+    if (degraded[candidate.id]) return 100
+    // 第三方缓存：今天两次给出陈旧清单、一次请求直接挂起。固定末位，
+    // 且不允许被 lastGood 提升，只在别人都不可用时才兜底。
+    if (candidate.id === 'ghproxy') return 10
+    if (candidate.id === lastGood) return 0
+    return 1
+  }
+  // 稳定排序：同 rank 时保留 oss → github → ghproxy 的固定次序。
+  return [...allCandidates()].sort((a, b) => rank(a) - rank(b))
 }
 
 // ---------------------------------------------------------------
-// 链式检查：逐源 setFeedURL + checkForUpdates，promise reject 即换下一源。
-// 链期间 marktext.ts 的 autoUpdater error 监听须保持静默（isFeedChainRunning），
-// 否则中间源的失败会对用户弹错误；全部失败的最终上报由调用方负责。
-// 注意：update-available 事件不能在检查链里静默——用户靠它看到「发现新版本」。
+// 链式检查：逐源 setFeedURL + checkForUpdates，无更新 / 失败都继续换源，
+// 在「有更新」的源里取最高版本。链期间 marktext.ts 的 autoUpdater 事件
+// 监听须全部静默（isFeedChainRunning），否则中间源会误报「已是最新」，
+// 或把 activeVersion 覆盖成末位缓存源的版本；最终状态由检查结果统一广播。
 // ---------------------------------------------------------------
 
 let chainRunning = false
-/** 检查阶段成功的源，下载链从它开始。 */
+/** 检查阶段胜出的源，下载链从它开始。 */
 let activeFeedId: FeedId | null = null
+let staleEventsUntil = 0
 
 export function isFeedChainRunning(): boolean {
   return chainRunning
@@ -165,22 +180,109 @@ export function isDownloadChainRunning(): boolean {
 }
 
 export type FeedChainResult =
-  | { ok: true; source: FeedId; updateAvailable: boolean }
+  | { ok: true; source: FeedId; updateAvailable: boolean; version?: string }
   | { ok: false; error: Error }
 
-export async function checkForUpdatesAcrossFeeds(): Promise<FeedChainResult> {
+/**
+ * electron-updater 6.8.9 用 checkForUpdatesPromise 给在途检查去重：某个源的
+ * 请求挂起时，后续 checkForUpdates()（哪怕已换源）只会拿到同一个挂起的
+ * promise。超时后必须把这个内部锁清空，否则整个更新入口永久失灵。
+ */
+function resetUpdaterCheckLock(): void {
+  // AppUpdater.checkForUpdatesPromise 是 private：直接交叉类型会被 TS 约简成
+  // never（private 不能出现在交叉的另一侧），先整体转 unknown 再断言。
+  const internal = autoUpdater as unknown as {
+    checkForUpdatesPromise?: Promise<unknown> | null
+  }
+  internal.checkForUpdatesPromise = null
+}
+
+/** 被放弃的请求迟到 emit 的事件：只记日志，不弹给用户、不改状态机。 */
+export function isStaleUpdaterEvent(): boolean {
+  return Date.now() < staleEventsUntil
+}
+
+function checkWithTimeout(timeoutMs: number): Promise<UpdateCheckResult | null> {
+  return new Promise((resolve, reject) => {
+    let settled = false
+    let pending: Promise<UpdateCheckResult | null>
+    try {
+      pending = autoUpdater.checkForUpdates()
+    } catch (err) {
+      reject(err instanceof Error ? err : new Error(String(err)))
+      return
+    }
+    const timer = setTimeout(() => {
+      if (settled) return
+      settled = true
+      resetUpdaterCheckLock()
+      staleEventsUntil = Date.now() + STALE_EVENT_WINDOW_MS
+      reject(new Error(`update check timed out after ${timeoutMs}ms`))
+    }, timeoutMs)
+    // 迟到的 resolve/reject 一律吞掉：对应的 HTTP 请求已被放弃。
+    pending.then(
+      (result) => {
+        if (settled) return
+        settled = true
+        clearTimeout(timer)
+        resolve(result)
+      },
+      (err) => {
+        if (settled) return
+        settled = true
+        clearTimeout(timer)
+        reject(err instanceof Error ? err : new Error(String(err)))
+      }
+    )
+  })
+}
+
+/** 多个源都报有更新时挑最高版本；不替代 electron-updater 的可用性判定。 */
+export function compareVersions(a: string, b: string): number {
+  const parse = (value: string) => {
+    const [core, ...pre] = value.replace(/^v/, '').split('-')
+    return {
+      parts: core.split('.').map((part) => Number.parseInt(part, 10) || 0),
+      pre: pre.join('-')
+    }
+  }
+  const left = parse(a)
+  const right = parse(b)
+  for (let i = 0; i < 3; i++) {
+    const diff = (left.parts[i] ?? 0) - (right.parts[i] ?? 0)
+    if (diff !== 0) return diff > 0 ? 1 : -1
+  }
+  if (!left.pre && right.pre) return 1
+  if (left.pre && !right.pre) return -1
+  if (!left.pre) return 0
+  return left.pre.localeCompare(right.pre)
+}
+
+export async function checkForUpdatesAcrossFeeds(
+  opts: { timeoutMs?: number } = {}
+): Promise<FeedChainResult> {
+  const timeoutMs = opts.timeoutMs ?? CHECK_TIMEOUT_MS
   chainRunning = true
   try {
+    let best: { candidate: FeedCandidate; version: string } | null = null
+    let reachable: FeedId | null = null
     for (const candidate of orderedCandidates()) {
       try {
         log.info(`[update] checking feed: ${candidate.id}`)
         autoUpdater.setFeedURL(candidate.options)
-        const result = await autoUpdater.checkForUpdates()
-        // 只代表「清单可达」，不代表「安装包能下载」；真正的成功记忆在下载阶段。
-        writeLastGood(candidate.id)
-        activeFeedId = candidate.id
-        log.info(`[update] feed ok: ${candidate.id} (updateAvailable=${result?.isUpdateAvailable})`)
-        return { ok: true, source: candidate.id, updateAvailable: result?.isUpdateAvailable === true }
+        const result = await checkWithTimeout(timeoutMs)
+        const version = result?.updateInfo?.version ?? ''
+        const available = result?.isUpdateAvailable === true
+        if (reachable === null) reachable = candidate.id
+        log.info(
+          `[update] feed ok: ${candidate.id} (version=${version}, updateAvailable=${available})`
+        )
+        // 清单可达但版本不新（缓存陈旧）：继续试后面的源，否则 OSS / GitHub
+        // 上的新版本永远看不到。
+        if (!available) continue
+        if (!best || compareVersions(version, best.version) > 0) {
+          best = { candidate, version }
+        }
       } catch (err) {
         log.warn(
           `[update] feed failed: ${candidate.id}:`,
@@ -188,8 +290,21 @@ export async function checkForUpdatesAcrossFeeds(): Promise<FeedChainResult> {
         )
       }
     }
+    if (best) {
+      // 遍历结束时 autoUpdater 停在最后一个源；下载必须用胜出源的
+      // updateInfoAndProvider，否则会拿陈旧清单里的包名去下载。
+      autoUpdater.setFeedURL(best.candidate.options)
+      activeFeedId = best.candidate.id
+      return {
+        ok: true,
+        source: best.candidate.id,
+        updateAvailable: true,
+        version: best.version
+      }
+    }
     activeFeedId = null
-    return { ok: false, error: new Error('All update feeds failed') }
+    if (reachable === null) return { ok: false, error: new Error('All update feeds failed') }
+    return { ok: true, source: reachable, updateAvailable: false }
   } finally {
     chainRunning = false
   }
@@ -250,6 +365,30 @@ export interface DownloadOptions {
   probe?: (url: string) => Promise<{ ok: boolean; kbps: number }>
   /** 低于该速率（KB/s）判定网络不佳，整体中止；不写源降权。默认 150。 */
   minSpeedKbps?: number
+  /** 换源重检查的单源超时（ms）。默认 CHECK_TIMEOUT_MS；单测可缩短。 */
+  checkTimeoutMs?: number
+  /** 小包试探的超时（ms）。默认 10s，超时按「探测失败」放行下载。 */
+  probeTimeoutMs?: number
+}
+
+/** 通用超时包装：试探是加分项，绝不能因为自定义 probe 挂起把下载链拖死。 */
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number, label: string): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(
+      () => reject(new Error(`${label} timed out after ${timeoutMs}ms`)),
+      timeoutMs
+    )
+    promise.then(
+      (value) => {
+        clearTimeout(timer)
+        resolve(value)
+      },
+      (err) => {
+        clearTimeout(timer)
+        reject(err)
+      }
+    )
+  })
 }
 
 type DownloadOutcome = { cancelled?: boolean; slowNetwork?: boolean }
@@ -298,7 +437,7 @@ export async function downloadUpdateAcrossFeeds(
 
       let check: UpdateCheckResult | null = null
       try {
-        check = await autoUpdater.checkForUpdates()
+        check = await checkWithTimeout(opts.checkTimeoutMs ?? CHECK_TIMEOUT_MS)
       } catch (err) {
         lastError = err instanceof Error ? err : new Error(String(err))
         markDownloadFailed(candidate.id)
@@ -318,7 +457,11 @@ export async function downloadUpdateAcrossFeeds(
         const url = packageUrlFor(check, candidate.id)
         if (url) {
           opts.onPhase?.({ phase: 'probing', source: candidate.id })
-          const result = await opts.probe(url)
+          const result = await withTimeout(
+            opts.probe(url),
+            opts.probeTimeoutMs ?? 10_000,
+            'speed probe'
+          ).catch(() => ({ ok: false, kbps: 0 }))
           if (isCancelled()) return cancelledResult()
           const floor = opts.minSpeedKbps ?? 150
           if (result.ok && result.kbps > 0 && result.kbps < floor) {
