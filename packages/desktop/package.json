@@ -1,6 +1,6 @@
 {
   "name": "wenlan",
-  "version": "1.4.2",
+  "version": "1.4.3",
   "description": "Wenlan — a Markdown editor with document, column, slide and present views",
   "main": "./out/main/index.js",
   "author": {
