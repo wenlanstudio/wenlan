@@ -1,0 +1,190 @@
+/**
+ * 外部 AI 桥接（external-ai-bridge.md §9 P0）——renderer 沙箱起不了子进程，
+ * spawn 统一收口在 main。
+ *
+ * invoke（renderer → main）：
+ *   mt::ai::detect-agents       {} → 各 agent 的探测状态（command 是否落地）
+ *   mt::ai::launch-external     { agentId } → { ok, message? }
+ *
+ * 门控（external-ai-bridge.md §6，v0.2.1）：教学窗按 BrowserWindow.type 在
+ * main 入口直接拒绝；学生身份在 renderer 命令面板侧按 roles 隐藏（软门控），
+ * main 侧无 roles 上下文，双保险以窗口类型为硬边界。
+ *
+ * 探测（v0.2.1 实测）：桌面 AI 不在 PATH，只有 codebuddy CLI 在 npm-global。
+ * 顺序：安装目录 → 注册表卸载项 → PATH（仅兜底）。配置里显式填的 command
+ * 优先于探测结果——用户手填即活。
+ */
+
+import { spawn, execFileSync, type ExecException } from 'child_process'
+import fs from 'fs'
+import path from 'path'
+import { app, BrowserWindow, ipcMain, type IpcMainInvokeEvent } from 'electron'
+import log from 'electron-log'
+
+import { WindowType } from '../windows/base'
+import type { ExternalAgent, ExternalAgentDetection, AiLaunchResult } from '@shared/types/ai'
+
+const DEFAULT_AGENTS: ExternalAgent[] = [
+  { id: 'zcode', label: 'ZCode', command: '', args: ['{dir}'], enabled: true },
+  { id: 'dsh', label: 'DeepSeek Harness', command: '', args: ['{dir}'], enabled: true },
+  { id: 'codebuddy', label: 'CodeBuddy CN', command: '', args: ['{dir}'], enabled: true }
+]
+
+// 固定安装目录名 → exe 名（v0.2.1 实测命中：DeepSeek Harness / CodeBuddy CN）
+const KNOWN_DESKTOP_APPS: Record<string, { dir: string; exe: string }> = {
+  zcode: { dir: 'ZCode', exe: 'ZCode.exe' },
+  dsh: { dir: 'DeepSeek Harness', exe: 'DeepSeek Harness.exe' },
+  codebuddy: { dir: 'CodeBuddy CN', exe: 'CodeBuddy CN.exe' }
+}
+
+const PATH_FALLBACK: Record<string, string> = {
+  codebuddy: 'codebuddy'
+}
+
+const readAgents = (): ExternalAgent[] => {
+  // Preference 类用 conf Store 写 userData/preferences.json；这里只读同一份
+  // 文件，避免为一条配置把 AppAccessor 单例引进 IPC 模块（循环依赖风险）。
+  try {
+    const prefsPath = path.join(app.getPath('userData'), 'preferences.json')
+    if (!fs.existsSync(prefsPath)) return DEFAULT_AGENTS.map(a => ({ ...a }))
+    const all = JSON.parse(fs.readFileSync(prefsPath, 'utf8')) as Record<string, unknown>
+    const saved = all.externalAgents
+    if (Array.isArray(saved) && saved.length > 0) return saved as ExternalAgent[]
+  } catch (err) {
+    log.debug('ai.readAgents failed, using defaults:', err)
+  }
+  return DEFAULT_AGENTS.map(a => ({ ...a }))
+}
+
+const fileExists = (p: string): boolean => {
+  try {
+    return fs.statSync(p).isFile()
+  } catch {
+    return false
+  }
+}
+
+const probeCommand = (cmd: string): boolean => {
+  if (!cmd) return false
+  try {
+    // shell=false 避免注入；which 在 win32 走 where.exe
+    const out = execFileSync(
+      process.platform === 'win32' ? 'where.exe' : 'which',
+      [cmd],
+      { stdio: 'pipe', timeout: 3000, windowsHide: true }
+    ).toString().trim()
+    return out.length > 0
+  } catch {
+    return false
+  }
+}
+
+const detectOne = (agent: ExternalAgent): ExternalAgentDetection => {
+  // 1) 用户手填：最高优先级，不探测
+  if (agent.command && fileExists(agent.command)) {
+    return { id: agent.id, command: agent.command, available: true, source: 'configured' }
+  }
+  const known = KNOWN_DESKTOP_APPS[agent.id]
+  // 2) 固定安装目录（%LOCALAPPDATA%\Programs\<dir>\<exe>）
+  if (known && process.platform === 'win32') {
+    const localPrograms = process.env.LOCALAPPDATA
+      ? path.join(process.env.LOCALAPPDATA, 'Programs')
+      : ''
+    if (localPrograms) {
+      const exe = path.join(localPrograms, known.dir, known.exe)
+      if (fileExists(exe)) {
+        return { id: agent.id, command: exe, available: true, source: 'install-dir' }
+      }
+    }
+    // 3) 注册表卸载项（InstallLocation + DisplayName 命中）
+    try {
+      const script = [
+        '$roots = @("HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*",',
+        '          "HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*",',
+        '          "HKLM:\\Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*")',
+        'foreach ($r in $roots) {',
+        '  Get-ItemProperty $r -ErrorAction SilentlyContinue | ForEach-Object {',
+        `    if ($_.DisplayName -like "*${known.dir}*" -and $_.InstallLocation) {`,
+        '      Write-Output $_.InstallLocation',
+        '    }',
+        '  }',
+        '}'
+      ].join('\n')
+      const out = execFileSync(
+        'powershell.exe',
+        ['-NoProfile', '-NonInteractive', '-Command', script],
+        { stdio: 'pipe', timeout: 5000, windowsHide: true }
+      ).toString().split(/\r?\n/).map(s => s.trim()).filter(Boolean)
+      for (const root of out) {
+        const exe = path.join(root, known.exe)
+        if (fileExists(exe)) {
+          return { id: agent.id, command: exe, available: true, source: 'registry' }
+        }
+      }
+    } catch (err) {
+      log.debug('ai.detect: registry probe failed', err)
+    }
+  }
+  // 4) PATH 兜底（codebuddy CLI）
+  const fallback = PATH_FALLBACK[agent.id]
+  if (fallback && probeCommand(fallback)) {
+    return { id: agent.id, command: fallback, available: true, source: 'path' }
+  }
+  return { id: agent.id, command: agent.command || '', available: false, source: 'none' }
+}
+
+const detectAgents = (): ExternalAgentDetection[] => readAgents().map(detectOne)
+
+const isTeachingWindow = (e: IpcMainInvokeEvent): boolean => {
+  const win = BrowserWindow.fromWebContents(e.sender)
+  return Boolean(win && (win as unknown as { type?: string }).type === WindowType.TEACHING)
+}
+
+export const registerAiHandlers = (): void => {
+  ipcMain.handle('mt::ai::detect-agents', (e) => {
+    if (isTeachingWindow(e)) return []
+    return detectAgents()
+  })
+
+  ipcMain.handle('mt::ai::launch-external', async(
+    e,
+    agentId: string,
+    requestedDir: string
+  ): Promise<AiLaunchResult> => {
+    if (isTeachingWindow(e)) {
+      return { ok: false, message: 'Not available in teaching window.' }
+    }
+    const agent = readAgents().find(a => a.id === agentId)
+    if (!agent || !agent.enabled) {
+      return { ok: false, message: `Agent not configured: ${agentId}` }
+    }
+    const detection = detectOne(agent)
+    if (!detection.command || !detection.available) {
+      return { ok: false, message: `Agent executable not found: ${agent.label || agent.id}` }
+    }
+
+    // 工作目录由 renderer 传入（project store 的 rootDirectory），main 只校验——
+    // 不猜窗口内部属性；无项目时退回 home。
+    const cwd = requestedDir && fs.existsSync(requestedDir) && fs.statSync(requestedDir).isDirectory()
+      ? requestedDir
+      : app.getPath('home')
+    const args = (agent.args.length ? agent.args : ['{dir}']).map(a =>
+      a === '{dir}' ? cwd : a
+    )
+
+    try {
+      const child = spawn(detection.command, args, {
+        cwd,
+        detached: true,
+        stdio: 'ignore',
+        windowsHide: false
+      })
+      child.on('error', (err: ExecException) => log.error('ai.launch failed:', err))
+      child.unref()
+      return { ok: true }
+    } catch (err) {
+      log.error('ai.launch failed:', err)
+      return { ok: false, message: String(err instanceof Error ? err.message : err) }
+    }
+  })
+}

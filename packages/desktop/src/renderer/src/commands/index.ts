@@ -8,6 +8,7 @@ import { ElMessage } from 'element-plus'
 import { useTeachingStore } from '@/store/teaching'
 import { useAuthStore } from '@/store/auth'
 import { useEditorStore } from '@/store/editor'
+import { useProjectStore } from '@/store/project'
 
 export { default as FileEncodingCommand } from './fileEncoding'
 export { default as LineEndingCommand } from './lineEnding'
@@ -32,6 +33,8 @@ export interface CommandDescriptor {
   shortcut?: string[]
   subcommands?: CommandSubcommand[]
   execute?: () => void | Promise<void>
+  /** 动态子命令：进入命令前异步填充 subcommands（commandPalette 支持）。 */
+  run?: () => void | Promise<void>
   executeSubcommand?: (commandId: string, value?: unknown) => void | Promise<void>
   /** Optional gate: the command palette lists the command only while this returns true. */
   isVisible?: () => boolean
@@ -879,6 +882,39 @@ const commands: CommandDescriptor[] = [
 
 // --------------------------------------------------------------------------
 // etc
+
+// 外部 AI 桥接（external-ai-bridge.md §9 P0）：命令面板入口，run() 时探测
+// 可用 agent 填子命令；学生账号不注册（软门控），教学窗由 main handler 拒。
+// 动态子命令用 run() 异步填充（commandPalette 支持 run → subcommands）。
+{
+  const isStudentUser = (): boolean => Boolean(
+    useAuthStore().state.roles?.some(r => r.toLowerCase().includes('student'))
+  )
+  commands.push({
+    id: 'ai.openExternal',
+    // 软门控：学生账号在任何窗口都不列出；硬门控在 main handler（教学窗）。
+    isVisible: () => !isStudentUser(),
+    async run() {
+      const detections = await window.electron.ai.detectAgents()
+      const available = detections.filter(d => d.available)
+      ;(this as unknown as { subcommands: CommandSubcommand[] }).subcommands = available.map(d => ({
+        id: `ai.openExternal.${d.id}`,
+        description: d.id,
+        value: d.id
+      }))
+      if (!available.length) {
+        ElMessage.warning('No external AI agent detected. Configure in preferences.json.')
+      }
+    },
+    executeSubcommand: async(_commandId, value) => {
+      const agentId = String(value ?? '')
+      if (!agentId) return
+      const dir = useProjectStore().GET_ROOT_DIRECTORY()
+      const res = await window.electron.ai.launchExternal(agentId, dir || '')
+      if (!res.ok) ElMessage.warning(res.message || 'Launch failed')
+    }
+  })
+}
 
 if (isUpdatable()) {
   commands.push({

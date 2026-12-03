@@ -1354,5 +1354,8 @@
       "plantumlServer": "Сервер PlantUML",
       "unset": "Не обнаружено"
     }
+  },
+  "ai": {
+    "openExternal": "Открыть во внешнем ИИ"
   }
 }

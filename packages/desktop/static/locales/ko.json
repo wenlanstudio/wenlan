@@ -1354,5 +1354,8 @@
       "plantumlServer": "PlantUML 서버",
       "unset": "감지되지 않음"
     }
+  },
+  "ai": {
+    "openExternal": "외부 AI에서 열기"
   }
 }

@@ -1354,5 +1354,8 @@
       "plantumlServer": "PlantUML-Server",
       "unset": "Nicht erkannt"
     }
+  },
+  "ai": {
+    "openExternal": "In externer KI öffnen"
   }
 }

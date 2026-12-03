@@ -1,4 +1,5 @@
 import { registerBootInfo } from './bootInfo'
+import { registerAiHandlers } from './ai'
 import { registerFsHandlers } from './fs'
 import { registerPathHandlers } from './paths'
 import { registerRipgrepHandlers } from './ripgrep'
@@ -19,6 +20,7 @@ import { registerTeachingSocketHandlers } from './teachingSocket'
 
 export const registerSandboxIpcHandlers = (): void => {
   registerBootInfo()
+  registerAiHandlers()
   registerFsHandlers()
   registerPathHandlers()
   registerRipgrepHandlers()

@@ -1354,5 +1354,8 @@
       "plantumlServer": "PlantUML 服务",
       "unset": "未探测到"
     }
+  },
+  "ai": {
+    "openExternal": "在外部 AI 中打开"
   }
 }

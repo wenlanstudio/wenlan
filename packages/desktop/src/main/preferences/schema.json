@@ -481,5 +481,21 @@
     "description": "Watcher--Whether to use polling. Polling may leads to high CPU utilization but is necessary to watch files over a network.--internal",
     "type": "boolean",
     "default": false
+  },
+  "externalAgents": {
+    "description": "General--External desktop AI agents. command is an executable path (blank = auto-detect); args use {dir} for the opened folder.--internal",
+    "type": "array",
+    "items": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "label": { "type": "string" },
+        "command": { "type": "string" },
+        "args": { "type": "array", "items": { "type": "string" } },
+        "enabled": { "type": "boolean" }
+      },
+      "required": ["id", "label", "command", "args", "enabled"]
+    },
+    "default": []
   }
 }

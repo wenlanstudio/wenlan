@@ -15,6 +15,7 @@ import type {
 } from '@shared/types/ipc'
 import type { MenuTemplate, MenuPopupPosition, MenuStructureItem } from '@shared/types/menu'
 import type { SerializedStat } from '@shared/types/files'
+import type { AiLaunchResult, ExternalAgentDetection } from '@shared/types/ai'
 import type {
   Md2rEngineConfigPatch,
   Md2rEvent,
@@ -118,9 +119,15 @@ declare global {
     executeMenuItem(id: string): void
   }
 
+  interface ElectronAIAPI {
+    detectAgents(): Promise<ExternalAgentDetection[]>
+    launchExternal(agentId: string, requestedDir: string): Promise<AiLaunchResult>
+  }
+
   interface ElectronAPI {
     ipcRenderer: ElectronIpcRenderer
     shell: ElectronShellAPI
+    ai: ElectronAIAPI
     clipboard: ElectronClipboardAPI
     fetchLinkHtml(url: string): Promise<string>
     webFrame: ElectronWebFrameAPI

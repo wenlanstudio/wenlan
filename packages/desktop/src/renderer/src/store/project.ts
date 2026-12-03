@@ -189,6 +189,11 @@ export const useProjectStore = defineStore('project', () => {
     })
   }
 
+  /** 当前工作目录（目录树根）——外部 AI 桥接 spawn 的 cwd。 */
+  function GET_ROOT_DIRECTORY(): string {
+    return createBufferedProjectState({ projectTree: projectTree.value }).rootDirectory
+  }
+
   function RESTORE_BUFFERED_STATE(state: unknown): void {
     const { rootDirectory } = createBufferedProjectState(state)
     if (rootDirectory) {
@@ -787,6 +792,7 @@ export const useProjectStore = defineStore('project', () => {
     treeVersion,
     pendingTreeEvents,
     OPEN_PROJECT,
+    GET_ROOT_DIRECTORY,
     CREATE_BUFFERED_STATE,
     RESTORE_BUFFERED_STATE,
     LISTEN_FOR_LOAD_PROJECT,

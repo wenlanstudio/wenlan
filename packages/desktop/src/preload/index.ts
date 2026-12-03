@@ -91,6 +91,13 @@ const shellAPI = {
   openPath: (fullPath: string) => invoke('mt::shell::open-path', fullPath)
 }
 
+// 外部 AI 桥接（P0）：spawn 收到 main；教学窗在 main 入口拒绝。
+const aiAPI = {
+  detectAgents: () => invoke('mt::ai::detect-agents'),
+  launchExternal: (agentId: string, requestedDir: string) =>
+    invoke('mt::ai::launch-external', agentId, requestedDir)
+}
+
 const clipboardAPI = {
   writeText: (text: string) => send('mt::clipboard::write-text', text),
   readText: () => invoke('mt::clipboard::read-text'),
@@ -263,6 +270,7 @@ const diagramAPI = {
 const electronAPI = {
   ipcRenderer: ipcWrapper,
   shell: shellAPI,
+  ai: aiAPI,
   clipboard: clipboardAPI,
   fetchLinkHtml: (url: string) => invoke('mt::link::fetch-html', url),
   webFrame: webFrameAPI,

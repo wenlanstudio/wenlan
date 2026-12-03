@@ -1354,5 +1354,8 @@
       "plantumlServer": "PlantUML サーバー",
       "unset": "検出されず"
     }
+  },
+  "ai": {
+    "openExternal": "外部AIで開く"
   }
 }
