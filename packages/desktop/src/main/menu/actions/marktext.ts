@@ -4,7 +4,12 @@ import log from 'electron-log'
 import { COMMANDS } from '../../commands'
 import type { CommandManager } from '../../commands'
 import { isOsx } from '../../config'
-import { checkForUpdatesAcrossFeeds, isFeedChainRunning } from '../../updateFeeds'
+import {
+  checkForUpdatesAcrossFeeds,
+  downloadUpdateAcrossFeeds,
+  isDownloadChainRunning,
+  isFeedChainRunning
+} from '../../updateFeeds'
 
 export const RELEASES_URL = 'https://github.com/wenlanstudio/wenlan/releases'
 
@@ -23,7 +28,7 @@ autoUpdater.on('error', (error: Error) => {
   const message = err === null ? 'Error: unknown' : (err.message || err).toString()
   // 换源链进行中的中间源失败只记日志——最终失败由 checkForUpdatesAcrossFeeds
   // 的调用方统一上报，否则用户会看到 OSS 失败的假警报（后续源可能成功）。
-  if (silentCheck || isFeedChainRunning()) {
+  if (silentCheck || isFeedChainRunning() || isDownloadChainRunning()) {
     log.warn('[update] silent update check failed:', message)
   } else if (win) {
     win.webContents.send('mt::UPDATE_ERROR', message)
@@ -32,6 +37,12 @@ autoUpdater.on('error', (error: Error) => {
 })
 
 autoUpdater.on('update-available', (_info) => {
+  // 下载链换源时会重新 checkForUpdates，同样 emit 本事件；此时不能再弹一次
+  // 「发现新版本」，否则用户会看到重复确认框。检查链里必须照常弹窗。
+  if (isDownloadChainRunning()) {
+    log.info('[update] re-check during download chain; suppressing duplicate prompt')
+    return
+  }
   if (win) {
     win.webContents.send(
       'mt::UPDATE_AVAILABLE',
@@ -43,6 +54,10 @@ autoUpdater.on('update-available', (_info) => {
 })
 
 autoUpdater.on('update-not-available', (_info) => {
+  // 下载链里某个源清单陈旧会 emit 本事件，静默跳过、继续换源。
+  if (isDownloadChainRunning()) {
+    return
+  }
   if (win && !silentCheck) {
     win.webContents.send('mt::UPDATE_NOT_AVAILABLE', '当前已是最新版本。')
   }
@@ -64,11 +79,19 @@ autoUpdater.on('update-downloaded', (_event) => {
 })
 
 ipcMain.on('mt::NEED_UPDATE', (_e, { needUpdate }: { needUpdate: boolean }) => {
-  if (needUpdate) {
-    autoUpdater.downloadUpdate()
-  } else {
+  if (!needUpdate) {
     runningUpdate = false
+    return
   }
+  runningUpdate = true
+  // 多源下载：当前源安装包 404 / 校验失败时自动降权该源并换下一源重新下载。
+  // 成功路径由 update-downloaded 事件收尾（通知 + quitAndInstall）。
+  downloadUpdateAcrossFeeds().then((result) => {
+    runningUpdate = false
+    if (!result.ok && win) {
+      win.webContents.send('mt::UPDATE_ERROR', `Error: ${result.error.message}`)
+    }
+  })
 })
 
 ipcMain.on('mt::check-for-update', (e) => {
