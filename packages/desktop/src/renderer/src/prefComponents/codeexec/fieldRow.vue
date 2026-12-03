@@ -1,7 +1,7 @@
 <template>
   <section class="pref-config-field">
     <div class="field-head">
-      <span class="field-label">{{ field.key }}</span>
+      <span class="field-label">{{ field.key }}:</span>
       <el-button
         v-if="modelValue"
         link
@@ -16,7 +16,7 @@
       v-if="field.type === 'select'"
       v-model="text"
       class="field-input"
-      size="small"
+      popper-class="pref-codeexec-field-dropdown"
       @change="update"
     >
       <el-option
@@ -32,7 +32,6 @@
       class="field-input"
       :placeholder="placeholder"
       :show-password="field.type === 'password'"
-      size="small"
       clearable
       @input="update"
     />
@@ -82,38 +81,96 @@ const clear = (): void => {
 </script>
 
 <style scoped>
+/* 复用设置页控件的视觉：14px 描述 + 冒号、透明无边框 30px 输入框、全局斜体 notes。 */
 .pref-config-field {
-  margin: 10px 0;
+  margin: 12px 0;
   min-width: 0;
+  font-size: 14px;
+  color: var(--editorColor);
+  user-select: none;
 }
 
 .field-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 4px;
+  min-height: 20px;
+  margin-bottom: 6px;
 }
 
 .field-label {
-  font-size: 12px;
-  letter-spacing: 0.02em;
-  color: var(--secondaryTextColor, #888);
+  color: var(--editorColor);
 }
 
-.field-clear {
+.field-clear.el-button {
   height: 18px;
   padding: 0;
   font-size: 12px;
+  color: var(--themeColor);
 }
 
 .field-input {
   width: 100%;
 }
 
-.notes {
-  margin-top: 4px;
-  font-size: 12px;
-  color: var(--secondaryTextColor, #888);
-  line-height: 1.4;
+/* 与 common/textBox、common/select 同形：透明底 + 1px 细框 + 30px 高，
+   只把 EP 默认的写死边框色换成主题变量。 */
+.pref-config-field :deep(.el-input__wrapper),
+.pref-config-field :deep(.el-select__wrapper) {
+  min-height: 30px;
+  background: transparent;
+  box-shadow: 0 0 0 1px var(--editorColor10) inset;
+}
+
+.pref-config-field :deep(.el-input__wrapper.is-focus),
+.pref-config-field :deep(.el-select__wrapper.is-focused) {
+  box-shadow: 0 0 0 1px var(--themeColor) inset;
+}
+
+.pref-config-field :deep(input.el-input__inner) {
+  height: 30px;
+  line-height: 30px;
+  background: transparent;
+  border: none;
+  color: var(--editorColor);
+  font-size: 14px;
+}
+
+.pref-config-field :deep(input.el-input__inner::placeholder) {
+  color: var(--editorColor30);
+}
+
+.pref-config-field :deep(.el-select__placeholder),
+.pref-config-field :deep(.el-select__selected-item) {
+  color: var(--editorColor);
+  font-size: 14px;
+}
+
+.pref-config-field :deep(.el-input__icon) {
+  color: var(--iconColor);
+}
+</style>
+
+<style>
+/* 下拉层挂在 body 上，scoped 样式够不到；与其他设置页的 select 保持同一套配色。 */
+.pref-codeexec-field-dropdown {
+  background: var(--floatBgColor);
+  border-color: var(--floatBorderColor);
+}
+
+.pref-codeexec-field-dropdown li.el-select-dropdown__item {
+  height: 30px;
+  line-height: 30px;
+  color: var(--editorColor);
+}
+
+.pref-codeexec-field-dropdown li.el-select-dropdown__item.is-hovering,
+.pref-codeexec-field-dropdown li.el-select-dropdown__item:hover {
+  background: var(--floatHoverColor);
+}
+
+.pref-codeexec-field-dropdown li.el-select-dropdown__item.is-selected {
+  color: var(--themeColor);
+  background: var(--themeColor10);
 }
 </style>

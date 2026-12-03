@@ -2,7 +2,7 @@
   <div class="pref-codeexec">
     <h4>{{ t('codeExec.title') }}</h4>
 
-    <!-- 配错无反馈是旧面板最大的坑：未知族 / 未知键 / 废弃段在这里点名。 -->
+    <!-- 诊断提示：仅在配置含未知/废弃段时出现，用主题色而非硬编码警示色。 -->
     <div
       v-if="summary.issues.length"
       class="config-warning"
@@ -24,11 +24,7 @@
       </div>
     </div>
 
-    <div class="config-summary">
-      <span class="summary-label">{{ t('codeExec.status.loadedLabel') }}</span>
-      <span>{{ loadedText || t('codeExec.status.none') }}</span>
-    </div>
-
+    <!-- 表单区：宽窗口两列，窗口拖窄自动降为单列；分组用 compound，与其他设置页同构。 -->
     <compound
       v-for="section in sections"
       :key="section.key"
@@ -40,7 +36,7 @@
         </h6>
       </template>
       <template #children>
-        <div class="field-grid">
+        <div class="field-list">
           <template
             v-for="group in section.groups"
             :key="group.family"
@@ -67,6 +63,9 @@
         </h6>
       </template>
       <template #children>
+        <div class="notes config-status">
+          {{ t('codeExec.status.loadedLabel') }} {{ loadedText || t('codeExec.status.none') }}
+        </div>
         <dl class="detected-list">
           <div class="detected-row">
             <dt>{{ t('codeExec.detected.hadoopHome') }}</dt>
@@ -85,19 +84,19 @@
             <dd>{{ detected.plantumlServer }}</dd>
           </div>
         </dl>
+        <div class="notes config-path">
+          {{ t('codeExec.configPath') }}: {{ configPath }}
+          <el-button
+            link
+            size="small"
+            class="config-open"
+            @click="openConfigFile"
+          >
+            {{ t('codeExec.status.openFile') }}
+          </el-button>
+        </div>
       </template>
     </compound>
-
-    <div class="config-path notes">
-      {{ t('codeExec.configPath') }}: {{ configPath }}
-      <el-button
-        link
-        size="small"
-        @click="openConfigFile"
-      >
-        {{ t('codeExec.status.openFile') }}
-      </el-button>
-    </div>
 
     <div class="actions">
       <el-button
@@ -364,18 +363,47 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+/* 与 general / editor 等面板同构：compound 分组 + 单列控件 + 全局斜体 notes。
+   只使用主题里真实定义的变量；不设宽度上限，让内容跟随 pref-setting。 */
 .pref-codeexec {
-  max-width: 640px;
+  font-size: 14px;
+  user-select: none;
+  color: var(--editorColor);
+}
+
+/* Element Plus 的 link 按钮默认是蓝色，不跟随应用主题。 */
+.pref-codeexec :deep(.el-button.is-link) {
+  color: var(--themeColor);
+}
+
+.pref-codeexec :deep(.el-button.is-link:hover) {
+  color: var(--themeColor80);
+}
+
+/* 字段多（hive 9 / mysql 6 / shell 5），宽窗口默认两列以减少纵向滚动；
+   窗口拖窄到内容区约 520px 时降为单列，避免输入框被压成半截。
+   换算：视口 = 内容区 + 侧栏 220 + 左右 padding 40×2 = 820px。 */
+.field-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 24px;
+}
+
+@media (max-width: 820px) {
+  .field-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .config-warning {
-  margin: 12px 0;
+  margin: 20px 0 0;
   padding: 8px 12px;
-  border-left: 3px solid #e6a23c;
-  border-radius: 3px;
-  background: rgba(230, 162, 60, 0.1);
+  border-left: 2px solid var(--themeColor);
+  border-radius: 0;
+  background: var(--themeColor10);
   font-size: 13px;
   line-height: 1.6;
+  color: var(--editorColor80);
 }
 
 .warning-row {
@@ -385,38 +413,24 @@ onMounted(async () => {
   gap: 12px;
 }
 
-.config-summary {
-  margin: 12px 0 20px;
-  font-size: 13px;
-  color: var(--editorColor);
-  word-break: break-all;
-}
-
-.summary-label {
-  margin-right: 8px;
-  color: var(--secondaryTextColor, #888);
-}
-
-.field-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0 16px;
+.config-status {
+  margin-top: 0;
 }
 
 .detected-list {
-  margin: 0;
+  margin: 12px 0;
 }
 
 .detected-row {
   display: flex;
   gap: 12px;
-  padding: 6px 0;
-  font-size: 13px;
+  padding: 4px 0;
+  font-size: 14px;
 }
 
 .detected-row dt {
-  flex: 0 0 120px;
-  color: var(--secondaryTextColor, #888);
+  flex: 0 0 180px;
+  color: var(--editorColor50);
 }
 
 .detected-row dd {
@@ -426,13 +440,17 @@ onMounted(async () => {
 }
 
 .detected-row dd.unset {
-  color: var(--secondaryTextColor, #888);
+  color: var(--editorColor50);
   font-style: italic;
 }
 
 .config-path {
-  margin: 20px 0 8px;
-  word-break: break-all;
+  margin-top: 12px;
+}
+
+.config-open.el-button {
+  vertical-align: baseline;
+  font-style: normal;
 }
 
 .actions {
@@ -440,27 +458,28 @@ onMounted(async () => {
   align-items: center;
   flex-wrap: wrap;
   gap: 12px;
-  margin-top: 16px;
+  margin: 32px 0 0;
 }
 
 .effective {
-  margin-top: 8px;
   font-size: 12px;
   line-height: 1.5;
 }
 
-.status-dirty,
-.save-ok {
-  color: var(--successColor, #67c23a);
+.status-dirty {
+  color: var(--editorColor50);
   font-size: 13px;
 }
 
-.status-dirty {
-  color: var(--secondaryTextColor, #888);
+.save-ok {
+  color: var(--themeColor);
+  font-size: 13px;
 }
 
+/* --deleteColor 在 dark 主题里被设成了蓝色，不能当错误色用；
+   沿用项目里 studentQuiz.vue 的 EP 内置 danger 变量。 */
 .save-error {
-  color: var(--errorColor, #f56c6c);
+  color: var(--el-color-danger);
   font-size: 13px;
 }
 </style>
