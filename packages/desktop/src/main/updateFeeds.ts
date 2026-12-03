@@ -1,4 +1,5 @@
 import { autoUpdater } from 'electron-updater'
+import type { UpdateCheckResult } from 'electron-updater'
 import { app } from 'electron'
 import fs from 'fs'
 import path from 'path'
@@ -203,44 +204,153 @@ export async function checkForUpdatesAcrossFeeds(): Promise<FeedChainResult> {
 
 let downloadChainRunning = false
 
-export type DownloadChainResult =
-  | { ok: true; source: FeedId }
-  | { ok: false; error: Error }
-
+/** 下载从检查阶段成功的源开始；该源已被降权时保持健康源优先。 */
 function downloadOrder(): FeedCandidate[] {
   const ordered = orderedCandidates()
   const active = activeFeedId
   if (!active) return ordered
   const index = ordered.findIndex((c) => c.id === active)
-  // active 已被降权时保持在末尾，让健康源先试。
   if (index <= 0 || readState().degraded?.[active]) return ordered
   const [preferred] = ordered.splice(index, 1)
   return [preferred, ...ordered]
 }
 
-export async function downloadUpdateAcrossFeeds(): Promise<DownloadChainResult> {
+/**
+ * 取消状态。`activeToken` 来自 checkForUpdates() 返回的 UpdateCheckResult，
+ * 是 electron-updater 自己那份 CancellationToken（与它内部的
+ * CancellationError 同源），cancel() 才能真正中止在途的 HTTP 请求；
+ * 自己 new 一个别的包版本的 token 会因为 instanceof 不匹配而退化成弹错误。
+ * `abortRequested` 负责让整条换源链停下：否则取消只作用于当前源，
+ * 循环会把 CancellationError 当成「这个源坏了」继续试下一个源。
+ */
+let activeToken: UpdateCheckResult['cancellationToken'] = undefined
+let abortRequested = false
+
+/** 用户主动取消下载。返回是否已成功发出取消信号。 */
+export function cancelActiveDownload(): boolean {
+  if (!downloadChainRunning) return false
+  abortRequested = true
+  activeToken?.cancel()
+  return true
+}
+
+const isCancelled = (): boolean => abortRequested || activeToken?.cancelled === true
+
+export type UpdatePhase =
+  | { phase: 'checking'; source: FeedId }
+  | { phase: 'probing'; source: FeedId }
+  | { phase: 'downloading'; source: FeedId; version: string }
+  | { phase: 'switching'; from: FeedId; reason: string }
+  | { phase: 'done'; source: FeedId }
+
+export interface DownloadOptions {
+  /** 阶段变化回调：换源/重检查/试探/下载开始都在这里上报，供状态卡片显示。 */
+  onPhase?: (phase: UpdatePhase) => void
+  /** 小包试探。返回 ok=false 表示探测失败（此时不阻断、按原流程下载）。 */
+  probe?: (url: string) => Promise<{ ok: boolean; kbps: number }>
+  /** 低于该速率（KB/s）判定网络不佳，整体中止；不写源降权。默认 150。 */
+  minSpeedKbps?: number
+}
+
+type DownloadOutcome = { cancelled?: boolean; slowNetwork?: boolean }
+
+export type DownloadChainResult =
+  | ({ ok: true; source: FeedId } & DownloadOutcome)
+  | ({ ok: false; error: Error } & DownloadOutcome)
+
+/** 把 latest.yml 里的文件名解析成可探测的绝对 URL。 */
+function packageUrlFor(check: UpdateCheckResult, id: FeedId): string | null {
+  const raw = check.updateInfo?.files?.[0]?.url
+  if (!raw) return null
+  if (/^https?:\/\//i.test(raw)) return raw
+  const base =
+    id === 'github'
+      ? `${GH_LATEST_DIR}/`
+      : id === 'ghproxy'
+        ? `${GH_PROXY_DIR}/`
+        : `${OSS_BASE}/${ossDirForPlatform()}/`
+  try {
+    return new URL(raw, base).href
+  } catch {
+    return null
+  }
+}
+
+const cancelledResult = (): DownloadChainResult => ({
+  ok: false,
+  error: new Error('Update download cancelled'),
+  cancelled: true
+})
+
+export async function downloadUpdateAcrossFeeds(
+  opts: DownloadOptions = {}
+): Promise<DownloadChainResult> {
   downloadChainRunning = true
+  abortRequested = false
+  activeToken = undefined
   let lastError = new Error('No download candidate')
   try {
     for (const candidate of downloadOrder()) {
+      if (isCancelled()) return cancelledResult()
       log.info(`[update] downloading from feed: ${candidate.id}`)
+      opts.onPhase?.({ phase: 'checking', source: candidate.id })
       autoUpdater.setFeedURL(candidate.options)
+
+      let check: UpdateCheckResult | null = null
       try {
-        const check = await autoUpdater.checkForUpdates()
-        if (check?.isUpdateAvailable !== true) {
-          // 版本状态变了（或该源清单陈旧），不是源损坏，不降权。
-          log.warn(`[update] feed ${candidate.id} has no available update; skipping`)
-          continue
-        }
-        await autoUpdater.downloadUpdate()
+        check = await autoUpdater.checkForUpdates()
       } catch (err) {
         lastError = err instanceof Error ? err : new Error(String(err))
         markDownloadFailed(candidate.id)
-        log.warn(`[update] download failed: ${candidate.id}: ${lastError.message}`)
+        log.warn(`[update] download check failed: ${candidate.id}: ${lastError.message}`)
+        opts.onPhase?.({ phase: 'switching', from: candidate.id, reason: lastError.message })
         continue
       }
+      if (isCancelled()) return cancelledResult()
+      if (check === null || check.isUpdateAvailable !== true) {
+        // 版本状态变了（或该源清单陈旧），不是源损坏，不降权。
+        log.warn(`[update] feed ${candidate.id} has no available update; skipping`)
+        continue
+      }
+
+      activeToken = check.cancellationToken ?? undefined
+      if (opts.probe) {
+        const url = packageUrlFor(check, candidate.id)
+        if (url) {
+          opts.onPhase?.({ phase: 'probing', source: candidate.id })
+          const result = await opts.probe(url)
+          if (isCancelled()) return cancelledResult()
+          const floor = opts.minSpeedKbps ?? 150
+          if (result.ok && result.kbps > 0 && result.kbps < floor) {
+            log.warn(`[update] network too slow (${Math.round(result.kbps)} KB/s); deferring download`)
+            return {
+              ok: false,
+              error: new Error(`Network too slow (${Math.round(result.kbps)} KB/s)`),
+              slowNetwork: true
+            }
+          }
+        }
+      }
+
+      opts.onPhase?.({
+        phase: 'downloading',
+        source: candidate.id,
+        version: check.updateInfo.version
+      })
+      try {
+        await autoUpdater.downloadUpdate(check.cancellationToken)
+      } catch (err) {
+        if (isCancelled()) return cancelledResult()
+        lastError = err instanceof Error ? err : new Error(String(err))
+        markDownloadFailed(candidate.id)
+        log.warn(`[update] download failed: ${candidate.id}: ${lastError.message}`)
+        opts.onPhase?.({ phase: 'switching', from: candidate.id, reason: lastError.message })
+        continue
+      }
+      if (isCancelled()) return cancelledResult()
       markDownloadSucceeded(candidate.id)
       activeFeedId = candidate.id
+      opts.onPhase?.({ phase: 'done', source: candidate.id })
       log.info(`[update] download ok: ${candidate.id}`)
       return { ok: true, source: candidate.id }
     }
@@ -248,5 +358,47 @@ export async function downloadUpdateAcrossFeeds(): Promise<DownloadChainResult> 
     return { ok: false, error: new Error(`All download feeds failed: ${lastError.message}`) }
   } finally {
     downloadChainRunning = false
+    activeToken = undefined
+  }
+}
+
+// ---------------------------------------------------------------
+// 「已下载、等待用户确认安装」状态：userData/update-ready.json。
+// autoInstallOnAppQuit 已关闭，重启后必须靠它把就绪徽标还原回来。
+// ---------------------------------------------------------------
+
+export interface ReadyState {
+  version: string
+  source: FeedId
+  downloadedAt: number
+}
+
+const readyFile = (): string => path.join(app.getPath('userData'), 'update-ready.json')
+
+export function readReadyState(): ReadyState | null {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(readyFile(), 'utf8')) as ReadyState | null
+    if (!parsed || typeof parsed.version !== 'string' || !FEED_IDS.includes(parsed.source)) {
+      return null
+    }
+    return parsed
+  } catch {
+    return null
+  }
+}
+
+export function writeReadyState(state: ReadyState): void {
+  try {
+    fs.writeFileSync(readyFile(), JSON.stringify(state))
+  } catch (err) {
+    log.warn('[update] failed to persist update ready state:', err)
+  }
+}
+
+export function clearReadyState(): void {
+  try {
+    fs.unlinkSync(readyFile())
+  } catch {
+    // 文件不存在也算清理成功。
   }
 }

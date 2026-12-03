@@ -17,8 +17,10 @@ interface UpdateCheckStore {
 // electron-updater needs the `app-update.yml` manifest that electron-builder
 // writes into the installer's resources (requires the `publish` config in
 // electron-builder.yml). Without it, checkForUpdates() just throws.
+// macOS 打包版同样带这个文件，只是签名问题影响「安装」而非「检查/下载」，
+// 所以不再按平台排除 darwin。
 const isRuntimeUpdatable = (): boolean =>
-  process.platform !== 'darwin' && isFile(path.join(process.resourcesPath, 'app-update.yml'))
+  isFile(path.join(process.resourcesPath, 'app-update.yml'))
 
 const isNewerVersion = (remote: string, current: string): boolean => {
   const parse = (v: string) =>
@@ -36,9 +38,11 @@ const isNewerVersion = (remote: string, current: string): boolean => {
   return false
 }
 
-// macOS builds are ad-hoc signed, so electron-updater cannot install updates
-// (it requires a valid code signature). Fall back to the GitHub API: if a
-// newer release exists, ask the user to download it from the releases page.
+/**
+ * macOS 兜底路径（2026-12-03）：ad-hoc 签名的包走不了 Squirrel.Mac，
+ * 且不带 app-update.yml 时 autoUpdater 会直接抛错。此时退回 GitHub API
+ * 手比版本 + 系统弹窗引导到发布页，保证 mac 上更新入口不会消失。
+ */
 const checkForUpdateOnMac = async(): Promise<void> => {
   try {
     const response = await fetch(GITHUB_LATEST_API, {
@@ -73,9 +77,10 @@ const checkForUpdateOnMac = async(): Promise<void> => {
   }
 }
 
-// Runs once per day, 30 seconds after startup so it never competes with the
-// editor boot sequence. Silent: the user only sees anything when an update
-// exists.
+/**
+ * 每天启动 30 秒后检查一次。检查成功才消耗 24h 配额——全源失败时
+ * 不写时间戳，避免「清单领先安装包 / 临时断网」导致一整天不再重试。
+ */
 export const scheduleStartupUpdateCheck = (): void => {
   if (!app.isPackaged) {
     return
@@ -86,17 +91,27 @@ export const scheduleStartupUpdateCheck = (): void => {
   if (Date.now() - last < CHECK_INTERVAL_MS) {
     return
   }
-  store.set('lastStartupCheckAt', Date.now())
 
   setTimeout(() => {
-    if (process.platform === 'darwin') {
-      void checkForUpdateOnMac()
-      return
-    }
+    const win = BrowserWindow.getAllWindows()[0] ?? null
     if (!isRuntimeUpdatable()) {
-      log.info('[update] runtime is not updatable; skipping startup update check')
+      if (process.platform === 'darwin') {
+        store.set('lastStartupCheckAt', Date.now())
+        void checkForUpdateOnMac()
+      } else {
+        log.info('[update] runtime is not updatable; skipping startup update check')
+      }
       return
     }
-    checkUpdatesSilently(BrowserWindow.getAllWindows()[0] ?? null)
+    void checkUpdatesSilently(win).then((ok) => {
+      if (ok) {
+        store.set('lastStartupCheckAt', Date.now())
+      } else if (process.platform === 'darwin') {
+        store.set('lastStartupCheckAt', Date.now())
+        void checkForUpdateOnMac()
+      } else {
+        log.info('[update] check failed; 24h quota not consumed')
+      }
+    })
   }, STARTUP_DELAY_MS)
 }

@@ -42,8 +42,12 @@ import {
   orderedCandidates,
   checkForUpdatesAcrossFeeds,
   downloadUpdateAcrossFeeds,
+  cancelActiveDownload,
   isFeedChainRunning,
-  isDownloadChainRunning
+  isDownloadChainRunning,
+  readReadyState,
+  writeReadyState,
+  clearReadyState
 } from '../../../src/main/updateFeeds'
 
 function setPlatform(platform: NodeJS.Platform): void {
@@ -261,5 +265,63 @@ describe('updateFeeds', () => {
     const result = await downloadUpdateAcrossFeeds()
     expect(result.ok).toBe(true)
     expect(isDownloadChainRunning()).toBe(false)
+  })
+
+  // ---------------------------------------------------------------
+  // 用户主动取消 / 网络门控 / 待安装状态（2026-12-03 自动更新）
+  // ---------------------------------------------------------------
+
+  it('用户取消下载：整链停止、不把取消误判成源故障降权', async() => {
+    setPlatform('win32')
+    checkForUpdatesMock.mockResolvedValue({
+      isUpdateAvailable: true,
+      updateInfo: { version: '9' }
+    })
+    downloadUpdateMock.mockImplementation(() => {
+      cancelActiveDownload()
+      return Promise.reject(new Error('cancelled'))
+    })
+
+    const result = await downloadUpdateAcrossFeeds()
+
+    expect(result.ok).toBe(false)
+    expect(result.cancelled).toBe(true)
+    // 关键：取消不能被循环当成「这个源坏了」继续试 github / ghproxy
+    expect(downloadUpdateMock).toHaveBeenCalledTimes(1)
+    expect(fs.existsSync(stateFile())).toBe(false)
+    expect(isDownloadChainRunning()).toBe(false)
+  })
+
+  it('小包试探判定网络过慢：整体延后，不写降权也不启动下载', async() => {
+    setPlatform('win32')
+    checkForUpdatesMock.mockResolvedValue({
+      isUpdateAvailable: true,
+      updateInfo: {
+        version: '9',
+        files: [{ url: 'https://example.com/wenlan-setup.exe' }]
+      }
+    })
+    const probe = vi.fn().mockResolvedValue({ ok: true, kbps: 50 })
+
+    const result = await downloadUpdateAcrossFeeds({ probe, minSpeedKbps: 150 })
+
+    expect(result.ok).toBe(false)
+    expect(result.slowNetwork).toBe(true)
+    expect(probe).toHaveBeenCalledWith('https://example.com/wenlan-setup.exe')
+    expect(downloadUpdateMock).not.toHaveBeenCalled()
+    expect(fs.existsSync(stateFile())).toBe(false)
+    expect(isDownloadChainRunning()).toBe(false)
+  })
+
+  it('已下载待安装状态可写、可读、可清（重启后徽标还原）', () => {
+    expect(readReadyState()).toBeNull()
+    writeReadyState({ version: '1.4.5', source: 'github', downloadedAt: 123 })
+    expect(readReadyState()).toEqual({
+      version: '1.4.5',
+      source: 'github',
+      downloadedAt: 123
+    })
+    clearReadyState()
+    expect(readReadyState()).toBeNull()
   })
 })
