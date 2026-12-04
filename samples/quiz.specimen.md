@@ -9,6 +9,7 @@ date: 2026-12-04
 # 题目示例
 
 题目用专门的围栏写，块体是一段 JSON。围栏语言决定题型。
+每道题后面都带了四个可选字段：`explain` 解析、`point` 分值、`difficulty` 难度（1–5）、`kp` 知识点路径。照着改就能用。
 
 ## 一、单选：quiz-single
 
@@ -18,7 +19,11 @@ date: 2026-12-04
 {
   "stem": "HDFS 的默认副本数是？",
   "options": ["1", "3", "5"],
-  "answer": "B"
+  "answer": "B",
+  "explain": "默认副本数为 3，可在 hdfs-site.xml 中通过 dfs.replication 修改。",
+  "point": 2,
+  "difficulty": 2,
+  "kp": "hdfs/存储机制"
 }
 ```
 
@@ -30,7 +35,11 @@ date: 2026-12-04
 {
   "stem": "下面哪些是 Hadoop 的组件？",
   "options": ["HDFS", "MapReduce", "MySQL"],
-  "answer": "AB"
+  "answer": "AB",
+  "explain": "HDFS、MapReduce 是 Hadoop 核心组件；MySQL 是独立的关系型数据库。",
+  "point": 3,
+  "difficulty": 2,
+  "kp": "hadoop/生态"
 }
 ```
 
@@ -43,7 +52,11 @@ date: 2026-12-04
 {
   "type": "judge",
   "stem": "MapReduce 的 Reduce 阶段一定在 Map 阶段之后。",
-  "answer": true
+  "answer": true,
+  "explain": "Map 的输出经 shuffle 分区排序后才交给 Reduce，顺序固定。",
+  "point": 2,
+  "difficulty": 1,
+  "kp": "mapreduce/执行流程"
 }
 ```
 
@@ -54,7 +67,11 @@ date: 2026-12-04
 ```quiz-fill
 {
   "stem": "HDFS 中负责管理元数据节点名称是 ______。",
-  "answer": "NameNode"
+  "answer": "NameNode",
+  "explain": "NameNode 管理命名空间和元数据，DataNode 才负责存数据块。",
+  "point": 2,
+  "difficulty": 2,
+  "kp": "hdfs/架构"
 }
 ```
 
@@ -65,20 +82,13 @@ date: 2026-12-04
 ```quiz-essay
 {
   "stem": "简述 MapReduce 的 shuffle 过程。",
-  "answer": "Map 端分区排序后，Reduce 端按分区拉取并归并。"
+  "answer": "Map 端分区排序后，Reduce 端按分区拉取并归并。",
+  "explain": "要点：分区、排序、拉取、归并四步。",
+  "point": 5,
+  "difficulty": 4,
+  "kp": "mapreduce/shuffle"
 }
 ```
-
-## 六、可选字段
-
-四种题型都可加这些字段：
-
-| 字段         | 作用                 |
-| ------------ | -------------------- |
-| `explain`    | 解析，学生版会被删掉 |
-| `point`      | 分值，正整数         |
-| `difficulty` | 难度                 |
-| `kp`         | 知识点标签           |
 
 ---
 
@@ -86,5 +96,6 @@ date: 2026-12-04
 
 围栏语言即题型：`quiz-single` / `quiz-multi` / `quiz-fill` / `quiz-essay`。
 判断题是 `quiz-single` 加 `type: judge`，不写 `options`。
+`explain` 和答案属于秘密字段，学生版派生时会被删掉。
 
 完整清单见生态根目录的 `AUTHORING-SPEC.md`。
