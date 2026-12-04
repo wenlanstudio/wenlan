@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import bus from '../bus'
 import { setLanguage } from '../i18n'
-import type { ExternalAgent } from '@shared/types/ai'
+import { DEFAULT_AGENTS, type ExternalAgent } from '@shared/types/ai'
 
 // Finite-value unions where the runtime currently constrains the field.
 // We keep these as plain strings everywhere else to avoid forcing prematurely
@@ -175,12 +175,8 @@ export const usePreferencesStore = defineStore('preferences', {
     fileSortBy: 'title',
     fileSortOrder: 'asc',
     startUpAction: 'restoreAll',
-    // 与 main/ipc/ai.ts DEFAULT_AGENTS 同步；用户改动写入 preferences.json。
-    externalAgents: [
-      { id: 'zcode', label: 'ZCode', command: '', args: ['--open-workspace', '{dir}'], enabled: true },
-      { id: 'dsh', label: 'DeepSeek Harness', command: '', args: ['{dir}'], enabled: true },
-      { id: 'codebuddy', label: 'CodeBuddy CN', command: '', args: ['{dir}'], enabled: true }
-    ],
+    // 与 main / 设置页共用 DEFAULT_AGENTS；用户改动写入 preferences.json。
+    externalAgents: DEFAULT_AGENTS.map(a => ({ ...a, args: [...a.args] })),
     defaultAgentId: 'zcode',
     restoreLayoutState: true,
     defaultDirectoryToOpen: '',

@@ -1396,6 +1396,7 @@
       "registry": "registre",
       "path": "PATH",
       "none": "introuvable"
-    }
+    },
+    "resetDefault": "Réinitialiser par défaut"
   }
 }

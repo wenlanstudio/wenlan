@@ -1396,6 +1396,7 @@
       "registry": "レジストリ",
       "path": "PATH",
       "none": "見つかりません"
-    }
+    },
+    "resetDefault": "デフォルトに戻す"
   }
 }

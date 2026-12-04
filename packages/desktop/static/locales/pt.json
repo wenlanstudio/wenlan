@@ -1396,6 +1396,7 @@
       "registry": "registro",
       "path": "PATH",
       "none": "não encontrado"
-    }
+    },
+    "resetDefault": "Redefinir para o padrão"
   }
 }

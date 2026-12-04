@@ -10,6 +10,17 @@ export interface ExternalAgent {
   enabled: boolean
 }
 
+/**
+ * 默认外部 AI 列表。main 探测、Pinia store 与设置页共用这一份，
+ * 避免 preference schema / store / IPC 三处硬编码漂移导致列表空白。
+ */
+export const DEFAULT_AGENTS: ExternalAgent[] = [
+  // ZCode 桌面版认 --open-workspace <dir>，裸位置参数会被当成「打开文件」。
+  { id: 'zcode', label: 'ZCode', command: '', args: ['--open-workspace', '{dir}'], enabled: true },
+  { id: 'dsh', label: 'DeepSeek Harness', command: '', args: ['{dir}'], enabled: true },
+  { id: 'codebuddy', label: 'CodeBuddy CN', command: '', args: ['{dir}'], enabled: true }
+]
+
 export interface ExternalAgentDetection {
   id: string
   command: string

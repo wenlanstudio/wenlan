@@ -1396,6 +1396,7 @@
       "registry": "registry",
       "path": "PATH",
       "none": "not found"
-    }
+    },
+    "resetDefault": "Reset to defaults"
   }
 }

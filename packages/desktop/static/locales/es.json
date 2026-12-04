@@ -1396,6 +1396,7 @@
       "registry": "registro",
       "path": "PATH",
       "none": "no encontrado"
-    }
+    },
+    "resetDefault": "Restablecer valores predeterminados"
   }
 }

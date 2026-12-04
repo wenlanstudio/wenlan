@@ -1396,6 +1396,7 @@
       "registry": "登錄檔",
       "path": "PATH",
       "none": "找不到"
-    }
+    },
+    "resetDefault": "還原預設"
   }
 }

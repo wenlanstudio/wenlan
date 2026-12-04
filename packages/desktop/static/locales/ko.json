@@ -1396,6 +1396,7 @@
       "registry": "레지스트리",
       "path": "PATH",
       "none": "찾을 수 없음"
-    }
+    },
+    "resetDefault": "기본값으로 재설정"
   }
 }

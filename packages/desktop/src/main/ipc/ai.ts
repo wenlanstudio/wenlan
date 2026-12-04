@@ -22,23 +22,19 @@ import { app, BrowserWindow, ipcMain, type IpcMainInvokeEvent } from 'electron'
 import log from 'electron-log'
 
 import { WindowType } from '../windows/base'
-import type {
-  ExternalAgent,
-  ExternalAgentDetection,
-  AiLaunchResult,
-  AiWriteTaskPayload,
-  AiWriteTaskResult,
-  AiSpecResult,
-  AiTaskIntent
+import {
+  DEFAULT_AGENTS,
+  type ExternalAgent,
+  type ExternalAgentDetection,
+  type AiLaunchResult,
+  type AiWriteTaskPayload,
+  type AiWriteTaskResult,
+  type AiSpecResult,
+  type AiTaskIntent
 } from '@shared/types/ai'
 
-export const DEFAULT_AGENTS: ExternalAgent[] = [
-  // ZCode 桌面版认 --open-workspace <dir>（源码 desktopDeepLinkUrl.ts），
-  // 裸位置参数会被当成「打开文件」而非「切换工作区」（v0.3 修复）。
-  { id: 'zcode', label: 'ZCode', command: '', args: ['--open-workspace', '{dir}'], enabled: true },
-  { id: 'dsh', label: 'DeepSeek Harness', command: '', args: ['{dir}'], enabled: true },
-  { id: 'codebuddy', label: 'CodeBuddy CN', command: '', args: ['{dir}'], enabled: true }
-]
+// 兼容既有单测/调用方从 IPC 模块取默认列表；唯一真源在 @shared/types/ai。
+export { DEFAULT_AGENTS }
 
 // 固定安装目录名 → exe 名（v0.2.1 实测命中：DeepSeek Harness / CodeBuddy CN）
 const KNOWN_DESKTOP_APPS: Record<string, { dir: string; exe: string }> = {

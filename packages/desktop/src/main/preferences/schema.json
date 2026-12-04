@@ -496,7 +496,29 @@
       },
       "required": ["id", "label", "command", "args", "enabled"]
     },
-    "default": []
+    "default": [
+      {
+        "id": "zcode",
+        "label": "ZCode",
+        "command": "",
+        "args": ["--open-workspace", "{dir}"],
+        "enabled": true
+      },
+      {
+        "id": "dsh",
+        "label": "DeepSeek Harness",
+        "command": "",
+        "args": ["{dir}"],
+        "enabled": true
+      },
+      {
+        "id": "codebuddy",
+        "label": "CodeBuddy CN",
+        "command": "",
+        "args": ["{dir}"],
+        "enabled": true
+      }
+    ]
   },
   "defaultAgentId": {
     "description": "General--Default external AI agent used by the selection bubble. Falls back to the first available agent when unavailable.--internal",

@@ -106,6 +106,12 @@
         >
           {{ t('aiPref.add') }}
         </el-button>
+        <el-button
+          size="small"
+          @click="resetAgents"
+        >
+          {{ t('aiPref.resetDefault') }}
+        </el-button>
       </template>
     </compound>
 
@@ -120,7 +126,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Compound from '../common/compound/index.vue'
 import { usePreferencesStore } from '@/store/preferences'
-import type { ExternalAgent, ExternalAgentDetection } from '@shared/types/ai'
+import { DEFAULT_AGENTS, type ExternalAgent, type ExternalAgentDetection } from '@shared/types/ai'
 
 const { t } = useI18n()
 const preferences = usePreferencesStore()
@@ -192,7 +198,18 @@ const removeAgent = (index: number): void => {
   persistAgents()
 }
 
+const resetAgents = (): void => {
+  preferences.SET_SINGLE_PREFERENCE({
+    type: 'externalAgents',
+    value: DEFAULT_AGENTS.map(a => ({ ...a, args: [...a.args] }))
+  })
+  preferences.SET_SINGLE_PREFERENCE({ type: 'defaultAgentId', value: DEFAULT_AGENTS[0].id })
+}
+
 onMounted(() => {
+  // 老配置的 externalAgents 可能是空数组（schema 曾默认 []），回填默认项，
+  // 否则列表/状态徽标都没地方显示，看起来像「一个都探测不到」。
+  if (preferences.externalAgents.length === 0) resetAgents()
   window.electron.ai.detectAgents()
     .then(list => { detections.value = list })
     .catch(() => { /* 探测失败不阻断设置页 */ })
