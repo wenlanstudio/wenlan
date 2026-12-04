@@ -22,6 +22,7 @@
         class="ai-bubble-agent"
         :value="agentId"
         :title="t('aiPref.defaultAgent')"
+        @mousedown.prevent.stop="openAgentPicker"
         @change="onAgentChange"
       >
         <option
@@ -170,6 +171,20 @@ const onIntent = async(id: AiTaskIntent) => {
 const onAgentChange = (event: Event): void => {
   const id = (event.target as HTMLSelectElement).value
   if (id && id !== props.agentId) emit('agent-change', id)
+}
+
+/**
+ * 浮层根节点用 @mousedown.prevent 保住编辑器选区，但 preventDefault 会同时
+ * 吃掉原生 <select> 展开下拉所依赖的 mousedown 默认行为 ⇒ 点在下拉上没反应。
+ * 这里 .stop 阻止冒泡到根节点，保留 prevent 不让焦点离开编辑器，再显式调用
+ * showPicker() 打开下拉（Chromium 121+，Electron 42 自带）。
+ */
+const openAgentPicker = (event: MouseEvent): void => {
+  const select = event.currentTarget as HTMLSelectElement | null
+  if (!select) return
+  try {
+    select.showPicker?.()
+  } catch { /* 平台不支持时保持静默，不阻断其它操作 */ }
 }
 
 const onCustomConfirm = async() => {
