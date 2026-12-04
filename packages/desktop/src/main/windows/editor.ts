@@ -417,7 +417,7 @@ class EditorWindow extends BaseWindow {
       appMenu.addRecentlyUsedDocument(pathname)
       this._openedRootDirectory = pathname
       ipcMain.emit('watcher-watch-directory', browserWindow, pathname)
-      browserWindow!.webContents.send('mt::open-directory', pathname, { activateTab })
+      browserWindow!.webContents.send('mt::open-directory', pathname, { activateTab, mode: 'workspace' })
     } else {
       this._directoryToOpen = pathname
     }
@@ -451,7 +451,7 @@ class EditorWindow extends BaseWindow {
 
     this._openedRootDirectory = pathname
     ipcMain.emit('watcher-watch-directory', browserWindow, pathname)
-    browserWindow!.webContents.send('mt::open-directory', pathname)
+    browserWindow!.webContents.send('mt::open-directory', pathname, { mode: 'file' })
   }
 
   /**

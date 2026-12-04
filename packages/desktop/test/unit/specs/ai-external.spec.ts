@@ -133,23 +133,67 @@ describe('external AI bridge P0', () => {
     expect(content).toContain('按 AGENTS.md 的文览写作规范改写')
   })
 
-  it('P1 writes AGENTS.md and CLAUDE.md once, skipping existing ones', async() => {
+  it('P1 writes task file at project root when called from a nested dir', async() => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-task-root-'))
+    const nested = path.join(dir, 'doc', 'chapter')
+    fs.mkdirSync(nested, { recursive: true })
+    const gen = await getHandler('mt::ai::generate-spec')
+    await gen({ sender: {} }, dir)
+    const write = await getHandler('mt::ai::write-task')
+    const result = await write({ sender: {} }, {
+      dir: nested,
+      intent: 'ask',
+      selection: 'x',
+      source: path.join(nested, 'd.md'),
+      customText: ''
+    }) as { ok: boolean; path: string }
+    expect(result.ok).toBe(true)
+    expect(result.path).toBe(path.join(dir, '.wenlan', 'ai-task.md'))
+  })
+
+  it('P1 writes AGENTS.md and CLAUDE.md once at project root, skipping existing ones', async() => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-spec-'))
     const gen = await getHandler('mt::ai::generate-spec')
-    const first = await gen({ sender: {} }, dir) as { ok: boolean; written: string[]; skipped: string[] }
+    const first = await gen({ sender: {} }, dir) as {
+      ok: boolean; root: string; written: string[]; skipped: string[]; duplicates: string[]
+    }
     expect(first.ok).toBe(true)
+    expect(first.root).toBe(dir)
     expect(first.written).toHaveLength(2)
+    expect(first.duplicates).toEqual([])
+    expect(fs.existsSync(path.join(dir, '.wenlan', 'project.json'))).toBe(true)
     const agents = fs.readFileSync(path.join(dir, 'AGENTS.md'), 'utf8')
     // AGENTS.md 是 samples/AUTHORING-SPEC.md 的原样副本，不再有独立硬编码模板。
     const spec = fs.readFileSync(path.resolve(__dirname, '..', '..', '..', '..', '..', 'samples', 'AUTHORING-SPEC.md'), 'utf8')
     expect(agents).toBe(spec)
     expect(agents).toContain('教学文档配置总表')
     expect(agents).toContain('.wenlan/ai-task.md')
+    expect(agents).toContain('样例索引')
     fs.writeFileSync(path.join(dir, 'CLAUDE.md'), 'USER EDIT')
     const second = await gen({ sender: {} }, dir) as { ok: boolean; written: string[]; skipped: string[] }
     expect(second.written).toHaveLength(0)
     expect(second.skipped).toHaveLength(2)
     expect(fs.readFileSync(path.join(dir, 'CLAUDE.md'), 'utf8')).toBe('USER EDIT')
+  })
+
+  it('P1 reuses project root from nested dirs and reports old nested specs', async() => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-spec-root-'))
+    const nested = path.join(dir, 'a', 'b', 'c', 'd')
+    fs.mkdirSync(nested, { recursive: true })
+    const gen = await getHandler('mt::ai::generate-spec')
+    const first = await gen({ sender: {} }, dir) as { ok: boolean; root: string }
+    expect(first.ok).toBe(true)
+
+    fs.writeFileSync(path.join(nested, 'AGENTS.md'), 'OLD NESTED SPEC')
+    const second = await gen({ sender: {} }, nested) as {
+      ok: boolean; root: string; written: string[]; skipped: string[]; duplicates: string[]
+    }
+    expect(second.root).toBe(dir)
+    expect(second.written).toHaveLength(0)
+    expect(fs.existsSync(path.join(nested, 'CLAUDE.md'))).toBe(false)
+    expect(second.duplicates).toContain(path.join('a', 'b', 'c', 'd', 'AGENTS.md'))
+    // 旧文件只提示，不删除、不覆盖。
+    expect(fs.readFileSync(path.join(nested, 'AGENTS.md'), 'utf8')).toBe('OLD NESTED SPEC')
   })
 
   it('P2 defaults zcode to --open-workspace instead of a bare {dir}', async() => {

@@ -60,7 +60,11 @@ export interface AiWriteTaskResult {
 /** 规范文件生成结果（§4.3，AGENTS.md 与 CLAUDE.md 两份）。 */
 export interface AiSpecResult {
   ok: boolean
+  /** 实际写入的工程根；子目录调用会向上归到唯一根。 */
+  root: string
   written: string[]
   skipped: string[]
+  /** 工程根以下仍存在的旧 AGENTS.md / CLAUDE.md，只提示、不删除。 */
+  duplicates: string[]
   message?: string
 }

@@ -908,15 +908,16 @@ const commands: CommandDescriptor[] = [
     }
   })
 
-  // P1：生成 AI 规范文件（AGENTS.md + CLAUDE.md，§4.3）。写入工作目录根，
-  // 已存在则跳过（不覆盖用户的手工修改）；无工作目录时提示。
+  // P1：生成 AI 规范文件（AGENTS.md + CLAUDE.md，§4.3）。写入唯一工程根，
+  // 子目录调用会向上归并；已存在则跳过（不覆盖用户的手工修改）。
   commands.push({
     id: 'ai.generateSpec',
     isVisible: () => !isStudentUser(),
     execute: async() => {
-      const dir = useProjectStore().GET_ROOT_DIRECTORY()
-      if (!dir) {
-        ElMessage.warning('Open a folder first.')
+      const projectStore = useProjectStore()
+      const dir = projectStore.GET_ROOT_DIRECTORY()
+      if (!dir || !projectStore.IS_WORKSPACE_ROOT()) {
+        ElMessage.warning('Open a folder as workspace first.')
         return
       }
       const res = await window.electron.ai.generateSpec(dir)
@@ -924,10 +925,14 @@ const commands: CommandDescriptor[] = [
         ElMessage.warning(res.message || 'Generate failed')
         return
       }
+      const atRoot = res.root !== dir ? ` at ${res.root}` : ''
       if (res.written.length) {
-        ElMessage.success(`AI spec written: ${res.written.map(p => p.split(/[\\/]/).pop()).join(', ')}`)
+        ElMessage.success(`AI spec written${atRoot}: ${res.written.map(p => p.split(/[\\/]/).pop()).join(', ')}`)
       } else {
-        ElMessage.info('AI spec already exists (kept your version).')
+        ElMessage.info(`AI spec already exists${atRoot} (kept your version).`)
+      }
+      if (res.duplicates.length) {
+        ElMessage.warning(`Old AI spec files below project root were kept: ${res.duplicates.join(', ')}`)
       }
     }
   })

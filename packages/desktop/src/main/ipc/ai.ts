@@ -71,6 +71,87 @@ const fileExists = (p: string): boolean => {
   }
 }
 
+/** 工程根标记：只有命令面板生成规范文件时写入，子目录不重复造规则。 */
+const PROJECT_MARKER = path.join('.wenlan', 'project.json')
+
+const hasProjectMarker = (dir: string): boolean =>
+  fileExists(path.join(dir, PROJECT_MARKER))
+
+const isDirectory = (dir: string): boolean => {
+  try {
+    return fs.existsSync(dir) && fs.statSync(dir).isDirectory()
+  } catch {
+    return false
+  }
+}
+
+/**
+ * 从任意文档/子目录向上归到唯一工程根。
+ * `.wenlan/project.json` 优先；兼容旧目录里已存在的 AGENTS/CLAUDE；
+ * 都没有时以传入目录为根。工程根标记命中时，子目录旧规则仍会被提示。
+ */
+export const resolveProjectRoot = (requestedDir: string): string => {
+  const start = path.resolve(requestedDir || '')
+  if (!start || !isDirectory(start)) return start
+
+  let markerRoot = ''
+  let specRoot = ''
+  let current = start
+  while (true) {
+    if (hasProjectMarker(current)) {
+      markerRoot = current
+      break
+    }
+    if (!specRoot && (
+      fileExists(path.join(current, 'AGENTS.md')) ||
+      fileExists(path.join(current, 'CLAUDE.md'))
+    )) {
+      specRoot = current
+    }
+    const parent = path.dirname(current)
+    if (parent === current) break
+    current = parent
+  }
+  return markerRoot || specRoot || start
+}
+
+/** 写工程根标记；已存在则保留用户内容。 */
+const writeProjectMarker = (root: string): void => {
+  const marker = path.join(root, PROJECT_MARKER)
+  if (fileExists(marker)) return
+  fs.mkdirSync(path.dirname(marker), { recursive: true })
+  fs.writeFileSync(marker, JSON.stringify({ version: 1, kind: 'wenlan-project' }, null, 2) + '\n', 'utf8')
+}
+
+/** 扫描工程根以下的旧规则文件，只用于提示，不删除、不改写。 */
+const findNestedSpecFiles = (root: string): string[] => {
+  const ignored = new Set(['.git', '.wenlan', 'node_modules', 'dist', 'out'])
+  const found: string[] = []
+  const walk = (dir: string, depth: number): void => {
+    if (depth > 8 || found.length >= 20) return
+    let entries: fs.Dirent[]
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true })
+    } catch {
+      return
+    }
+    for (const entry of entries) {
+      if (entry.isDirectory()) {
+        if (!ignored.has(entry.name)) walk(path.join(dir, entry.name), depth + 1)
+        continue
+      }
+      if (!entry.isFile()) continue
+      if (entry.name !== 'AGENTS.md' && entry.name !== 'CLAUDE.md') continue
+      const full = path.join(dir, entry.name)
+      if (path.dirname(full) === root) continue
+      found.push(path.relative(root, full))
+      if (found.length >= 20) return
+    }
+  }
+  walk(root, 0)
+  return found
+}
+
 const probeCommand = (cmd: string): boolean => {
   if (!cmd) return false
   try {
@@ -171,10 +252,11 @@ export const buildSpecTemplate = (): string => {
 
 /** 覆盖写任务文件（单发，不留历史）；.wenlan/ 建在工作目录内。 */
 const writeTaskFile = (payload: AiWriteTaskPayload): AiWriteTaskResult => {
-  const dir = payload.dir
-  if (!dir || !fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) {
+  const requestedDir = payload.dir
+  if (!requestedDir || !isDirectory(requestedDir)) {
     return { ok: false, message: 'Invalid workspace directory.' }
   }
+  const dir = resolveProjectRoot(requestedDir)
   const wenlanDir = path.join(dir, '.wenlan')
   const taskPath = path.join(wenlanDir, 'ai-task.md')
   const instruction = payload.intent === 'custom'
@@ -212,25 +294,30 @@ const writeTaskFile = (payload: AiWriteTaskPayload): AiWriteTaskResult => {
   }
 }
 
-/** 生成规范文件：AGENTS.md + CLAUDE.md 两份，内容相同（§4.3）。 */
-const generateSpecFiles = (dir: string): AiSpecResult => {
-  if (!dir || !fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) {
-    return { ok: false, written: [], skipped: [], message: 'Invalid workspace directory.' }
+/** 生成规范文件：工程根唯一一份 AGENTS.md + CLAUDE.md，内容相同（§4.3）。 */
+const generateSpecFiles = (requestedDir: string): AiSpecResult => {
+  if (!requestedDir || !isDirectory(requestedDir)) {
+    return { ok: false, root: '', written: [], skipped: [], duplicates: [], message: 'Invalid workspace directory.' }
   }
+  const root = resolveProjectRoot(requestedDir)
   const template = buildSpecTemplate()
   if (!template) {
     return {
       ok: false,
+      root,
       written: [],
       skipped: [],
+      duplicates: [],
       message: `规范源缺失：${samplesFile('AUTHORING-SPEC.md')}\n请重新安装文览。`
     }
   }
   const written: string[] = []
   const skipped: string[] = []
+  let duplicates: string[] = []
   try {
+    writeProjectMarker(root)
     for (const name of ['AGENTS.md', 'CLAUDE.md']) {
-      const target = path.join(dir, name)
+      const target = path.join(root, name)
       if (fs.existsSync(target)) {
         skipped.push(target)
         continue
@@ -238,10 +325,18 @@ const generateSpecFiles = (dir: string): AiSpecResult => {
       fs.writeFileSync(target, template, 'utf8')
       written.push(target)
     }
-    return { ok: true, written, skipped }
+    duplicates = findNestedSpecFiles(root)
+    return { ok: true, root, written, skipped, duplicates }
   } catch (err) {
     log.error('ai.generateSpec failed:', err)
-    return { ok: false, written, skipped, message: String(err instanceof Error ? err.message : err) }
+    return {
+      ok: false,
+      root,
+      written,
+      skipped,
+      duplicates,
+      message: String(err instanceof Error ? err.message : err)
+    }
   }
 }
 
@@ -265,7 +360,14 @@ export const registerAiHandlers = (): void => {
 
   ipcMain.handle('mt::ai::generate-spec', (e, dir: string) => {
     if (isTeachingWindow(e)) {
-      return { ok: false, written: [], skipped: [], message: 'Not available in teaching window.' }
+      return {
+        ok: false,
+        root: '',
+        written: [],
+        skipped: [],
+        duplicates: [],
+        message: 'Not available in teaching window.'
+      }
     }
     return generateSpecFiles(dir)
   })
@@ -287,10 +389,10 @@ export const registerAiHandlers = (): void => {
       return { ok: false, message: `Agent executable not found: ${agent.label || agent.id}` }
     }
 
-    // 工作目录由 renderer 传入（project store 的 rootDirectory），main 只校验——
-    // 不猜窗口内部属性；无项目时退回 home。
-    const cwd = requestedDir && fs.existsSync(requestedDir) && fs.statSync(requestedDir).isDirectory()
-      ? requestedDir
+    // 工作目录由 renderer 传入，main 再向上归到唯一工程根；
+    // 无项目时退回 home。
+    const cwd = requestedDir && isDirectory(requestedDir)
+      ? resolveProjectRoot(requestedDir)
       : app.getPath('home')
     const args = (agent.args.length ? agent.args : ['{dir}']).map(a =>
       a === '{dir}' ? cwd : a

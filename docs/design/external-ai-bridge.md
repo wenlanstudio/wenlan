@@ -213,8 +213,12 @@ spec: AGENTS.md
 
 约定文件是跨 harness 事实标准（CodeBuddy / ZCode / Codex 认 AGENTS.md，
 Claude 系认 CLAUDE.md），harness 打开工作目录会自动读取。文览内置模板，
-入口在命令面板 / AI 菜单：「生成 AI 规范文件」，写入当前工作目录根；
-已存在且模板版本更新时提示覆盖。
+入口在命令面板 / AI 菜单：「生成 AI 规范文件」。
+
+目录模型：单文档打开不生成规则文件；只有显式生成时才把当前目录归到
+**唯一工程根**并写 `.wenlan/project.json`。从工程根以下任意子目录再次生成，
+都归并到同一根，不再产生第二份 `AGENTS.md` / `CLAUDE.md`。已有子目录旧规则
+只提示、不删除、不覆盖。外部 AI 的 cwd 与 `.wenlan/ai-task.md` 也使用工程根。
 
 模板内容清单（按课程类型可裁剪：讲义 / 实验手册 / 数据可视化）：
 
@@ -228,16 +232,18 @@ Claude 系认 CLAUDE.md），harness 打开工作目录会自动读取。文览�
    可写可还原；判分只认执行事实（教师 trace 定序 + 学生 localRuns），
    生成文本不构成判分依据；
 6. **任务文件路径声明**：「每次接任务先读 `.wenlan/ai-task.md`」；
-7. **模板版本号**：对应文览版本的特性集，用于覆盖升级检测。
+7. **样例索引**：列出 `samples/00-start`～`06-mrjob` 的用途，AI 按需读样例正文，
+   样例与规范冲突时以规范为准；
+8. **模板版本号**：对应文览版本的特性集，用于覆盖升级检测。
 
 ### 4.4 spawn 通道
 
 - IPC 草案：`'mt::ai::launch-external'`
   `{ args: { agentId: string; taskFile?: boolean }; ret: { ok: boolean; message?: string } }`
   （走 preload typed API 三步契约；教学窗 / 学生账号在 main 入口拒绝，§6）。
-- main 用 `child_process.spawn(exe, args, { cwd: <当前工作目录>, detached: true,
-stdio: 'ignore' })` 拉起桌面 app；`{dir}` 占位符替换为工作目录。
-- 不传任何凭据、不注入 env（外部 AI 自管账号）；工作目录即全部共享面。
+- main 用 `child_process.spawn(exe, args, { cwd: <工程根>, detached: true,
+stdio: 'ignore' })` 拉起桌面 app；`{dir}` 占位符替换为工程根。
+- 不传任何凭据、不注入 env（外部 AI 自管账号）；工程根即全部共享面。
 
 ### 4.5 简单轨：右侧边栏问答（v0.2 新增，用户拍板）
 

@@ -58,14 +58,22 @@ const createProjectRoot = (pathname: string): ProjectTree | null => {
   }
 }
 
+type ProjectRootMode = 'workspace' | 'file'
+
 interface BufferedProjectState {
   rootDirectory: string
+  rootMode: ProjectRootMode
 }
 
 const createBufferedProjectState = (state: unknown): BufferedProjectState => {
-  const s = (state || {}) as { rootDirectory?: string; projectTree?: { pathname?: string } }
+  const s = (state || {}) as {
+    rootDirectory?: string
+    rootMode?: ProjectRootMode
+    projectTree?: { pathname?: string }
+  }
   return {
-    rootDirectory: normalizeProjectRoot(s.rootDirectory || s.projectTree?.pathname)
+    rootDirectory: normalizeProjectRoot(s.rootDirectory || s.projectTree?.pathname),
+    rootMode: s.rootMode === 'workspace' ? 'workspace' : 'file'
   }
 }
 
@@ -73,6 +81,8 @@ interface OpenProjectOptions {
   scheduleBufferUpdate?: boolean
   /** 教育窗口首次落在「教学」tab 时，只换树根、不抢当前 tab。 */
   activateTab?: boolean
+  /** workspace = 用户显式打开的工程目录；file = 单文档带来的目录树根。 */
+  mode?: ProjectRootMode
 }
 
 interface CreateCacheEntry {
@@ -108,6 +118,7 @@ export const useProjectStore = defineStore('project', () => {
   const nameInputValue = ref<string>('')
   const clipboard = ref<ClipboardEntry | null>(null)
   const projectTree = ref<ProjectTree | null>(null)
+  const projectRootMode = ref<ProjectRootMode>('file')
   const treeVersion = ref(0)
   const pendingTreeEvents = ref<PendingEvent[]>([])
 
@@ -150,13 +161,14 @@ export const useProjectStore = defineStore('project', () => {
 
   function OPEN_PROJECT(
     pathname: string,
-    { scheduleBufferUpdate = true, activateTab = true }: OpenProjectOptions = {}
+    { scheduleBufferUpdate = true, activateTab = true, mode = 'file' }: OpenProjectOptions = {}
   ): void {
     const layoutStore = useLayoutStore()
     const tree = createProjectRoot(pathname)
     if (!tree) return
 
     projectTree.value = tree
+    projectRootMode.value = mode
     // The old tree's selection and in-progress name inputs do not survive a new root.
     activeItem.value = {}
     CLEAR_NAME_INPUT_STATE()
@@ -185,22 +197,38 @@ export const useProjectStore = defineStore('project', () => {
 
   function CREATE_BUFFERED_STATE(): BufferedProjectState {
     return createBufferedProjectState({
-      projectTree: projectTree.value
+      projectTree: projectTree.value,
+      rootMode: projectRootMode.value
     })
   }
 
   /** 当前工作目录（目录树根）——外部 AI 桥接 spawn 的 cwd。 */
   function GET_ROOT_DIRECTORY(): string {
-    return createBufferedProjectState({ projectTree: projectTree.value }).rootDirectory
+    return createBufferedProjectState({
+      projectTree: projectTree.value,
+      rootMode: projectRootMode.value
+    }).rootDirectory
+  }
+
+  /** 当前目录树是否由用户显式作为工程目录打开。 */
+  function IS_WORKSPACE_ROOT(): boolean {
+    return Boolean(projectTree.value) && projectRootMode.value === 'workspace'
   }
 
   function RESTORE_BUFFERED_STATE(state: unknown): void {
-    const { rootDirectory } = createBufferedProjectState(state)
+    const { rootDirectory, rootMode } = createBufferedProjectState(state)
     if (rootDirectory) {
-      if (projectTree.value?.pathname === rootDirectory) return
-      OPEN_PROJECT(rootDirectory, { scheduleBufferUpdate: false })
+      if (projectTree.value?.pathname === rootDirectory) {
+        projectRootMode.value = rootMode
+        return
+      }
+      OPEN_PROJECT(rootDirectory, {
+        scheduleBufferUpdate: false,
+        mode: rootMode
+      })
     } else {
       projectTree.value = null
+      projectRootMode.value = 'file'
       pendingTreeEvents.value = []
       activeItem.value = {}
       CLEAR_NAME_INPUT_STATE()
@@ -211,8 +239,11 @@ export const useProjectStore = defineStore('project', () => {
   function LISTEN_FOR_LOAD_PROJECT(): void {
     window.electron.ipcRenderer.on(
       'mt::open-directory',
-      (_e, pathname, options?: { activateTab?: boolean }) => {
-        OPEN_PROJECT(String(pathname), { activateTab: options?.activateTab !== false })
+      (_e, pathname, options?: { activateTab?: boolean; mode?: ProjectRootMode }) => {
+        OPEN_PROJECT(String(pathname), {
+          activateTab: options?.activateTab !== false,
+          mode: options?.mode || 'file'
+        })
       }
     )
   }
@@ -793,6 +824,7 @@ export const useProjectStore = defineStore('project', () => {
     pendingTreeEvents,
     OPEN_PROJECT,
     GET_ROOT_DIRECTORY,
+    IS_WORKSPACE_ROOT,
     CREATE_BUFFERED_STATE,
     RESTORE_BUFFERED_STATE,
     LISTEN_FOR_LOAD_PROJECT,
