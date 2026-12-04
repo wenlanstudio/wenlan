@@ -1,15 +1,17 @@
 # samples — 可运行讲义示例
 
-给用户看的六份示例。用文览打开这个目录，代码块上会出现 ▶ 按钮，点它就运行。
-每份示例只演示几种写法，照着改内容就是你的第一份讲义。
+给用户看的八份示例。用文览打开这个目录，代码块上会出现 ▶ 按钮，点它就运行。
+每份示例只演示一类写法，照着改内容就是你的第一份讲义。
 
 ## 示例清单
 
-| 文件                       | 需要的环境                        | 演示什么                                                                             |
-| -------------------------- | --------------------------------- | ------------------------------------------------------------------------------------ |
-| `python-basic.specimen.md` | Python（装有 pandas、matplotlib） | 普通可执行块、`file=` 写数据、`setup` 会话、`expect=` 核对、图表、`quiz-single` 题目 |
-| `java-basic.specimen.md`   | JDK                               | 普通可执行块、`setup` 会话复用、`expect=` 核对、`demo` 只展示、`quiz-single` 题目    |
-| `mrjob/`                   | JDK 和 Hadoop                     | 一份讲义就是一个 MapReduce 作业，同一个题的四种写法                                  |
+| 文件                       | 需要的环境                         | 演示什么                                                      |
+| -------------------------- | ---------------------------------- | ------------------------------------------------------------- |
+| `python-basic.specimen.md` | Python（装有 pandas）              | 普通可执行块、`file=` 写数据、`setup` 会话、`expect=` 核对    |
+| `java-basic.specimen.md`   | JDK                                | 普通可执行块、`setup` 会话复用、`expect=` 核对、`demo` 只展示 |
+| `quiz.specimen.md`         | 无                                 | 四种题目围栏：单选、多选、判断、填空、简答（五种写法）        |
+| `diagram.specimen.md`      | 图表语言自带；matplotlib 需 Python | mermaid、plantuml、echarts、dot、matplotlib 五种代码型图表    |
+| `mrjob/`                   | JDK 和 Hadoop                      | 一份讲义就是一个 MapReduce 作业，同一个题的四种写法           |
 
 `mrjob/` 里的四份示例按 1、2、3、4 排好了顺序，说明见 `mrjob/README.md`。
 

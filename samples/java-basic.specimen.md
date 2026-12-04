@@ -37,19 +37,7 @@ System.out.println(score);
 System.out.println("这段不会被运行");
 ```
 
-## 四、题目：quiz-single
-
-块体是 JSON，`stem` / `options` / `answer` 必填。文览里渲染成题卡，放映时发放。
-
-```quiz-single
-{
-  "stem": "Java 里声明整型变量用哪个关键字？",
-  "options": ["int", "str", "num"],
-  "answer": "A"
-}
-```
-
-## 五、分页
+## 四、分页
 
 `<!-- pagebreak -->` 在纸面视图强制分页；单独一行 `---` 在放映时是分页符。
 

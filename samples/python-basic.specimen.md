@@ -27,7 +27,6 @@ date: 2026-12-04
 
 ```python setup
 import pandas as pd
-import matplotlib.pyplot as plt
 ```
 
 ## 三、普通块：点 ▶ 就能跑
@@ -45,27 +44,6 @@ df
 
 ```python expect=count
 print("count", len(df))
-```
-
-## 五、代码型图表
-
-```python
-df.plot(kind="bar", x="姓名", y="成绩", title="成绩")
-plt.show()
-```
-
-图表由引擎捕获，直接显示在讲义里。
-
-## 六、题目：quiz-single
-
-块体是 JSON，`stem` / `options` / `answer` 必填。
-
-```quiz-single
-{
-  "stem": "Python 里读 CSV 用哪个函数？",
-  "options": ["pd.read_csv", "pd.write_csv", "pd.load_csv"],
-  "answer": "A"
-}
 ```
 
 ---
