@@ -2,7 +2,7 @@
 
 > 依据源码逐项核实（2026-11-04）：`packages/desktop/src/renderer/src/util/paperPagination.ts`
 > （paper 叶读取）。键有增删先改代码，再同步本文件。
-> 跨引擎总册：`../../AUTHORING-SPEC.md`（生态根目录）。
+> 跨引擎总册：`../samples/AUTHORING-SPEC.md`。
 
 ## 0. 范围
 

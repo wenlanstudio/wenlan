@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-sources-hash="e741e84a530db243">
+<html lang="zh-CN" data-sources-hash="3c3b44e934eae155">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -237,7 +237,7 @@ theme: lecture
 <blockquote>
 <p>依据源码逐项核实（2026-11-04）：<code>packages/desktop/src/renderer/src/util/paperPagination.ts</code>
 （paper 叶读取）。键有增删先改代码，再同步本文件。
-跨引擎总册：<code>../../AUTHORING-SPEC.md</code>（生态根目录）。</p>
+跨引擎总册：<code>../samples/AUTHORING-SPEC.md</code>。</p>
 </blockquote>
 <h2>0. 范围</h2>
 <ul>
@@ -290,7 +290,7 @@ paperTheme: thesis
 <blockquote>
 <p>依据源码逐项核实（2026-11-04）：<code>core/parse/frontMatter.js</code>（解析与 <code>deckMeta</code>）、
 <code>core/compose.js</code>（消费点）。键有增删先改代码，再同步本文件。
-跨引擎总册（fence 标注 / 壳配置 / 优先级总表）：<code>../../AUTHORING-SPEC.md</code>（生态根目录）。</p>
+跨引擎总册（fence 标注 / 壳配置 / 优先级总表）：<code>../wenlan/samples/AUTHORING-SPEC.md</code>。</p>
 </blockquote>
 <h2>0. 解析规则（frontMatter.js，唯一实现）</h2>
 <ul>
@@ -435,7 +435,7 @@ paperTheme: thesis
 <ul>
 <li>抢答题：正文里 <code>&lt;!--quiz {&quot;answer&quot;:&quot;B&quot;,&quot;limit&quot;:30}--&gt;</code> 标记，见 <code>core/quiz/parse.js</code> 与 USAGE §3.7。</li>
 <li>分栏：正文里 <code>&lt;!-- begin/split/end --&gt;</code> 注释。</li>
-<li>块级标注（mdcode2run 的 <code>demo</code> / <code>file=</code> 等）：fence info-string，见生态根目录 AUTHORING-SPEC §二。</li>
+<li>块级标注（mdcode2run 的 <code>demo</code> / <code>file=</code> 等）：fence info-string，见跨引擎总册 §二（<code>../wenlan/samples/AUTHORING-SPEC.md</code>）。</li>
 </ul>
 <h2>4. 优先级</h2>
 <pre><code>放映形态   front-matter show/page &gt; 壳 config.json SHOW/PAGE &gt; 引擎缺省

@@ -50,4 +50,4 @@ print("count", len(df))
 # 小结
 
 写法只有三类：front-matter 设置整篇、围栏标注控制单块、注释标记控制版式。
-完整清单见生态根目录的 `AUTHORING-SPEC.md`。
+完整清单见同目录的 `AUTHORING-SPEC.md`。

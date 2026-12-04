@@ -66,4 +66,4 @@ plt.show()
 # 小结
 
 图表围栏只渲染、不执行代码（matplotlib 除外，它走 Python 环境）。
-编辑器识别的语言有 14 种，完整清单见生态根目录的 `AUTHORING-SPEC.md`。
+编辑器识别的语言有 14 种，完整清单见同目录的 `AUTHORING-SPEC.md`。

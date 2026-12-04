@@ -98,4 +98,4 @@ date: 2026-12-04
 判断题是 `quiz-single` 加 `type: judge`，不写 `options`。
 `explain` 和答案属于秘密字段，学生版派生时会被删掉。
 
-完整清单见生态根目录的 `AUTHORING-SPEC.md`。
+完整清单见同目录的 `AUTHORING-SPEC.md`。
