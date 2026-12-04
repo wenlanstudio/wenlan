@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import bus from '../bus'
 import { setLanguage } from '../i18n'
+import type { ExternalAgent } from '@shared/types/ai'
 
 // Finite-value unions where the runtime currently constrains the field.
 // We keep these as plain strings everywhere else to avoid forcing prematurely
@@ -131,6 +132,11 @@ export interface PreferencesState {
   cloudImages: unknown[]
   currentUploader: string
   cliScript: string
+
+  // ----- External AI bridge (P2) -----
+  externalAgents: ExternalAgent[]
+  /** Selection bubble / command palette 的默认 agent；不可用时回退第一个可用项。 */
+  defaultAgentId: string
 }
 
 interface SingleSetPreferencePayload {
@@ -169,6 +175,13 @@ export const usePreferencesStore = defineStore('preferences', {
     fileSortBy: 'title',
     fileSortOrder: 'asc',
     startUpAction: 'restoreAll',
+    // 与 main/ipc/ai.ts DEFAULT_AGENTS 同步；用户改动写入 preferences.json。
+    externalAgents: [
+      { id: 'zcode', label: 'ZCode', command: '', args: ['--open-workspace', '{dir}'], enabled: true },
+      { id: 'dsh', label: 'DeepSeek Harness', command: '', args: ['{dir}'], enabled: true },
+      { id: 'codebuddy', label: 'CodeBuddy CN', command: '', args: ['{dir}'], enabled: true }
+    ],
+    defaultAgentId: 'zcode',
     restoreLayoutState: true,
     defaultDirectoryToOpen: '',
     // Empty means "resolve to ~/WenlanProjects on the first teaching login".

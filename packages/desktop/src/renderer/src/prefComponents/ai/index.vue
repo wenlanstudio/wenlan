@@ -1,0 +1,245 @@
+<template>
+  <div class="pref-ai">
+    <h4>{{ t('aiPref.title') }}</h4>
+
+    <compound :notes="t('aiPref.defaultHint')">
+      <template #head>
+        <h6 class="title">
+          {{ t('aiPref.defaultAgent') }}
+        </h6>
+      </template>
+      <template #children>
+        <div class="pref-ai-row">
+          <el-select
+            :model-value="preferences.defaultAgentId"
+            size="small"
+            @change="onDefaultChange"
+          >
+            <el-option
+              v-for="agent in preferences.externalAgents"
+              :key="agent.id"
+              :label="agent.label || agent.id"
+              :value="agent.id"
+            >
+              <span>{{ agent.label || agent.id }}</span>
+              <span
+                v-if="!isAvailable(agent.id)"
+                class="pref-ai-dim"
+              >
+                · {{ t('aiPref.source.none') }}
+              </span>
+            </el-option>
+          </el-select>
+          <span
+            v-if="fallbackId"
+            class="pref-ai-dim"
+          >
+            {{ t('aiPref.fallback') }}: {{ fallbackId }}
+          </span>
+        </div>
+      </template>
+    </compound>
+
+    <compound :notes="t('aiPref.listHint')">
+      <template #head>
+        <h6 class="title">
+          {{ t('aiPref.list') }}
+        </h6>
+      </template>
+      <template #children>
+        <div
+          v-for="(agent, index) in preferences.externalAgents"
+          :key="agent.id"
+          class="pref-ai-card"
+        >
+          <div class="pref-ai-card-head">
+            <span class="pref-ai-index">{{ index + 1 }}</span>
+            <el-input
+              v-model="agent.label"
+              size="small"
+              :placeholder="t('aiPref.name')"
+              @change="persistAgents"
+            />
+            <el-switch
+              v-model="agent.enabled"
+              size="small"
+              :active-text="t('aiPref.enabled')"
+              @change="persistAgents"
+            />
+            <el-button
+              link
+              size="small"
+              type="danger"
+              :title="t('aiPref.remove')"
+              @click="removeAgent(index)"
+            >
+              ✕
+            </el-button>
+          </div>
+          <div class="pref-ai-row">
+            <el-input
+              v-model="agent.command"
+              size="small"
+              :placeholder="t('aiPref.commandPlaceholder')"
+              @change="persistAgents"
+            />
+            <el-button
+              size="small"
+              @click="browseCommand(agent)"
+            >
+              {{ t('aiPref.browse') }}
+            </el-button>
+          </div>
+          <div class="pref-ai-row">
+            <el-input
+              :model-value="agent.args.join(', ')"
+              size="small"
+              :placeholder="t('aiPref.argsPlaceholder')"
+              @change="(value: string) => onArgsChange(agent, value)"
+            />
+            <span class="pref-ai-status">{{ statusText(agent.id) }}</span>
+          </div>
+        </div>
+        <el-button
+          size="small"
+          @click="addAgent"
+        >
+          {{ t('aiPref.add') }}
+        </el-button>
+      </template>
+    </compound>
+
+    <p class="pref-ai-hint">
+      {{ t('aiPref.dshHint') }}
+    </p>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import Compound from '../common/compound/index.vue'
+import { usePreferencesStore } from '@/store/preferences'
+import type { ExternalAgent, ExternalAgentDetection } from '@shared/types/ai'
+
+const { t } = useI18n()
+const preferences = usePreferencesStore()
+const detections = ref<ExternalAgentDetection[]>([])
+
+const detectionOf = (id: string): ExternalAgentDetection | undefined =>
+  detections.value.find(d => d.id === id)
+
+const isAvailable = (id: string): boolean =>
+  Boolean(detectionOf(id)?.available)
+
+const fallbackId = computed<string>(() => {
+  const current = preferences.externalAgents.find(
+    a => a.id === preferences.defaultAgentId && a.enabled && isAvailable(a.id)
+  )
+  if (current) return ''
+  const first = preferences.externalAgents.find(a => a.enabled && isAvailable(a.id))
+  return first?.id || ''
+})
+
+const statusText = (id: string): string => {
+  const detection = detectionOf(id)
+  if (!detection) return ''
+  return `${t('aiPref.status')}: ${t(`aiPref.source.${detection.source}`)}`
+}
+
+const persistAgents = (): void => {
+  preferences.SET_SINGLE_PREFERENCE({
+    type: 'externalAgents',
+    value: preferences.externalAgents.map(a => ({ ...a, args: [...a.args] }))
+  })
+}
+
+const onDefaultChange = (id: string): void => {
+  preferences.SET_SINGLE_PREFERENCE({ type: 'defaultAgentId', value: id })
+}
+
+const onArgsChange = (agent: ExternalAgent, value: string): void => {
+  agent.args = value.split(',').map(s => s.trim()).filter(Boolean)
+  persistAgents()
+}
+
+const browseCommand = async(agent: ExternalAgent): Promise<void> => {
+  const picked = await window.electron.dialog.showOpen({
+    title: t('aiPref.browseTitle'),
+    filters: [
+      { name: t('aiPref.executableFilter'), extensions: ['exe', 'app', 'sh', 'cmd'] },
+      { name: t('aiPref.allFilesFilter'), extensions: ['*'] }
+    ]
+  })
+  if (!picked) return
+  agent.command = picked
+  persistAgents()
+}
+
+const addAgent = (): void => {
+  preferences.externalAgents.push({
+    id: `custom-${Date.now()}`,
+    label: t('aiPref.newAgent'),
+    command: '',
+    args: ['{dir}'],
+    enabled: true
+  })
+  persistAgents()
+}
+
+const removeAgent = (index: number): void => {
+  preferences.externalAgents.splice(index, 1)
+  persistAgents()
+}
+
+onMounted(() => {
+  window.electron.ai.detectAgents()
+    .then(list => { detections.value = list })
+    .catch(() => { /* 探测失败不阻断设置页 */ })
+})
+</script>
+
+<style scoped>
+.pref-ai-card {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+}
+
+.pref-ai-card-head,
+.pref-ai-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.pref-ai-card-head .el-input {
+  flex: 1;
+}
+
+.pref-ai-row .el-input {
+  flex: 1;
+}
+
+.pref-ai-index {
+  width: 18px;
+  color: var(--editorColor50);
+  font-size: 12px;
+}
+
+.pref-ai-dim,
+.pref-ai-status,
+.pref-ai-hint {
+  color: var(--editorColor50);
+  font-size: 12px;
+}
+
+.pref-ai-status {
+  white-space: nowrap;
+}
+
+.pref-ai-hint {
+  margin-top: 16px;
+  line-height: 1.5;
+}
+</style>

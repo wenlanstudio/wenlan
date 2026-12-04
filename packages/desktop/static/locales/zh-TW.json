@@ -465,7 +465,8 @@
       "image": "圖片",
       "keybindings": "按鍵綁定",
       "account": "帳戶",
-      "codeExec": "程式碼執行"
+      "codeExec": "程式碼執行",
+      "ai": "外部 AI"
     },
     "general": {
       "title": "一般",
@@ -1368,5 +1369,33 @@
     "taskFailed": "任務檔案寫入失敗",
     "launchFailed": "AI 啟動失敗",
     "generateSpec": "產生 AI 規範檔案（AGENTS.md / CLAUDE.md）"
+  },
+  "aiPref": {
+    "title": "外部 AI",
+    "defaultAgent": "預設 agent",
+    "defaultHint": "選區浮層使用；不可用時回退到第一個可用 agent。",
+    "fallback": "回退到",
+    "list": "agent 清單",
+    "listHint": "自動偵測不到時可手填可執行檔路徑。{dir} = 工作目錄。",
+    "name": "名稱",
+    "enabled": "啟用",
+    "commandPlaceholder": "可執行檔路徑（留空 = 自動偵測）",
+    "browse": "瀏覽…",
+    "browseTitle": "選擇 AI 可執行檔",
+    "executableFilter": "可執行檔",
+    "allFilesFilter": "所有檔案",
+    "argsPlaceholder": "啟動參數，逗號分隔（{dir} = 工作目錄）",
+    "status": "偵測",
+    "add": "新增 agent",
+    "remove": "刪除",
+    "newAgent": "新 AI",
+    "dshHint": "已知限制：DeepSeek Harness 桌面版無法指定開啟的工作目錄。",
+    "source": {
+      "configured": "手填路徑",
+      "install-dir": "安裝目錄",
+      "registry": "登錄檔",
+      "path": "PATH",
+      "none": "找不到"
+    }
   }
 }

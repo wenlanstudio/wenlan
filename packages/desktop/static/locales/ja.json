@@ -465,7 +465,8 @@
       "image": "画像",
       "keybindings": "キーバインド",
       "account": "アカウント",
-      "codeExec": "コード実行"
+      "codeExec": "コード実行",
+      "ai": "外部 AI"
     },
     "general": {
       "title": "全般",
@@ -1368,5 +1369,33 @@
     "taskFailed": "タスクファイルの書き込みに失敗しました",
     "launchFailed": "AI の起動に失敗しました",
     "generateSpec": "AI 仕様ファイルを生成（AGENTS.md / CLAUDE.md）"
+  },
+  "aiPref": {
+    "title": "外部 AI",
+    "defaultAgent": "既定のエージェント",
+    "defaultHint": "選択浮層で使用。利用不可なら最初の利用可能設定にフォールバック。",
+    "fallback": "フォールバック",
+    "list": "エージェント一覧",
+    "listHint": "自動検出できない場合は手動でパスを入力。{dir} = 作業フォルダー。",
+    "name": "名前",
+    "enabled": "有効",
+    "commandPlaceholder": "実行ファイルのパス（空 = 自動検出）",
+    "browse": "参照…",
+    "browseTitle": "AI 実行ファイルを選択",
+    "executableFilter": "実行ファイル",
+    "allFilesFilter": "すべてのファイル",
+    "argsPlaceholder": "起動引数（カンマ区切り、{dir} = 作業フォルダー）",
+    "status": "検出",
+    "add": "エージェントを追加",
+    "remove": "削除",
+    "newAgent": "新しい AI",
+    "dshHint": "既知の制限：DeepSeek Harness デスクトップは作業フォルダーを指定できません。",
+    "source": {
+      "configured": "手入力パス",
+      "install-dir": "インストール先",
+      "registry": "レジストリ",
+      "path": "PATH",
+      "none": "見つかりません"
+    }
   }
 }

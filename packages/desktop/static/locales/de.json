@@ -465,7 +465,8 @@
       "image": "Bild",
       "keybindings": "Tastenkürzel",
       "account": "Konto",
-      "codeExec": "Codeausführung"
+      "codeExec": "Codeausführung",
+      "ai": "Externe KI"
     },
     "general": {
       "title": "Allgemein",
@@ -1368,5 +1369,33 @@
     "taskFailed": "Aufgabendatei konnte nicht geschrieben werden",
     "launchFailed": "KI konnte nicht gestartet werden",
     "generateSpec": "KI-Spezifikationsdateien erstellen (AGENTS.md / CLAUDE.md)"
+  },
+  "aiPref": {
+    "title": "Externe KI",
+    "defaultAgent": "Standard-Agent",
+    "defaultHint": "Von der Auswahl-Blase verwendet; fällt auf den ersten verfügbaren Agenten zurück.",
+    "fallback": "Ersatz",
+    "list": "Agentenliste",
+    "listHint": "Pfad manuell eintragen, wenn die Erkennung fehlschlägt. {dir} = Arbeitsordner.",
+    "name": "Name",
+    "enabled": "Aktiviert",
+    "commandPlaceholder": "Pfad zur Exe (leer = automatisch erkennen)",
+    "browse": "Durchsuchen…",
+    "browseTitle": "KI-Programm auswählen",
+    "executableFilter": "Programm",
+    "allFilesFilter": "Alle Dateien",
+    "argsPlaceholder": "Startargumente, mit Komma getrennt ({dir} = Arbeitsordner)",
+    "status": "Erkennung",
+    "add": "Agent hinzufügen",
+    "remove": "Entfernen",
+    "newAgent": "Neue KI",
+    "dshHint": "Bekannte Einschränkung: DeepSeek Harness Desktop kann keinen Arbeitsordner vorgeben.",
+    "source": {
+      "configured": "manueller Pfad",
+      "install-dir": "Installationsordner",
+      "registry": "Registrierung",
+      "path": "PATH",
+      "none": "nicht gefunden"
+    }
   }
 }

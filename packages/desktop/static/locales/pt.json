@@ -465,7 +465,8 @@
       "image": "Imagem",
       "keybindings": "Atalhos de Teclado",
       "account": "Conta",
-      "codeExec": "Execução de código"
+      "codeExec": "Execução de código",
+      "ai": "IA externa"
     },
     "general": {
       "title": "Geral",
@@ -1368,5 +1369,33 @@
     "taskFailed": "Falha ao gravar o arquivo de tarefa",
     "launchFailed": "Falha ao iniciar a IA",
     "generateSpec": "Gerar arquivos de especificação de IA (AGENTS.md / CLAUDE.md)"
+  },
+  "aiPref": {
+    "title": "IA externa",
+    "defaultAgent": "Agente padrão",
+    "defaultHint": "Usado pela bolha de seleção; recai para o primeiro agente disponível.",
+    "fallback": "Fallback",
+    "list": "Lista de agentes",
+    "listHint": "Informe o caminho se a detecção falhar. {dir} = pasta de trabalho.",
+    "name": "Nome",
+    "enabled": "Ativado",
+    "commandPlaceholder": "Caminho do executável (vazio = detectar)",
+    "browse": "Procurar…",
+    "browseTitle": "Selecionar executável de IA",
+    "executableFilter": "Executável",
+    "allFilesFilter": "Todos os arquivos",
+    "argsPlaceholder": "Argumentos separados por vírgula ({dir} = espaço de trabalho)",
+    "status": "Detecção",
+    "add": "Adicionar agente",
+    "remove": "Remover",
+    "newAgent": "Nova IA",
+    "dshHint": "Limitação conhecida: o desktop do DeepSeek Harness não permite escolher a pasta de trabalho.",
+    "source": {
+      "configured": "caminho manual",
+      "install-dir": "pasta de instalação",
+      "registry": "registro",
+      "path": "PATH",
+      "none": "não encontrado"
+    }
   }
 }

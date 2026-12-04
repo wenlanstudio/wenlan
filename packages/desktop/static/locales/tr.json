@@ -465,7 +465,8 @@
       "image": "Görsel",
       "keybindings": "Kısayol Tuşları",
       "account": "Hesap",
-      "codeExec": "Kod Yürütme"
+      "codeExec": "Kod Yürütme",
+      "ai": "Harici AI"
     },
     "general": {
       "title": "Genel",
@@ -1368,5 +1369,33 @@
     "taskFailed": "Görev dosyası yazılamadı",
     "launchFailed": "AI başlatılamadı",
     "generateSpec": "AI özellik dosyalarını oluştur (AGENTS.md / CLAUDE.md)"
+  },
+  "aiPref": {
+    "title": "Harici AI",
+    "defaultAgent": "Varsayılan ajan",
+    "defaultHint": "Seçim balonu tarafından kullanılır; kullanılamazsa ilk uygun ajana düşer.",
+    "fallback": "Yedek",
+    "list": "Ajan listesi",
+    "listHint": "Otomatik algılama başarısızsa yolu elle girin. {dir} = çalışma klasörü.",
+    "name": "Ad",
+    "enabled": "Etkin",
+    "commandPlaceholder": "Yürütülebilir dosya yolu (boş = otomatik algıla)",
+    "browse": "Gözat…",
+    "browseTitle": "AI yürütülebilir dosyasını seç",
+    "executableFilter": "Yürütülebilir",
+    "allFilesFilter": "Tüm dosyalar",
+    "argsPlaceholder": "Virgülle ayrılmış başlatma argümanları ({dir} = çalışma klasörü)",
+    "status": "Algılama",
+    "add": "Ajan ekle",
+    "remove": "Kaldır",
+    "newAgent": "Yeni AI",
+    "dshHint": "Bilinen sınırlama: DeepSeek Harness Desktop çalışma klasörünü seçemez.",
+    "source": {
+      "configured": "elle girilen yol",
+      "install-dir": "kurulum klasörü",
+      "registry": "kayıt defteri",
+      "path": "PATH",
+      "none": "bulunamadı"
+    }
   }
 }

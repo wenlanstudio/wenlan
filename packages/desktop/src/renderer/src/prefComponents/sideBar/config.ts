@@ -7,7 +7,8 @@ import {
   Reading as SpellIcon,
   Operation as KeyBindingIcon,
   User as AccountIcon,
-  Cpu as CodeExecIcon
+  Cpu as CodeExecIcon,
+  Connection as ExternalAIIcon
 } from '@element-plus/icons-vue'
 
 import preferences from '../../../../main/preferences/schema.json'
@@ -121,6 +122,12 @@ export const getCategory = (): PrefCategory[] => [
     label: 'codeExec',
     icon: CodeExecIcon,
     path: '/preference/codeexec'
+  },
+  {
+    name: t('preferences.categories.ai'),
+    label: 'ai',
+    icon: ExternalAIIcon,
+    path: '/preference/ai'
   }
 ]
 

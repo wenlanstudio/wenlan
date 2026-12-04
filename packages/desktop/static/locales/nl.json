@@ -465,7 +465,8 @@
       "image": "Afbeelding",
       "keybindings": "Sneltoetsen",
       "account": "Account",
-      "codeExec": "Code-uitvoering"
+      "codeExec": "Code-uitvoering",
+      "ai": "Externe AI"
     },
     "general": {
       "title": "Algemeen",
@@ -1368,5 +1369,33 @@
     "taskFailed": "Kan taakbestand niet schrijven",
     "launchFailed": "Kan AI niet starten",
     "generateSpec": "AI-specificatiebestanden genereren (AGENTS.md / CLAUDE.md)"
+  },
+  "aiPref": {
+    "title": "Externe AI",
+    "defaultAgent": "Standaard-agent",
+    "defaultHint": "Gebruikt door de selectie-bubbel; valt terug op de eerste beschikbare agent.",
+    "fallback": "Terugval",
+    "list": "Agentenlijst",
+    "listHint": "Vul het pad zelf in als automatische detectie faalt. {dir} = werkmap.",
+    "name": "Naam",
+    "enabled": "Ingeschakeld",
+    "commandPlaceholder": "Pad naar uitvoerbaar bestand (leeg = automatisch detecteren)",
+    "browse": "Bladeren…",
+    "browseTitle": "AI-programma selecteren",
+    "executableFilter": "Uitvoerbaar",
+    "allFilesFilter": "Alle bestanden",
+    "argsPlaceholder": "Startargumenten, komma-gescheiden ({dir} = werkmap)",
+    "status": "Detectie",
+    "add": "Agent toevoegen",
+    "remove": "Verwijderen",
+    "newAgent": "Nieuwe AI",
+    "dshHint": "Bekende beperking: DeepSeek Harness Desktop kan geen werkmap kiezen.",
+    "source": {
+      "configured": "handmatig pad",
+      "install-dir": "installatiemap",
+      "registry": "register",
+      "path": "PATH",
+      "none": "niet gevonden"
+    }
   }
 }

@@ -77,6 +77,8 @@
       :source="aiBubbleSource"
       :dir="aiBubbleDir"
       :agent-id="aiBubbleAgentId"
+      :agents="aiBubbleAgents"
+      @agent-change="onAiBubbleAgentChange"
       @close="aiBubbleVisible = false"
     />
   </div>
@@ -304,6 +306,7 @@ const aiBubbleSelection = ref('')
 const aiBubbleSource = ref('')
 const aiBubbleDir = ref('')
 const aiBubbleAgentId = ref('')
+const aiBubbleAgents = ref<Array<{ id: string; label: string; available: boolean }>>([])
 const aiRoute = useRoute()
 const aiAuth = useAuthStore()
 const aiProject = useProjectStore()
@@ -335,14 +338,37 @@ const updateAiBubble = () => {
   aiBubbleSelection.value = text
   aiBubbleSource.value = currentFile.value?.pathname || ''
   aiBubbleDir.value = aiProject.GET_ROOT_DIRECTORY() || ''
-  // 默认 agent 在浮层打开时异步挑第一个可用项。
-  if (!aiBubbleAgentId.value) {
-    window.electron.ai.detectAgents().then(agents => {
-      const first = agents.find(a => a.available)
-      if (first) aiBubbleAgentId.value = first.id
+  // 默认 agent：defaultAgentId 优先，不可用 / 被禁时回退第一个可用项。
+  if (!aiBubbleAgents.value.length) {
+    window.electron.ai.detectAgents().then(detections => {
+      const configured = preferencesStore.externalAgents
+      aiBubbleAgents.value = detections.map(d => ({
+        ...d,
+        label: configured.find(a => a.id === d.id)?.label || d.id
+      }))
+      applyDefaultAgent()
     }).catch(() => { /* 探测失败不阻断浮层显示 */ })
+  } else {
+    applyDefaultAgent()
   }
   aiBubbleVisible.value = true
+}
+
+const applyDefaultAgent = (): void => {
+  const configured = preferencesStore.externalAgents
+  const usable = (id: string): boolean =>
+    Boolean(configured.find(a => a.id === id)?.enabled) &&
+    Boolean(aiBubbleAgents.value.find(a => a.id === id)?.available)
+  const wanted = aiBubbleAgents.value.find(
+    a => a.id === preferencesStore.defaultAgentId && usable(a.id)
+  ) || aiBubbleAgents.value.find(a => usable(a.id))
+  aiBubbleAgentId.value = wanted?.id || ''
+}
+
+/** 浮层内切换 agent = 写回全局默认（设置页与浮层同一语义）。 */
+const onAiBubbleAgentChange = (id: string): void => {
+  preferencesStore.SET_SINGLE_PREFERENCE({ type: 'defaultAgentId', value: id })
+  aiBubbleAgentId.value = id
 }
 // `shallowRef`: the engine instance is `markRaw`d anyway, and a deep ref
 // would map `Muya` through `UnwrapRef` and lose the class's own type.

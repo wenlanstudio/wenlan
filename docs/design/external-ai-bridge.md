@@ -18,14 +18,22 @@
 > - `course-workspace-design.md` —— 课程工作区布局（`doc/` + `code/`）；
 > - 生态根目录 `TEACHING-PHILOSOPHY.md` —— 判分只认执行事实（§8 红线依据）。
 >
-> 状态：**设计草案 v0.2.2**（v0.1 2026-12-03 定稿外部轨；v0.2 同日纳入简单轨；
+> 状态：**设计草案 v0.3**（v0.1 2026-12-03 定稿外部轨；v0.2 同日纳入简单轨；
 > v0.2.1 2026-12-04 动工前全面复核修 4 处硬伤；v0.2.2 同日 P1 动工前复核，
-> 修正入口与护栏两处错误前提，见修订记录）。
+> 修正入口与护栏两处错误前提；v0.3 同日 P2 纳入配置面板、默认 agent 与
+> zcode 启动参数修复，见修订记录）。
 > 本文只描述设计；事实核查基于 `wenlan/develop` 当前工作树，出处均已实读。
 > 实现者不预设（不指定 zcode 线或任何具体执行方）。
 >
 > 修订记录：
 >
+> - **v0.3（P2 配置面板）**：⑰ 设置页新增独立「外部 AI」tab——agent 列表
+>   增删改（含 `command` 路径浏览）/ 探测状态 / 默认 agent 下拉（§5）；
+>   ⑱ 新增 `defaultAgentId` 单一全局默认，**浮层亦可切换并写回同一 key**，
+>   优先级 = 默认可用 → 第一个可用 → 空（§4.1 / §5）；⑲ **zcode 桌面版启动参数
+>   实查**：认 `--open-workspace <dir>`（源码 `desktopDeepLinkUrl.ts` 的
+>   `OPEN_WORKSPACE_ARG`），默认 args 由裸 `{dir}` 改为 `['--open-workspace', '{dir}']`；
+>   dsh 桌面版无任何 workspace argv 支持，列「已知限制」（§5）。
 > - **v0.2.2（P1 动工前复核）**：⑮ **入口实现路径纠正**——实测文览刻意
 >   不注册 `InlineFormatToolbar`（连同所有浮层禁用，"直接编辑文字"观感，
 >   `editor.vue:2068`），不清真地复活工具条；改为 **renderer 侧自绘选区浮层**，
@@ -280,14 +288,33 @@ stdio: 'ignore' })` 拉起桌面 app；`{dir}` 占位符替换为工作目录。
 ```jsonc
 "externalAgents": [
   { "id": "zcode", "label": "ZCode",
-    "command": "", "args": ["{dir}"], "enabled": true },
+    "command": "", "args": ["--open-workspace", "{dir}"], "enabled": true },
   { "id": "dsh", "label": "DeepSeek Harness",
     "command": "", "args": ["{dir}"], "enabled": true },
   { "id": "codebuddy", "label": "CodeBuddy CN",
     "command": "", "args": ["{dir}"], "enabled": true },
   { "id": "custom-1", "label": "…", "command": "…", "args": ["{dir}"] }
-]
+],
+"defaultAgentId": "zcode"
 ```
+
+- **默认 agent（v0.3）**：`defaultAgentId` 是唯一全局默认源。选区浮层右上角
+  下拉可直接切换并写回同一 key（设置页 / 浮层两处语义一致，不引入「会话默认」
+  第二状态）。优先级：`defaultAgentId` 指向的 agent 可用 → 用它；不可用 / 被禁 /
+  被删 → 回退第一个可用项 → 都没有则不显示浮层动作。
+- **设置页（v0.3）**：偏好设置新增独立「外部 AI」tab（`prefComponents/ai/`），
+  列出全部 agent，可增删改 label / command（带「浏览…」选 exe）/ args / enabled，
+  显示探测状态徽标，顶部为默认 agent 下拉。手填 `command` 优先于自动探测
+  （main 侧既有规则），扫不到的 agent 手填路径即活。
+- **zcode 启动参数（v0.3 源码实查）**：ZCode 桌面版认
+  `--open-workspace <dir>` / `--open-workspace=<dir>`，已运行时 second-instance
+  同样路由（源码 `packages/desktop/src/main/desktopDeepLinkUrl.ts` 的
+  `OPEN_WORKSPACE_ARG = "--open-workspace"`，另有 deep link
+  `zcode://workspace/open?path=...`）。旧裸 `{dir}` 是 bug 根因，已修。
+- **已知限制：dsh 桌面版无目录参数**——`apps/desktop/src/main.ts` 唯一 argv
+  是 `--updated`（升级标记），无 workspace argv / second-instance / deep link；
+  工作目录取内部配置，Electron 在 Windows 下会重置 cwd。文览侧无解，设置页
+  对 dsh 显示提示，`{dir}` 传参仅对按约定解析的 agent 生效。
 
 - **桌面版探测链（v0.2.1 重写，2026-12-04 实测）**：桌面 AI 均不在 PATH
   （本机 `command -v zcode/dsh/workbuddy` 全 NOT_FOUND，只有 codebuddy CLI 在
@@ -379,8 +406,9 @@ stdio: 'ignore' })` 拉起桌面 app；`{dir}` 占位符替换为工作目录。
 
 ## 11. 开放问题（附推荐答案）
 
-1. **各桌面 harness 的启动参数语义**（能否带 workspace / prompt；已在运行时
-   新参数如何路由）——决定 Tier 2 可行性。推荐：P2 逐家实查，先不阻塞 P0/P1。
+1. ~~**各桌面 harness 的启动参数语义**~~ **已查证（v0.3）**：zcode 认
+   `--open-workspace <dir>`（含 second-instance，Tier 2 已实装）；dsh 桌面版
+   无任何目录参数（§5 已知限制）；codebuddy 沿用 `{dir}` 通用传参。
 2. **`inlineFormatToolbar` 加项的改动量**（含 12 语言与单测）——方向已定，
    量未估。推荐：实现者先读 `packages/muya/src/ui/inlineFormatToolbar/` 出量。
 3. **任务文件放 `.wenlan/` 还是根目录**——推荐 `.wenlan/`（干净），规范文件
@@ -388,8 +416,8 @@ stdio: 'ignore' })` 拉起桌面 app；`{dir}` 占位符替换为工作目录。
    `WENLAN-TASK.md`（根目录、非隐藏）。
 4. **AGENTS.md / CLAUDE.md 是否两份都写**——推荐两份（内容同一模板，
    覆盖面最大化，重复无害）。
-5. **浮动菜单是否显示 agent 选择**（多 agent 时先弹哪个）——推荐：记住
-   上次选择 + 「换一个…」二级项，避免每次多一次点击。
+5. ~~**浮动菜单是否显示 agent 选择**~~ **已拍板并实装（v0.3）**：浮层加 agent
+   下拉，切换即写回全局 `defaultAgentId`（用户裁决 #15）。
 6. **右侧边栏布局细节**（P3）——宽度可拖 / 与底部 exec-panel 同显时的
    flex 约束（exec-panel 现按「面板与 workspace 高度之和为常数」实测布局，
    右列加入后此假设失效，须一并调整）；快捷键与收藏宽度持久化。
@@ -416,3 +444,7 @@ stdio: 'ignore' })` 拉起桌面 app；`{dir}` 占位符替换为工作目录。
 | 10  | 简单轨 **P0 纯只读**（回答只显示，不提供插入/写回入口；「插入到光标」列 P1 候选）           |
 | 11  | 简单轨**上下文仅选区**（无选区不可发起，不带全文/目录树）                                   |
 | 12  | 上述 9–11 当即写进本设计（升 v0.2）；简单轨实现排 P3（「后期加」）                          |
+| 13  | 查两仓源码定启动参数：zcode 认 `--open-workspace <dir>`；dsh 桌面版无目录参数（已知限制）   |
+| 14  | 配置面板加独立「外部 AI」tab：自定义 AI 路径（防扫不到）+ 默认 agent 下拉                   |
+| 15  | 默认 agent 显式可配（`defaultAgentId`），**浮层亦可切换并写回全局默认**                     |
+| 16  | 同批修 zcode 默认 args 为 `['--open-workspace', '{dir}']`                                   |

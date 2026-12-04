@@ -465,7 +465,8 @@
       "image": "Image",
       "keybindings": "Keybindings",
       "account": "Account",
-      "codeExec": "Code Execution"
+      "codeExec": "Code Execution",
+      "ai": "External AI"
     },
     "general": {
       "title": "General",
@@ -1368,5 +1369,33 @@
     "taskFailed": "Failed to write task file",
     "launchFailed": "Failed to launch AI",
     "generateSpec": "Generate AI spec files (AGENTS.md / CLAUDE.md)"
+  },
+  "aiPref": {
+    "title": "External AI",
+    "defaultAgent": "Default agent",
+    "defaultHint": "Used by the selection bubble; falls back to the first available agent.",
+    "fallback": "Fallback",
+    "list": "Agent list",
+    "listHint": "Fill in the executable path if auto-detection misses an agent. {dir} = workspace folder.",
+    "name": "Name",
+    "enabled": "Enabled",
+    "commandPlaceholder": "Executable path (blank = auto-detect)",
+    "browse": "Browse…",
+    "browseTitle": "Select AI executable",
+    "executableFilter": "Executable",
+    "allFilesFilter": "All files",
+    "argsPlaceholder": "Launch arguments, comma separated ({dir} = workspace)",
+    "status": "Detection",
+    "add": "Add agent",
+    "remove": "Remove",
+    "newAgent": "New AI",
+    "dshHint": "Known limitation: DeepSeek Harness desktop cannot be told which workspace to open.",
+    "source": {
+      "configured": "manual path",
+      "install-dir": "install folder",
+      "registry": "registry",
+      "path": "PATH",
+      "none": "not found"
+    }
   }
 }

@@ -465,7 +465,8 @@
       "image": "이미지",
       "keybindings": "키 바인딩",
       "account": "계정",
-      "codeExec": "코드 실행"
+      "codeExec": "코드 실행",
+      "ai": "외부 AI"
     },
     "general": {
       "title": "일반",
@@ -1368,5 +1369,33 @@
     "taskFailed": "작업 파일을 쓰지 못했습니다",
     "launchFailed": "AI를 시작하지 못했습니다",
     "generateSpec": "AI 사양 파일 생성 (AGENTS.md / CLAUDE.md)"
+  },
+  "aiPref": {
+    "title": "외부 AI",
+    "defaultAgent": "기본 에이전트",
+    "defaultHint": "선택 버블에서 사용하며, 사용할 수 없으면 첫 번째 사용 가능 에이전트로 대체됩니다.",
+    "fallback": "대체",
+    "list": "에이전트 목록",
+    "listHint": "자동 탐지에 실패하면 실행 파일 경로를 직접 입력하세요. {dir} = 작업 폴더.",
+    "name": "이름",
+    "enabled": "사용",
+    "commandPlaceholder": "실행 파일 경로 (비움 = 자동 탐지)",
+    "browse": "찾아보기…",
+    "browseTitle": "AI 실행 파일 선택",
+    "executableFilter": "실행 파일",
+    "allFilesFilter": "모든 파일",
+    "argsPlaceholder": "시작 인자, 쉼표로 구분 ({dir} = 작업 폴더)",
+    "status": "탐지",
+    "add": "에이전트 추가",
+    "remove": "삭제",
+    "newAgent": "새 AI",
+    "dshHint": "알려진 제한: DeepSeek Harness 데스크톱은 작업 폴더를 지정할 수 없습니다.",
+    "source": {
+      "configured": "수동 경로",
+      "install-dir": "설치 폴더",
+      "registry": "레지스트리",
+      "path": "PATH",
+      "none": "찾을 수 없음"
+    }
   }
 }

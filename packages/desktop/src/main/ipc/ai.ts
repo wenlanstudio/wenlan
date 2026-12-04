@@ -32,8 +32,10 @@ import type {
   AiTaskIntent
 } from '@shared/types/ai'
 
-const DEFAULT_AGENTS: ExternalAgent[] = [
-  { id: 'zcode', label: 'ZCode', command: '', args: ['{dir}'], enabled: true },
+export const DEFAULT_AGENTS: ExternalAgent[] = [
+  // ZCode 桌面版认 --open-workspace <dir>（源码 desktopDeepLinkUrl.ts），
+  // 裸位置参数会被当成「打开文件」而非「切换工作区」（v0.3 修复）。
+  { id: 'zcode', label: 'ZCode', command: '', args: ['--open-workspace', '{dir}'], enabled: true },
   { id: 'dsh', label: 'DeepSeek Harness', command: '', args: ['{dir}'], enabled: true },
   { id: 'codebuddy', label: 'CodeBuddy CN', command: '', args: ['{dir}'], enabled: true }
 ]

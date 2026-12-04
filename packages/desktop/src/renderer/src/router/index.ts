@@ -13,6 +13,7 @@ import Image from '@/prefComponents/image/index.vue'
 import Keybindings from '@/prefComponents/keybindings/index.vue'
 import Account from '@/prefComponents/account/index.vue'
 import CodeExec from '@/prefComponents/codeexec/index.vue'
+import ExternalAI from '@/prefComponents/ai/index.vue'
 
 const parseSettingsPage = (type: string | null | undefined): string => {
   let pageUrl = '/preference'
@@ -90,6 +91,11 @@ const routes = (type: string | null | undefined): RouteRecordRaw[] => [
         path: 'codeexec',
         component: CodeExec,
         name: 'codeexec'
+      },
+      {
+        path: 'ai',
+        component: ExternalAI,
+        name: 'ai'
       }
     ]
   }

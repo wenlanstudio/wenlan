@@ -80,6 +80,13 @@ export interface SaveDialogRequest {
   filters?: Array<{ name: string; extensions: string[] }>
 }
 
+/** 单文件选择（设置页「浏览…」选 AI 可执行文件路径）。 */
+export interface OpenDialogRequest {
+  title?: string
+  defaultPath?: string
+  filters?: Array<{ name: string; extensions: string[] }>
+}
+
 export type PlantumlFetchResult =
   { ok: true; mime: string; data: Uint8Array } | { ok: false; error: string }
 
@@ -283,6 +290,7 @@ export interface IpcInvokeChannels {
     ret: ExternalDiagramResult
   }
   'mt::dialog::show-save': { args: [request: SaveDialogRequest]; ret: string | null }
+  'mt::dialog::show-open': { args: [request: OpenDialogRequest]; ret: string | null }
   'mt::fonts::list': { args: []; ret: string[] }
   'mt::fs-trash-item': { args: [pathname: string]; ret: boolean }
   'mt::fs::copy': { args: [src: string, dest: string]; ret: void }

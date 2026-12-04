@@ -465,7 +465,8 @@
       "image": "Image",
       "keybindings": "Raccourcis clavier",
       "account": "Compte",
-      "codeExec": "Exécution de code"
+      "codeExec": "Exécution de code",
+      "ai": "IA externe"
     },
     "general": {
       "title": "Général",
@@ -1368,5 +1369,33 @@
     "taskFailed": "Échec de l’écriture du fichier de tâche",
     "launchFailed": "Échec du lancement de l’IA",
     "generateSpec": "Générer les fichiers de spécification IA (AGENTS.md / CLAUDE.md)"
+  },
+  "aiPref": {
+    "title": "IA externe",
+    "defaultAgent": "Agent par défaut",
+    "defaultHint": "Utilisé par la bulle de sélection ; repli sur le premier agent disponible.",
+    "fallback": "Repli",
+    "list": "Liste des agents",
+    "listHint": "Saisissez le chemin si la détection échoue. {dir} = dossier de travail.",
+    "name": "Nom",
+    "enabled": "Activé",
+    "commandPlaceholder": "Chemin de l’exécutable (vide = détection auto)",
+    "browse": "Parcourir…",
+    "browseTitle": "Choisir l’exécutable IA",
+    "executableFilter": "Exécutable",
+    "allFilesFilter": "Tous les fichiers",
+    "argsPlaceholder": "Arguments séparés par des virgules ({dir} = espace de travail)",
+    "status": "Détection",
+    "add": "Ajouter un agent",
+    "remove": "Supprimer",
+    "newAgent": "Nouvelle IA",
+    "dshHint": "Limitation connue : le bureau de DeepSeek Harness ne peut pas choisir le dossier de travail.",
+    "source": {
+      "configured": "chemin manuel",
+      "install-dir": "dossier d’installation",
+      "registry": "registre",
+      "path": "PATH",
+      "none": "introuvable"
+    }
   }
 }

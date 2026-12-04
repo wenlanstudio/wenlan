@@ -146,6 +146,12 @@ describe('external AI bridge P0', () => {
     expect(fs.readFileSync(path.join(dir, 'CLAUDE.md'), 'utf8')).toBe('USER EDIT')
   })
 
+  it('P2 defaults zcode to --open-workspace instead of a bare {dir}', async() => {
+    const { DEFAULT_AGENTS } = await import('../../../src/main/ipc/ai')
+    const zcode = DEFAULT_AGENTS.find(a => a.id === 'zcode')
+    expect(zcode?.args).toEqual(['--open-workspace', '{dir}'])
+  })
+
   it('P1 refuses task file and spec generation in teaching window', async() => {
     hoisted.winType.value = 'teaching'
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-teach-'))

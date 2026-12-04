@@ -17,6 +17,7 @@ import type {
   IpcSyncChannels,
   IpcMainEventChannels,
   BootInfo,
+  OpenDialogRequest,
   SaveDialogRequest
 } from '@shared/types/ipc'
 import type {
@@ -260,7 +261,8 @@ const fontsAPI = {
 }
 
 const dialogAPI = {
-  showSave: (request: SaveDialogRequest) => invoke('mt::dialog::show-save', request)
+  showSave: (request: SaveDialogRequest) => invoke('mt::dialog::show-save', request),
+  showOpen: (request: OpenDialogRequest) => invoke('mt::dialog::show-open', request)
 }
 
 const diagramAPI = {

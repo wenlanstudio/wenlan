@@ -17,6 +17,22 @@
       >
         {{ t(item.labelKey) }}
       </button>
+      <select
+        v-if="agents.length"
+        class="ai-bubble-agent"
+        :value="agentId"
+        :title="t('aiPref.defaultAgent')"
+        @change="onAgentChange"
+      >
+        <option
+          v-for="agent in agents"
+          :key="agent.id"
+          :value="agent.id"
+          :disabled="!agent.available"
+        >
+          {{ agent.label || agent.id }}
+        </option>
+      </select>
       <button
         type="button"
         class="ai-bubble-btn ai-bubble-btn--icon"
@@ -60,12 +76,15 @@ const props = defineProps<{
   selection: string
   source: string
   dir: string
-  /** 默认拉起的 agent id；由父组件从探测结果挑第一个可用项。 */
+  /** 默认拉起的 agent id；由父组件按 defaultAgentId 优先计算。 */
   agentId: string
+  /** 可用 agent 列表（含 label），供浮层直接切换默认。 */
+  agents: Array<{ id: string; label: string; available: boolean }>
 }>()
 
 const emit = defineEmits<{
   (e: 'close'): void
+  (e: 'agent-change', id: string): void
 }>()
 
 const { t } = useI18n()
@@ -148,6 +167,11 @@ const onIntent = async(id: AiTaskIntent) => {
   await run(id)
 }
 
+const onAgentChange = (event: Event): void => {
+  const id = (event.target as HTMLSelectElement).value
+  if (id && id !== props.agentId) emit('agent-change', id)
+}
+
 const onCustomConfirm = async() => {
   const text = customText.value.trim()
   if (!text) return
@@ -191,6 +215,17 @@ const onCustomConfirm = async() => {
 
 .ai-bubble-btn--icon {
   color: var(--el-text-color-secondary, #909399);
+}
+
+.ai-bubble-agent {
+  max-width: 110px;
+  border: 1px solid var(--el-border-color-light, #e4e7ed);
+  border-radius: 4px;
+  background: var(--el-bg-color-overlay, #fff);
+  color: var(--el-text-color-primary, #303133);
+  padding: 3px 2px;
+  font-size: 12px;
+  cursor: pointer;
 }
 
 .ai-bubble-custom {

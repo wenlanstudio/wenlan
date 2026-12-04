@@ -465,7 +465,8 @@
       "image": "Imagen",
       "keybindings": "Atajos de Teclado",
       "account": "Cuenta",
-      "codeExec": "Ejecución de código"
+      "codeExec": "Ejecución de código",
+      "ai": "IA externa"
     },
     "general": {
       "title": "General",
@@ -1368,5 +1369,33 @@
     "taskFailed": "No se pudo escribir el archivo de tarea",
     "launchFailed": "No se pudo iniciar la IA",
     "generateSpec": "Generar archivos de especificación de IA (AGENTS.md / CLAUDE.md)"
+  },
+  "aiPref": {
+    "title": "IA externa",
+    "defaultAgent": "Agente predeterminado",
+    "defaultHint": "Lo usa la burbuja de selección; si no está disponible, se usa el primero.",
+    "fallback": "Respaldo",
+    "list": "Lista de agentes",
+    "listHint": "Escribe la ruta si la detección falla. {dir} = carpeta de trabajo.",
+    "name": "Nombre",
+    "enabled": "Activado",
+    "commandPlaceholder": "Ruta del ejecutable (vacío = detectar)",
+    "browse": "Examinar…",
+    "browseTitle": "Seleccionar ejecutable de IA",
+    "executableFilter": "Ejecutable",
+    "allFilesFilter": "Todos los archivos",
+    "argsPlaceholder": "Argumentos separados por comas ({dir} = espacio de trabajo)",
+    "status": "Detección",
+    "add": "Añadir agente",
+    "remove": "Eliminar",
+    "newAgent": "Nueva IA",
+    "dshHint": "Limitación conocida: el escritorio de DeepSeek Harness no permite elegir la carpeta de trabajo.",
+    "source": {
+      "configured": "ruta manual",
+      "install-dir": "carpeta de instalación",
+      "registry": "registro",
+      "path": "PATH",
+      "none": "no encontrado"
+    }
   }
 }

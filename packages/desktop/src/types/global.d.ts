@@ -11,6 +11,7 @@ import type {
   BootInfo,
   PlantumlFetchResult,
   ExternalDiagramResult,
+  OpenDialogRequest,
   SaveDialogRequest
 } from '@shared/types/ipc'
 import type { MenuTemplate, MenuPopupPosition, MenuStructureItem } from '@shared/types/menu'
@@ -98,6 +99,7 @@ declare global {
 
   interface ElectronDialogAPI {
     showSave(request: SaveDialogRequest): Promise<string | null>
+    showOpen(request: OpenDialogRequest): Promise<string | null>
   }
 
   interface ElectronWebFrameAPI {

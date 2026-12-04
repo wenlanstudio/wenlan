@@ -465,7 +465,8 @@
       "image": "图片",
       "keybindings": "快捷键",
       "account": "账户",
-      "codeExec": "代码执行"
+      "codeExec": "代码执行",
+      "ai": "外部 AI"
     },
     "general": {
       "title": "通用",
@@ -1368,5 +1369,33 @@
     "taskFailed": "任务文件写入失败",
     "launchFailed": "AI 启动失败",
     "generateSpec": "生成 AI 规范文件（AGENTS.md / CLAUDE.md）"
+  },
+  "aiPref": {
+    "title": "外部 AI",
+    "defaultAgent": "默认 agent",
+    "defaultHint": "选区浮层使用；不可用时回退到第一个可用 agent。",
+    "fallback": "回退到",
+    "list": "agent 列表",
+    "listHint": "自动探测不到时可手填可执行文件路径。{dir} = 工作目录。",
+    "name": "名称",
+    "enabled": "启用",
+    "commandPlaceholder": "可执行文件路径（留空 = 自动探测）",
+    "browse": "浏览…",
+    "browseTitle": "选择 AI 可执行文件",
+    "executableFilter": "可执行文件",
+    "allFilesFilter": "所有文件",
+    "argsPlaceholder": "启动参数，逗号分隔（{dir} = 工作目录）",
+    "status": "探测",
+    "add": "添加 agent",
+    "remove": "删除",
+    "newAgent": "新 AI",
+    "dshHint": "已知限制：DeepSeek Harness 桌面版无法指定打开的工作目录。",
+    "source": {
+      "configured": "手填路径",
+      "install-dir": "安装目录",
+      "registry": "注册表",
+      "path": "PATH",
+      "none": "未找到"
+    }
   }
 }

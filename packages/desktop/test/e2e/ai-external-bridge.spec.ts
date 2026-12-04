@@ -44,6 +44,18 @@ test('selection bubble appears and task/spec files are written', async() => {
     // e2e 默认 en locale；用首个菜单按钮避开文案依赖。
     await expect(bubble.locator('.ai-bubble-btn').first()).toBeVisible()
 
+    // P2：浮层内 agent 下拉出现，切换即写回全局默认（不触发 spawn）。
+    const agentSelect = bubble.locator('.ai-bubble-agent')
+    await expect(agentSelect).toBeVisible({ timeout: 15_000 })
+    const usable = agentSelect.locator('option:not([disabled])')
+    expect(await usable.count()).toBeGreaterThan(0)
+    if ((await usable.count()) > 1) {
+      const other = await usable.nth(1).getAttribute('value')
+      expect(other).toBeTruthy()
+      await agentSelect.selectOption(other!)
+      await expect(agentSelect).toHaveValue(other!)
+    }
+
     // 任务文件：直接走 IPC（点按钮会 spawn GUI，这里只验写盘契约）。
     const write = await page.evaluate(async(dir) =>
       window.electron.ai.writeTask({
