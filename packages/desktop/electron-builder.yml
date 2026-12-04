@@ -43,8 +43,8 @@ files:
   - '!eslint.config.js'
   - '!jsconfig.json'
   - '!docs/*'
-  # mdcode2run 以 link: 依赖接入，整棵目录（含 sample/）会被扫进 asar。
-  # 作业中断会在 sample/mrjob/**/.mdjob/ 留下无权限目录（d--------），
+  # mdcode2run 以工作区包接入（packages/mdcode2run），整棵目录会被扫进 asar。
+  # 作业中断会在 .mdjob/ 下留下无权限目录（d--------），
   # builder scandir 撞上就 EPERM 整包失败——这些是运行残留，一律排除。
   - '!node_modules/mdcode2run/**/.mdjob/**'
   # Runtime assets are copied via extraResources below; keep them out of the asar.
@@ -70,7 +70,7 @@ extraResources:
     filter:
       - '**/*'
       - '!locales/**/!(*.min).json'
-  # ssh2 是 mdcode2run（link: 依赖）的传递依赖，pnpm 收集器不会递归收它，
+  # ssh2 是 mdcode2run（工作区包）的传递依赖，pnpm 收集器不会递归收它，
   # 打包版一走远端 shell 就报 "SSH 库未安装"。作为运行时资源单独带一份，
   # lib/runners/shell.js 的 loadSsh2 在 require 失败时回退到这里。
   - from: runtime-deps/ssh2

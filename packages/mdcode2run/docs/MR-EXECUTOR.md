@@ -1,10 +1,10 @@
 # 通用 MapReduce 执行器架构（四档提交粒度）
 
 > 状态：**设计草案**（2026-11-12）。本轮只产出设计，未改任何产品代码。
-> 关联：`wenlan/samples/mrjob/README.md`（L1 标本）、`./FRONTMATTER.md`（front-matter 与配置优先级）、
+> 关联：`../../../samples/mrjob/README.md`（L1 标本）、`./FRONTMATTER.md`（front-matter 与配置优先级）、
 > `../FENCE.md`（通用块级 `expect=` 断言）、
-> `../../wenshu-server/docs/TEACHING-SPEC.md`（断言词汇与判分姿态）、
-> `../../wenlan/docs/design/course-workspace-design.md`（`code/` 章工作目录与本地判）。
+> `../../../../wenshu-server/docs/TEACHING-SPEC.md`（断言词汇与判分姿态）、
+> `../../../docs/design/course-workspace-design.md`（`code/` 章工作目录与本地判）。
 >
 > 目标：一份**不认识具体题目**的执行器，能验任意学生写的 MapReduce 代码，后续接进文览。
 > 本文回答「四档粒度全做时，项目该怎么分模块」。

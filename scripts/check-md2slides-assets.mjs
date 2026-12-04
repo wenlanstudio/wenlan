@@ -114,7 +114,7 @@ if (problems.length) {
   for (const p of problems) console.error(`  - ${p}`)
   console.error('')
   console.error('本地修复：')
-  console.error('  cd ../md2slides && npm run pack:marktext')
+  console.error('  pnpm --filter @wenlanstudio/md2slides pack:marktext')
   console.error('  node scripts/sync-md2slides.mjs')
   console.error('CI 由 .github/actions/md2slides-assets 自动产包；这里失败说明产包/同步步骤没跑或失败了。')
   process.exit(1)

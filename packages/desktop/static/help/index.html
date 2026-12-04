@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-sources-hash="3c3b44e934eae155">
+<html lang="zh-CN" data-sources-hash="d8acf4a872e744d0">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -244,8 +244,8 @@ theme: lecture
 <li>文览自身只消费**纸面叶（paper）**的纸型/纸面主题两键（见 §1）。</li>
 <li>编辑器内核 muya 把 front-matter 当<strong>通用块</strong>渲染（<code>pre.mu-frontmatter</code>），<strong>没有任何键语义</strong>；
 偏好设置里的 <code>frontmatterType</code> 只影响新建 front-matter 块的围栏风格（<code>-</code> / <code>;</code> / <code>+</code> / <code>{</code>），不解析键值。</li>
-<li>放映（deck）链路的 front-matter 键由内置的 md2slides 消费，不归本仓库管——
-见 <code>../../md2slides/docs/FRONTMATTER.md</code>（本仓库 <code>packages/desktop/resources/md2slides/</code> 是它的构建副本）。</li>
+<li>放映（deck）链路的 front-matter 键由 md2slides 消费（已并入本仓 <code>packages/md2slides</code>）——
+见 <code>../packages/md2slides/docs/FRONTMATTER.md</code>（<code>packages/desktop/resources/md2slides/</code> 是它的构建副本）。</li>
 </ul>
 <h2>1. 纸面叶键（paperPagination.ts）</h2>
 <table>
@@ -290,7 +290,7 @@ paperTheme: thesis
 <blockquote>
 <p>依据源码逐项核实（2026-11-04）：<code>core/parse/frontMatter.js</code>（解析与 <code>deckMeta</code>）、
 <code>core/compose.js</code>（消费点）。键有增删先改代码，再同步本文件。
-跨引擎总册（fence 标注 / 壳配置 / 优先级总表）：<code>../wenlan/samples/AUTHORING-SPEC.md</code>。</p>
+跨引擎总册（fence 标注 / 壳配置 / 优先级总表）：<code>../../samples/AUTHORING-SPEC.md</code>。</p>
 </blockquote>
 <h2>0. 解析规则（frontMatter.js，唯一实现）</h2>
 <ul>
@@ -435,7 +435,7 @@ paperTheme: thesis
 <ul>
 <li>抢答题：正文里 <code>&lt;!--quiz {&quot;answer&quot;:&quot;B&quot;,&quot;limit&quot;:30}--&gt;</code> 标记，见 <code>core/quiz/parse.js</code> 与 USAGE §3.7。</li>
 <li>分栏：正文里 <code>&lt;!-- begin/split/end --&gt;</code> 注释。</li>
-<li>块级标注（mdcode2run 的 <code>demo</code> / <code>file=</code> 等）：fence info-string，见跨引擎总册 §二（<code>../wenlan/samples/AUTHORING-SPEC.md</code>）。</li>
+<li>块级标注（mdcode2run 的 <code>demo</code> / <code>file=</code> 等）：fence info-string，见跨引擎总册 §二（<code>../../samples/AUTHORING-SPEC.md</code>）。</li>
 </ul>
 <h2>4. 优先级</h2>
 <pre><code>放映形态   front-matter show/page &gt; 壳 config.json SHOW/PAGE &gt; 引擎缺省

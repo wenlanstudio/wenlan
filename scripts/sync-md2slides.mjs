@@ -3,8 +3,8 @@
  * sync-md2slides.mjs — 把 md2slides 的 marktext 资产包同步进 desktop 的资源目录。
  *
  * ```sh
- * # 先在 md2slides 仓产包（build:host + pack 一步到位）
- * cd ../md2slides && npm run pack:marktext
+ * # 先产包（build:host + pack 一步到位；md2slides 已并入本仓 packages/md2slides）
+ * pnpm --filter @wenlanstudio/md2slides pack:marktext
  * # 再同步（本仓根目录）
  * node scripts/sync-md2slides.mjs
  * ```
@@ -14,8 +14,8 @@
  * 挂到本地服务的 `/` 下。deck 页面（deck.html + dist/deck-full.js）、主题、KaTeX
  * 字体、图表运行时全从这里出。
  *
- * CI 里源目录不在兄弟仓、而是 checkout 到工作区的子目录，用环境变量指过去：
- *   MD2SLIDES_ASSETS=.ci-md2slides/out/marktext node scripts/sync-md2slides.mjs
+ * 源目录默认取 packages/md2slides/out/marktext；需要指到别处时用环境变量：
+ *   MD2SLIDES_ASSETS=<相对工作区根的路径> node scripts/sync-md2slides.mjs
  * 同步结束会跑 scripts/check-md2slides-assets.mjs 做完整性闸门（缺件直接失败）。
  */
 import { spawnSync } from 'node:child_process'
@@ -24,15 +24,15 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const here = dirname(fileURLToPath(import.meta.url))
-// 默认布局：本仓与 md2slides 仓是兄弟目录；CI 用 MD2SLIDES_ASSETS 覆盖（相对工作区根）。
+// 源包在 packages/md2slides/out/marktext；MD2SLIDES_ASSETS 可覆盖（相对工作区根）。
 const src = process.env.MD2SLIDES_ASSETS
   ? resolve(process.env.MD2SLIDES_ASSETS)
-  : resolve(here, '..', '..', 'md2slides', 'out', 'marktext')
+  : resolve(here, '..', 'packages', 'md2slides', 'out', 'marktext')
 const dest = resolve(here, '..', 'packages', 'desktop', 'resources', 'md2slides')
 
 if (!existsSync(resolve(src, 'deck.html')) || !existsSync(resolve(src, 'server.js'))) {
   console.error(`资产包不完整：${src}`)
-  console.error('先在 md2slides 仓跑 npm run pack:marktext（会先 build:host 再打包）')
+  console.error('先在仓根跑 pnpm --filter @wenlanstudio/md2slides pack:marktext（会先 build:host 再打包）')
   process.exit(1)
 }
 
@@ -100,16 +100,10 @@ console.log('放映执行桥已注入 → resources/md2slides/exec-present.js + 
 // 「sync 之后再手动跑 md2slides 的 sync-deck-overlay.mjs」的时序约定，漏跑即出
 // 残包（v1.1.x 装机版发题浮层全灭就是这个坑）。改为本脚本直接代拷，时序约定退役；
 // sync-deck-overlay.mjs 仍负责 dist 与文枢两个目标。
-// kit 源文件按布局探测：本地是仓外兄弟目录（scripts/../..）；CI 上 md2slides
-// 被 action 克隆到仓根下 .ci-md2slides（scripts/..）。v1.1.0 mdcode2run link:
-// 悬空同款教训——仓外路径必须给 CI 布局一个出口。
-const quizDeckCandidates = [
-  resolve(here, '..', '..', 'md2slides', 'kit', 'quiz', 'deck-overlay.js'),
-  resolve(here, '..', '.ci-md2slides', 'kit', 'quiz', 'deck-overlay.js')
-]
-const quizDeckSrc = quizDeckCandidates.find(p => existsSync(p))
-if (!quizDeckSrc) {
-  console.error('缺 md2slides/kit/quiz/deck-overlay.js（本地兄弟目录与 CI .ci-md2slides 都没有）')
+// kit 源文件在本仓 packages/md2slides 下（md2slides 已并入本仓）。
+const quizDeckSrc = resolve(here, '..', 'packages', 'md2slides', 'kit', 'quiz', 'deck-overlay.js')
+if (!existsSync(quizDeckSrc)) {
+  console.error(`缺 packages/md2slides/kit/quiz/deck-overlay.js：${quizDeckSrc}`)
   process.exit(1)
 }
 copyFileSync(quizDeckSrc, resolve(dest, 'quiz-deck.js'))

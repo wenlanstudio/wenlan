@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 /**
- * sync-help-docs.mjs — 把生态五个组件/场景的参照文档同步进 app 离线帮助。
+ * sync-help-docs.mjs — 把生态四份参照文档同步进 app 离线帮助。
  *
  * 设计：
- *   - 真源在**各项目自己的** `docs/`：本仓、md2slides、mdcode2run、classbuzz 的
+ *   - 真源在**各项目自己的** `docs/`：本仓、md2slides、mdcode2run 的
  *     FRONTMATTER.md，外加 mdcode2run 的 RUNNABLE-LANGUAGES.md（语言参照）。
- *   - 本脚本「活拉」五份源文档 → 快照写进 `packages/desktop/static/help/sources/*.md`（进 git）。
+ *   - 课堂竞答已并入文枢，旧 classbuzz 真源已移除；该参照页由文览自维护，不再活拉。
+ *   - 本脚本「活拉」四份源文档 → 快照写进 `packages/desktop/static/help/sources/*.md`（进 git）。
  *     再统一预渲染成 `packages/desktop/static/help/index.html`（进 git、随包、完全自包含）。
  *   - `static/` 已被 electron-builder 的 extraResources 打进安装包，因此**无需构建期步骤**：
  *     独立发布 CI 里没有兄弟仓也能直接打出带完整帮助的包（用已提交的快照）。
@@ -29,15 +30,15 @@ import { fileURLToPath } from 'node:url'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const root = resolve(here, '..')
-// 生态根：默认本仓的父目录；CI 里兄弟仓 checkout 到别处时用环境变量指过去。
-const ecosystem = process.env.HELP_DOCS_ROOT ? resolve(process.env.HELP_DOCS_ROOT) : resolve(root, '..')
+// md2slides 与 mdcode2run 已并入本仓 packages/，真源都在仓内。
+const packages = resolve(root, 'packages')
 const helpDir = resolve(root, 'packages', 'desktop', 'static', 'help')
 const sourcesDir = resolve(helpDir, 'sources')
 const pagePath = resolve(helpDir, 'index.html')
 
 const CHECK = process.argv.includes('--check')
 
-/** 五份由兄弟仓/本仓维护的真源。id 同时是查看器里的 hash 与菜单参数。 */
+/** 四份由本仓各包维护的真源。id 同时是查看器里的 hash 与菜单参数。 */
 const SOURCES = [
   {
     id: 'wenlan',
@@ -51,40 +52,39 @@ const SOURCES = [
     title: '放映 · md2slides',
     subtitle: '封面 / 分页 / 主题 / 放映',
     sourceLabel: 'md2slides/docs/FRONTMATTER.md',
-    src: resolve(ecosystem, 'md2slides', 'docs', 'FRONTMATTER.md')
+    src: resolve(packages, 'md2slides', 'docs', 'FRONTMATTER.md')
   },
   {
     id: 'mdcode2run',
     title: '代码运行 · mdcode2run',
     subtitle: 'code-exec 段 / 顶层旧写法',
     sourceLabel: 'mdcode2run/docs/FRONTMATTER.md',
-    src: resolve(ecosystem, 'mdcode2run', 'docs', 'FRONTMATTER.md')
+    src: resolve(packages, 'mdcode2run', 'docs', 'FRONTMATTER.md')
   },
   {
     id: 'runnable-languages',
     title: '代码运行 · 语言示例',
     subtitle: '7 种语言 / 开栏写法 / 旗标速查',
     sourceLabel: 'mdcode2run/docs/RUNNABLE-LANGUAGES.md',
-    src: resolve(ecosystem, 'mdcode2run', 'docs', 'RUNNABLE-LANGUAGES.md')
-  },
-  {
-    id: 'classbuzz',
-    title: '课堂竞答 · classbuzz',
-    subtitle: '无 YAML frontmatter · 题注 + 房间',
-    sourceLabel: 'classbuzz/docs/FRONTMATTER.md',
-    src: resolve(ecosystem, 'classbuzz', 'docs', 'FRONTMATTER.md')
+    src: resolve(packages, 'mdcode2run', 'docs', 'RUNNABLE-LANGUAGES.md')
   }
 ]
 
-/** 查看器页面顺序：总览是落地页（wenlan 侧维护），其后五份组件参照。 */
+/** 查看器页面顺序：总览（wenlan 维护）、四份组件真源，末页是文览自维护的课堂竞答参照。 */
 const PAGES = [
   {
     id: 'overview',
     title: '总览',
-    subtitle: '五份参照文档的查阅入口',
+    subtitle: '四份真源 + 课堂竞答参照的查阅入口',
     sourceLabel: 'wenlan/packages/desktop/static/help/sources/overview.md'
   },
-  ...SOURCES
+  ...SOURCES,
+  {
+    id: 'classbuzz',
+    title: '课堂竞答 · classbuzz',
+    subtitle: '无 YAML frontmatter · 题注 + 房间',
+    sourceLabel: 'wenlan/packages/desktop/static/help/sources/classbuzz.md'
+  }
 ]
 
 const normalize = (text) => text.replace(/\r\n/g, '\n').trimEnd() + '\n'
@@ -252,7 +252,7 @@ ${activeTitleSelectors} { color: var(--accent); }
       <nav class="nav">
 ${nav}
       </nav>
-      <div class="sidebar-footer">文览生态 · 五份文档分别由各项目维护</div>
+      <div class="sidebar-footer">文览生态 · 四份真源由各项目维护，课堂竞答参照由文览维护</div>
     </aside>
     <main class="content">
 ${sections}

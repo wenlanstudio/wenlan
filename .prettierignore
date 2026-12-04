@@ -3,6 +3,11 @@
 # style (2-space, no semi). Skip it so `pnpm format` doesn't fight muya's own lint.
 packages/muya/
 
+# md2slides 与 mdcode2run 是并入的工作区包，CommonJS + 双引号加分号，自成风格；
+# 根目录 Prettier 风格（2 空格、无分号）不适用，否则每次提交都被重排。
+packages/md2slides/
+packages/mdcode2run/
+
 # pnpm owns this file's formatting; Prettier reformats it wholesale and pnpm
 # rewrites it back on the next install, so the churn is pure noise.
 pnpm-lock.yaml

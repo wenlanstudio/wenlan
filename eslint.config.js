@@ -21,6 +21,11 @@ export default [
       // The root config here is desktop-focused; mixing the two surfaces
       // pre-existing website style errors into desktop CI.
       'packages/website/**',
+      // md2slides and mdcode2run were merged in as workspace packages. They are
+      // plain CommonJS in their own upstream style (double quotes + semis), not
+      // desktop app source, so the desktop-focused rules here do not apply.
+      'packages/md2slides/**',
+      'packages/mdcode2run/**',
       // muya v2 (TS) self-lints with its own antfu-based config
       // (packages/muya/eslint.config.mjs). Different style rules from the
       // wenlan desktop config (4-space indent, semis required, strict

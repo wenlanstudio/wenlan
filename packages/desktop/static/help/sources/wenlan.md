@@ -9,8 +9,8 @@
 - 文览自身只消费**纸面叶（paper）**的纸型/纸面主题两键（见 §1）。
 - 编辑器内核 muya 把 front-matter 当**通用块**渲染（`pre.mu-frontmatter`），**没有任何键语义**；
   偏好设置里的 `frontmatterType` 只影响新建 front-matter 块的围栏风格（`-` / `;` / `+` / `{`），不解析键值。
-- 放映（deck）链路的 front-matter 键由内置的 md2slides 消费，不归本仓库管——
-  见 `../../md2slides/docs/FRONTMATTER.md`（本仓库 `packages/desktop/resources/md2slides/` 是它的构建副本）。
+- 放映（deck）链路的 front-matter 键由 md2slides 消费（已并入本仓 `packages/md2slides`）——
+  见 `../packages/md2slides/docs/FRONTMATTER.md`（`packages/desktop/resources/md2slides/` 是它的构建副本）。
 
 ## 1. 纸面叶键（paperPagination.ts）
 

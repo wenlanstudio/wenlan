@@ -6,7 +6,7 @@
  * 背景：deck 引擎补齐编辑器已支持的两类图表时，运行时必须与编辑器**同库同版本**
  * （所见一致是 deck 的承诺）。编辑器（wenlan/packages/muya）把这些库打进自己的
  * bundle，deck 这边按 host/lib 提交预构建 min 文件的惯例（mermaid/echarts 同）。
- * 本脚本从兄弟仓 wenlan 的 muya node_modules 取源产出，产物**提交进本仓**——
+ * 本脚本从同一工作区 muya 的 node_modules 取源产出，产物**提交进本仓**——
  * 平时不用跑，升级某个库时跑一次、提交产物即可。
  *
  * ```sh
@@ -34,10 +34,10 @@ const path = require("path")
 const ROOT = path.resolve(__dirname, "..")
 const LIB = path.join(ROOT, "host", "lib")
 
-// 兄弟仓布局：md2slides 与 wenlan 平级（sync-md2slides.mjs 同款约定）。
+// md2slides 已并入 wenlan 仓：本包在 packages/md2slides，muya 在 packages/muya。
 const MUYA_NM = process.env.MUYA_NODE_MODULES
   ? path.resolve(process.env.MUYA_NODE_MODULES)
-  : path.resolve(ROOT, "..", "wenlan", "packages", "muya", "node_modules")
+  : path.resolve(ROOT, "..", "muya", "node_modules")
 
 /** UMD 直接拷贝的库：[产物名, 源相对 muya node_modules 的路径]。 */
 const COPY_LIBS = [

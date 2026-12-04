@@ -8,7 +8,7 @@
 > 以及任何实现该契约的宿主（文览「映/览」叶、Typora 宿主、导出工具、离线查看器）。
 >
 > 本契约是**引擎级**协议，不是某个宿主的特性说明。宿主实现见
-> `wenlan/docs/design/html-slide.md`。
+> `../../docs/design/html-slide.md`。
 
 ---
 
@@ -313,7 +313,7 @@ type Issue = {
 | ① 校验器 + 单测 | ✅ | `core/htmlDeck/validate.js`（R1–R12、`formatIssues`、同类违规聚合）；`test/unit/html-deck-validate.test.js` 23 例 |
 | ② 宿主校验/结构化拒绝/删兜底/§2 摄取模型 | ✅ | `host/marktext/deck-full-entry.js::buildHtml`（DOMParser → `validateHtmlDeck` → 有 error 即 `md2s:error{stage:"validate",issues[]}` 并 return；只提取 `#deck` 子树 + 全部 `<style>` 后 `importNode`）；`wenlan/.../deckPane.vue` 结构化诊断列表 |
 | ③ 播放器接 §4.1 播放进度触发 | ✅ | `kit/player.js`（`syncAnims` 按页进入/步成为当前切换 `.md2s-anim-play`，移除→重排→重加类可重播；`freezeAnims/unfreezeAnims` 供导出）；`host/browser/deck-core.js` 的 `showAllSlides` 与 `exportImages` 冻结；`test/unit/html-deck-anim.test.js` 7 例 |
-| ④ 文档 | ✅ | 本文档 + `wenlan/docs/design/html-slide.md` |
+| ④ 文档 | ✅ | 本文档 + `../../docs/design/html-slide.md` |
 | ⑤ 按 §9 迁移 `yarn-slides` 三份文稿 | ⬜ 待办（属用户素材，未改动） |
 | ⑥ 真机 e2e 护栏 | ⬜ 待办（现有 e2e 已跑通，但无 HTML 契约专用 e2e） |
 
