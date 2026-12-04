@@ -1,6 +1,6 @@
 {
   "name": "wenlan-monorepo",
-  "version": "1.4.6",
+  "version": "1.4.7",
   "description": "Wenlan monorepo root",
   "private": true,
   "homepage": "https://github.com/wenlanstudio/wenlan",
