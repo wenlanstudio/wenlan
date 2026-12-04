@@ -4,6 +4,14 @@
 
 > 本文是面向查阅的入口。四份 frontmatter 清单由各项目在自己的 `docs/FRONTMATTER.md` 维护，语言示例在 `mdcode2run/docs/RUNNABLE-LANGUAGES.md`；本帮助窗口内的内容是它们的离线快照。有功能变更时，各项目先更新自己的文档，再由 wenlan 同步。
 
+## 从示例学起
+
+如果你是从零开始写讲义，源码仓的 `samples/` 有一套按顺序排好的学习路径：
+`00-start` 跑通第一份 → `01-exec` 六种语言 → `02-quiz` 五种题目 →
+`03-diagram` 图表 → `04-layout` 分页分栏 → `05-assert` 断言 →
+`06-mrjob` MapReduce 综合实践。每份都是能直接打开运行的完整讲义。
+全部正式配置的唯一总表在 `samples/AUTHORING-SPEC.md`。
+
 ## 四组件对比
 
 | 组件                  | 配置载体                             | 是否 YAML frontmatter        | 用途                       | 核心键                                    |

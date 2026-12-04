@@ -56,8 +56,15 @@ MarkText is a WYSIWYG markdown editor built on Electron + Vue 3. It supports Com
 
 ## Directory Structure
 
-This is a pnpm workspace. Three packages live under `packages/`, and the
-root holds only shared tooling and CI-facing scripts.
+This is a pnpm workspace. Five packages live under `packages/` (desktop,
+muya, md2slides, mdcode2run, website), and the root holds only shared
+tooling and CI-facing scripts.
+
+For authoring and teaching-document syntax, `samples/` is the canonical
+example set: read `samples/README.md` for the learning path and
+`samples/AUTHORING-SPEC.md` for the single source of truth of all formal
+configuration keys. When changing a config key, update the spec and the
+corresponding example, then run `pnpm help:docs`.
 
 ```
 <repo-root>/
@@ -74,6 +81,9 @@ root holds only shared tooling and CI-facing scripts.
                             validateLicenses.ts, thirdPartyChecker.ts all
                             target packages/desktop internally.
   docs/                     Long-form developer docs.
+  samples/                  Canonical authoring examples (00-start → 06-mrjob)
+                            plus AUTHORING-SPEC.md, the single source of truth
+                            for all formal document config keys.
   dist/                     Packaged installers from electron-builder
                             (git-ignored; electron-builder writes here via
                             `directories.output: ../../dist` so CI artifact

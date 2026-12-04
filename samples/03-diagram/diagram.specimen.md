@@ -66,4 +66,5 @@ plt.show()
 # 小结
 
 图表围栏只渲染、不执行代码（matplotlib 除外，它走 Python 环境）。
-编辑器识别的语言有 14 种，完整清单见同目录的 `AUTHORING-SPEC.md`。
+常用围栏语言有 15 种，其中 `dot` 是 `graphviz` 的别名、`chartjs` 是 `chart` 的别名；
+渲染器还认 `gv`、`puml` 两个简写。完整清单见 `../AUTHORING-SPEC.md` §2.5。
