@@ -2,10 +2,9 @@
 theme: lecture
 paginate: true
 title: Java 代码示例
+subtitle: 点开代码块，看文览怎么运行和检查它
 date: 2026-12-04
 ---
-
-<div class="cover"><h1>Java 代码示例</h1><p>点开代码块，看文览怎么运行和检查它</p></div>
 
 # Java 代码示例
 
@@ -49,5 +48,3 @@ System.out.println("这段不会被运行");
 
 写法只有三类：front-matter 设置整篇、围栏标注控制单块、注释标记控制版式。
 完整清单见生态根目录的 `AUTHORING-SPEC.md`。
-
-<div class="end"><h1>Java 代码示例</h1></div>

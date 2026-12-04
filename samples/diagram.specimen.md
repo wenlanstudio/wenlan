@@ -2,10 +2,9 @@
 theme: lecture
 paginate: true
 title: 代码型图表示例
+subtitle: 在代码块里写图，文览直接渲染
 date: 2026-12-04
 ---
-
-<div class="cover"><h1>代码型图表</h1><p>在代码块里写图，文览直接渲染</p></div>
 
 # 代码型图表
 
@@ -45,7 +44,7 @@ Client -> DataNode: 读取数据块
 
 `dot` 是 `graphviz` 的别名，两者等价。
 
-```dot
+```graphviz
 digraph G {
     NameNode -> DataNode1;
     NameNode -> DataNode2;
@@ -58,7 +57,7 @@ digraph G {
 
 ```matplotlib
 import matplotlib.pyplot as plt
-plt.bar(["HDFS", "MapReduce", "YARN"], [85, 92, 78])
+plt.plot(["HDFS", "MapReduce", "YARN"], [50, 20, 78])
 plt.show()
 ```
 
@@ -68,5 +67,3 @@ plt.show()
 
 图表围栏只渲染、不执行代码（matplotlib 除外，它走 Python 环境）。
 编辑器识别的语言有 14 种，完整清单见生态根目录的 `AUTHORING-SPEC.md`。
-
-<div class="end"><h1>代码型图表</h1></div>

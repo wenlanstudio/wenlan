@@ -2,10 +2,9 @@
 theme: lecture
 paginate: true
 title: 题目示例
+subtitle: 四种题型围栏，块体是 JSON
 date: 2026-12-04
 ---
-
-<div class="cover"><h1>题目示例</h1><p>四种题型围栏，块体是 JSON</p></div>
 
 # 题目示例
 
@@ -89,5 +88,3 @@ date: 2026-12-04
 判断题是 `quiz-single` 加 `type: judge`，不写 `options`。
 
 完整清单见生态根目录的 `AUTHORING-SPEC.md`。
-
-<div class="end"><h1>题目示例</h1></div>
