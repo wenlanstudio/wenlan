@@ -1356,6 +1356,17 @@
     }
   },
   "ai": {
-    "openExternal": "Ouvrir dans une IA externe"
+    "openExternal": "Ouvrir dans une IA externe",
+    "ask": "Demander à l’IA",
+    "rewrite": "Réécrire",
+    "explain": "Expliquer",
+    "custom": "Personnalisé…",
+    "close": "Fermer",
+    "customPlaceholder": "Dites à l’IA quoi faire avec la sélection…",
+    "noWorkspace": "Ouvrez d’abord un dossier",
+    "noAgent": "Aucun agent IA externe détecté",
+    "taskFailed": "Échec de l’écriture du fichier de tâche",
+    "launchFailed": "Échec du lancement de l’IA",
+    "generateSpec": "Générer les fichiers de spécification IA (AGENTS.md / CLAUDE.md)"
   }
 }

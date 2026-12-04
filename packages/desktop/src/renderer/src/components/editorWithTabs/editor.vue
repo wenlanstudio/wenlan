@@ -68,6 +68,17 @@
       </template>
     </el-dialog>
     <editor-search v-if="!sourceCode" />
+    <ai-selection-bubble
+      v-if="aiBubbleVisible"
+      :visible="aiBubbleVisible"
+      :x="aiBubbleX"
+      :y="aiBubbleY"
+      :selection="aiBubbleSelection"
+      :source="aiBubbleSource"
+      :dir="aiBubbleDir"
+      :agent-id="aiBubbleAgentId"
+      @close="aiBubbleVisible = false"
+    />
   </div>
 </template>
 
@@ -109,6 +120,7 @@ import { buildMuyaViewOptions, resolveCodeFont, resolveEditorFont } from '@/util
 import { exportStyledHTML, type HeaderFooterPart } from '@/util/exportHtml'
 import { applyCursor, isIndexCursor, serializeCursor } from '@/util/cursor'
 import EditorSearch from '../search/index.vue'
+import AiSelectionBubble from './aiSelectionBubble.vue'
 import MediaViewer from '../mediaViewer/index.vue'
 import bus from '@/bus'
 import notice from '@/services/notification'
@@ -148,6 +160,8 @@ import { usePreferencesStore } from '@/store/preferences'
 import { useEditorStore } from '@/store/editor'
 import { useEditorViewStore } from '@/store/editorView'
 import { useProjectStore } from '@/store/project'
+import { useAuthStore } from '@/store/auth'
+import { useRoute } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
 import {
@@ -280,6 +294,56 @@ const toSequenceTheme = (value: string): IMuyaOptions['sequenceTheme'] =>
   value as IMuyaOptions['sequenceTheme']
 
 const selectionChange = ref<unknown>(null)
+
+// 外部 AI 桥接 P1：选区浮层（external-ai-bridge.md §4.1，renderer 自绘，
+// 零 muya 改动）。门控：学生账号 / 教学窗不显示；无选区不显示。
+const aiBubbleVisible = ref(false)
+const aiBubbleX = ref(0)
+const aiBubbleY = ref(0)
+const aiBubbleSelection = ref('')
+const aiBubbleSource = ref('')
+const aiBubbleDir = ref('')
+const aiBubbleAgentId = ref('')
+const aiRoute = useRoute()
+const aiAuth = useAuthStore()
+const aiProject = useProjectStore()
+
+const updateAiBubble = () => {
+  if (aiRoute.path === '/teaching' || aiAuth.isStudent || sourceCode.value) {
+    aiBubbleVisible.value = false
+    return
+  }
+  const muya = editor.value
+  if (!muya) return
+  const text = muya.getSelectedText() || ''
+  if (!text.trim()) {
+    aiBubbleVisible.value = false
+    return
+  }
+  const sel = document.getSelection()
+  if (!sel || !sel.rangeCount || sel.isCollapsed) {
+    aiBubbleVisible.value = false
+    return
+  }
+  const rect = sel.getRangeAt(0).getBoundingClientRect()
+  if (!rect.width && !rect.height) {
+    aiBubbleVisible.value = false
+    return
+  }
+  aiBubbleX.value = rect.left + rect.width / 2
+  aiBubbleY.value = rect.top - 6
+  aiBubbleSelection.value = text
+  aiBubbleSource.value = currentFile.value?.pathname || ''
+  aiBubbleDir.value = aiProject.GET_ROOT_DIRECTORY() || ''
+  // 默认 agent 在浮层打开时异步挑第一个可用项。
+  if (!aiBubbleAgentId.value) {
+    window.electron.ai.detectAgents().then(agents => {
+      const first = agents.find(a => a.available)
+      if (first) aiBubbleAgentId.value = first.id
+    }).catch(() => { /* 探测失败不阻断浮层显示 */ })
+  }
+  aiBubbleVisible.value = true
+}
 // `shallowRef`: the engine instance is `markRaw`d anyway, and a deep ref
 // would map `Muya` through `UnwrapRef` and lose the class's own type.
 const editor = shallowRef<Muya | null>(null)
@@ -2279,6 +2343,8 @@ onMounted(() => {
   // The engine does not emit `scroll`; listen on the scroll container directly
   // so the desktop can persist each tab's scroll position.
   scrollHandler = () => {
+    // 选区浮层用 viewport 坐标定位，滚动会漂移——直接隐藏（用户再选中即重现）。
+    if (aiBubbleVisible.value) aiBubbleVisible.value = false
     if (currentFile.value) {
       editorStore.updateScrollPosition(currentFile.value.id, container.scrollTop)
       // 视图间滚动同步（§6.0/§6.1 锚服务）：rAF 合帧写归一化量——视口顶块
@@ -2419,6 +2485,7 @@ onMounted(() => {
     if (!sourceCode.value && editor.value) {
       setSelectionWordCountFromText(editor.value.getSelectedText())
     }
+    updateAiBubble()
     // Emit cursor position for the status-bar line:column indicator.
     if (editor.value) {
       const offset = editor.value.getCursorOffset()

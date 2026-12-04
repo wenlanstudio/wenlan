@@ -22,3 +22,34 @@ export interface AiLaunchResult {
   ok: boolean
   message?: string
 }
+
+/** 选区浮动菜单的意图（external-ai-bridge.md §4.1）。 */
+export type AiTaskIntent = 'ask' | 'rewrite' | 'explain' | 'custom'
+
+/** 写任务文件的载荷：renderer 传选区与来源，main 落 .wenlan/ai-task.md。 */
+export interface AiWriteTaskPayload {
+  /** 工作目录（项目根），任务文件写在其中的 .wenlan/ 下。 */
+  dir: string
+  intent: AiTaskIntent
+  /** 用户选中的原文（同时由 renderer 复制进剪贴板）。 */
+  selection: string
+  /** 选区所在文档绝对路径。 */
+  source: string
+  /** 自定义意图时用户填写的原话。 */
+  customText?: string
+}
+
+export interface AiWriteTaskResult {
+  ok: boolean
+  /** 任务文件路径；失败时为空。 */
+  path?: string
+  message?: string
+}
+
+/** 规范文件生成结果（§4.3，AGENTS.md 与 CLAUDE.md 两份）。 */
+export interface AiSpecResult {
+  ok: boolean
+  written: string[]
+  skipped: string[]
+  message?: string
+}

@@ -35,6 +35,7 @@ import type {
   AuthState,
   TenantInfo
 } from '@shared/types/auth'
+import type { AiWriteTaskPayload } from '@shared/types/ai'
 
 type RendererEventListener<K extends keyof IpcMainEventChannels> = (
   event: IpcRendererEvent,
@@ -95,7 +96,9 @@ const shellAPI = {
 const aiAPI = {
   detectAgents: () => invoke('mt::ai::detect-agents'),
   launchExternal: (agentId: string, requestedDir: string) =>
-    invoke('mt::ai::launch-external', agentId, requestedDir)
+    invoke('mt::ai::launch-external', agentId, requestedDir),
+  writeTask: (payload: AiWriteTaskPayload) => invoke('mt::ai::write-task', payload),
+  generateSpec: (dir: string) => invoke('mt::ai::generate-spec', dir)
 }
 
 const clipboardAPI = {

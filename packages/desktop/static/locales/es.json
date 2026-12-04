@@ -1356,6 +1356,17 @@
     }
   },
   "ai": {
-    "openExternal": "Abrir en IA externa"
+    "openExternal": "Abrir en IA externa",
+    "ask": "Preguntar a IA",
+    "rewrite": "Reescribir",
+    "explain": "Explicar",
+    "custom": "Personalizado…",
+    "close": "Cerrar",
+    "customPlaceholder": "Dile a la IA qué hacer con la selección…",
+    "noWorkspace": "Abre una carpeta primero",
+    "noAgent": "No se detectó ningún agente de IA externo",
+    "taskFailed": "No se pudo escribir el archivo de tarea",
+    "launchFailed": "No se pudo iniciar la IA",
+    "generateSpec": "Generar archivos de especificación de IA (AGENTS.md / CLAUDE.md)"
   }
 }

@@ -1356,6 +1356,17 @@
     }
   },
   "ai": {
-    "openExternal": "在外部 AI 中打开"
+    "openExternal": "在外部 AI 中打开",
+    "ask": "问 AI",
+    "rewrite": "改写",
+    "explain": "解释",
+    "custom": "自定义…",
+    "close": "关闭",
+    "customPlaceholder": "告诉 AI 想对选区做什么…",
+    "noWorkspace": "请先打开一个文件夹",
+    "noAgent": "未探测到外部 AI",
+    "taskFailed": "任务文件写入失败",
+    "launchFailed": "AI 启动失败",
+    "generateSpec": "生成 AI 规范文件（AGENTS.md / CLAUDE.md）"
   }
 }

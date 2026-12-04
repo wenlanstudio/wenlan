@@ -32,7 +32,13 @@ import type {
   UnsavedFile
 } from './files'
 import type { BufferedState as BufferedStateType } from './bufferedState'
-import type { AiLaunchResult, ExternalAgentDetection } from './ai'
+import type {
+  AiLaunchResult,
+  AiSpecResult,
+  AiWriteTaskPayload,
+  AiWriteTaskResult,
+  ExternalAgentDetection
+} from './ai'
 import type { MenuTemplate, MenuPopupPosition, MenuStructureItem } from './menu'
 import type { PandocCommandInfo } from './pandoc'
 import type {
@@ -151,6 +157,15 @@ export interface IpcInvokeChannels {
   'mt::ai::launch-external': {
     args: [agentId: string, requestedDir: string]
     ret: AiLaunchResult
+  }
+  // 外部 AI 桥接 P1（v0.2.2）：任务文件 / 规范文件写盘收口在 main。
+  'mt::ai::write-task': {
+    args: [payload: AiWriteTaskPayload]
+    ret: AiWriteTaskResult
+  }
+  'mt::ai::generate-spec': {
+    args: [dir: string]
+    ret: AiSpecResult
   }
   // md2slides 幻灯片视图（slides/present）的本地 deck 服务：渲染进程沙箱里起不了
   // 服务，由 main 托管（vendored md2slides 资产包里的 server.js）。

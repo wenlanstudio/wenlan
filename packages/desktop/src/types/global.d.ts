@@ -15,7 +15,13 @@ import type {
 } from '@shared/types/ipc'
 import type { MenuTemplate, MenuPopupPosition, MenuStructureItem } from '@shared/types/menu'
 import type { SerializedStat } from '@shared/types/files'
-import type { AiLaunchResult, ExternalAgentDetection } from '@shared/types/ai'
+import type {
+  AiLaunchResult,
+  AiSpecResult,
+  AiWriteTaskPayload,
+  AiWriteTaskResult,
+  ExternalAgentDetection
+} from '@shared/types/ai'
 import type {
   Md2rEngineConfigPatch,
   Md2rEvent,
@@ -122,6 +128,8 @@ declare global {
   interface ElectronAIAPI {
     detectAgents(): Promise<ExternalAgentDetection[]>
     launchExternal(agentId: string, requestedDir: string): Promise<AiLaunchResult>
+    writeTask(payload: AiWriteTaskPayload): Promise<AiWriteTaskResult>
+    generateSpec(dir: string): Promise<AiSpecResult>
   }
 
   interface ElectronAPI {

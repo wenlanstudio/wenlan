@@ -1356,6 +1356,17 @@
     }
   },
   "ai": {
-    "openExternal": "外部AIで開く"
+    "openExternal": "外部AIで開く",
+    "ask": "AI に質問",
+    "rewrite": "書き換え",
+    "explain": "説明",
+    "custom": "カスタム…",
+    "close": "閉じる",
+    "customPlaceholder": "選択範囲をどう処理するか AI に伝えてください…",
+    "noWorkspace": "先にフォルダーを開いてください",
+    "noAgent": "外部 AI エージェントが見つかりません",
+    "taskFailed": "タスクファイルの書き込みに失敗しました",
+    "launchFailed": "AI の起動に失敗しました",
+    "generateSpec": "AI 仕様ファイルを生成（AGENTS.md / CLAUDE.md）"
   }
 }

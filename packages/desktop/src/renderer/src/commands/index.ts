@@ -914,6 +914,30 @@ const commands: CommandDescriptor[] = [
       if (!res.ok) ElMessage.warning(res.message || 'Launch failed')
     }
   })
+
+  // P1：生成 AI 规范文件（AGENTS.md + CLAUDE.md，§4.3）。写入工作目录根，
+  // 已存在则跳过（不覆盖用户的手工修改）；无工作目录时提示。
+  commands.push({
+    id: 'ai.generateSpec',
+    isVisible: () => !isStudentUser(),
+    execute: async() => {
+      const dir = useProjectStore().GET_ROOT_DIRECTORY()
+      if (!dir) {
+        ElMessage.warning('Open a folder first.')
+        return
+      }
+      const res = await window.electron.ai.generateSpec(dir)
+      if (!res.ok) {
+        ElMessage.warning(res.message || 'Generate failed')
+        return
+      }
+      if (res.written.length) {
+        ElMessage.success(`AI spec written: ${res.written.map(p => p.split(/[\\/]/).pop()).join(', ')}`)
+      } else {
+        ElMessage.info('AI spec already exists (kept your version).')
+      }
+    }
+  })
 }
 
 if (isUpdatable()) {

@@ -18,13 +18,19 @@
 > - `course-workspace-design.md` —— 课程工作区布局（`doc/` + `code/`）；
 > - 生态根目录 `TEACHING-PHILOSOPHY.md` —— 判分只认执行事实（§8 红线依据）。
 >
-> 状态：**设计草案 v0.2.1**（v0.1 2026-12-03 定稿外部轨；v0.2 同日纳入简单轨；
-> v0.2.1 2026-12-04 动工前全面复核，修 4 处硬伤，见修订记录）。
+> 状态：**设计草案 v0.2.2**（v0.1 2026-12-03 定稿外部轨；v0.2 同日纳入简单轨；
+> v0.2.1 2026-12-04 动工前全面复核修 4 处硬伤；v0.2.2 同日 P1 动工前复核，
+> 修正入口与护栏两处错误前提，见修订记录）。
 > 本文只描述设计；事实核查基于 `wenlan/develop` 当前工作树，出处均已实读。
 > 实现者不预设（不指定 zcode 线或任何具体执行方）。
 >
 > 修订记录：
 >
+> - **v0.2.2（P1 动工前复核）**：⑮ **入口实现路径纠正**——实测文览刻意
+>   不注册 `InlineFormatToolbar`（连同所有浮层禁用，"直接编辑文字"观感，
+>   `editor.vue:2068`），不清真地复活工具条；改为 **renderer 侧自绘选区浮层**，
+>   零 muya 改动（§4.1 / §8）；⑯ 护栏相应删除「muya 重 build + 同步链」，
+>   P1 不再触碰该链（§8）。
 > - **v0.2.1（动工前复核）**：⑪ 消歧「零 LLM 调用」仅指外部轨（§定位）；
 >   ⑫ **探测方案推翻重写**——实测桌面 AI 均不在 PATH（只有 codebuddy CLI 在），
 >   改为安装目录 / 注册表卸载项 / 开始菜单探测，PATH 仅兜底（§5）；
@@ -136,7 +142,14 @@ IPC 直达（不落任何文件）：
 
 ### 4.1 入口：选区浮动菜单（主入口）
 
-muya `inlineFormatToolbar` 加一组「AI」项（不是单项，是小菜单）：
+**实现路径（v0.2.2 修正）**：不在 muya 里加项。文览刻意不注册
+`InlineFormatToolbar` 与所有浮层（`editor.vue:2068`，"直接编辑文字"观感裁决），
+复活整条工具条会破坏该裁决并触发 muya build + 同步链。改为 **renderer 侧
+自绘浮层**：`editor.vue` 的 `selection-change` 回调里拿到选区（`getSelectedText()`）
+与光标坐标（`cursorCoords.y`），有选中且非学生 / 非教学窗时显示一个 Vue 浮层，
+定位用 `getBoundingClientRect`。muya 一个字不改。
+
+菜单项（不是单项，是小菜单）：
 
 | 菜单项  | 写进任务文件的 intent                   |
 | ------- | --------------------------------------- |
@@ -152,7 +165,8 @@ muya `inlineFormatToolbar` 加一组「AI」项（不是单项，是小菜单）
 - **不新增侧栏 AI tab**（避免 `store/layout.ts:7` SidebarTab 扩展 + 12 语言 +
   visibleTabs 门控的整套成本）；也不依赖工具栏按钮——文览无独立工具栏，
   normal/geek 两模式下选区菜单与命令面板都恒可用。
-- 修改 muya 须重 build muya 并按护栏同步（§8）。
+- 浮层由 renderer 自绘，无 muya 改动（v0.2.2）；门控浮层渲染前判 roles +
+  教学窗能力位（§6）。
 
 ### 4.2 任务文件 `.wenlan/ai-task.md`
 
@@ -323,13 +337,13 @@ stdio: 'ignore' })` 拉起桌面 app；`{dir}` 占位符替换为工作目录。
 
 ## 8. 工程护栏（wenlan 既有规矩，照抄生效）
 
-| 事项                      | 要求                                                              |
-| ------------------------- | ----------------------------------------------------------------- |
-| muya 改动（浮动菜单加项） | 先 build muya，再按同步链同步到 wenlan                            |
-| 新增 i18n 文案            | 12 语言全补 + `pnpm minify-locales`                               |
-| TS 文件                   | pre-commit 只跑 eslint --fix，**别跑 prettier**；改完手动 vue-tsc |
-| e2e                       | 须 `NODE_ENV=production` 重建 out/ 后跑                           |
-| 提交                      | 只本地 commit 不推送；精确 `git add` 指定路径，防串台             |
+| 事项                   | 要求                                                                              |
+| ---------------------- | --------------------------------------------------------------------------------- |
+| 选区浮层（P1，v0.2.2） | renderer 自绘，零 muya 改动；不注册 `InlineFormatToolbar`，保持"直接编辑文字"观感 |
+| 新增 i18n 文案         | 12 语言全补 + `pnpm minify-locales`                                               |
+| TS 文件                | pre-commit 只跑 eslint --fix，**别跑 prettier**；改完手动 vue-tsc                 |
+| e2e                    | 须 `NODE_ENV=production` 重建 out/ 后跑                                           |
+| 提交                   | 只本地 commit 不推送；精确 `git add` 指定路径，防串台                             |
 
 ---
 

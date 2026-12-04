@@ -1,0 +1,204 @@
+<template>
+  <div
+    v-if="visible"
+    ref="bubbleRef"
+    class="ai-selection-bubble"
+    :style="{ left: `${x}px`, top: `${y}px` }"
+    @mousedown.prevent
+  >
+    <div class="ai-bubble-actions">
+      <button
+        v-for="item in intents"
+        :key="item.id"
+        type="button"
+        class="ai-bubble-btn"
+        :title="t(item.labelKey)"
+        @click="onIntent(item.id)"
+      >
+        {{ t(item.labelKey) }}
+      </button>
+      <button
+        type="button"
+        class="ai-bubble-btn ai-bubble-btn--icon"
+        :title="t('ai.close')"
+        @click="$emit('close')"
+      >
+        ✕
+      </button>
+    </div>
+    <div
+      v-if="customOpen"
+      class="ai-bubble-custom"
+    >
+      <el-input
+        v-model="customText"
+        size="mini"
+        :placeholder="t('ai.customPlaceholder')"
+        @keyup.enter="onCustomConfirm"
+      />
+      <button
+        type="button"
+        class="ai-bubble-btn"
+        @click="onCustomConfirm"
+      >
+        {{ t('common.ok') }}
+      </button>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref, watch, nextTick, onBeforeUnmount } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { ElMessage } from 'element-plus'
+import type { AiTaskIntent } from '@shared/types/ai'
+
+const props = defineProps<{
+  visible: boolean
+  x: number
+  y: number
+  selection: string
+  source: string
+  dir: string
+  /** 默认拉起的 agent id；由父组件从探测结果挑第一个可用项。 */
+  agentId: string
+}>()
+
+const emit = defineEmits<{
+  (e: 'close'): void
+}>()
+
+const { t } = useI18n()
+const bubbleRef = ref<HTMLElement | null>(null)
+const customOpen = ref(false)
+const customText = ref('')
+const busy = ref(false)
+
+const intents: Array<{ id: AiTaskIntent; labelKey: string }> = [
+  { id: 'ask', labelKey: 'ai.ask' },
+  { id: 'rewrite', labelKey: 'ai.rewrite' },
+  { id: 'explain', labelKey: 'ai.explain' },
+  { id: 'custom', labelKey: 'ai.custom' }
+]
+
+const outsideHandler = (event: MouseEvent) => {
+  if (!props.visible || !bubbleRef.value) return
+  if (bubbleRef.value.contains(event.target as Node)) return
+  emit('close')
+}
+
+watch(() => props.visible, async visible => {
+  if (visible) {
+    customOpen.value = false
+    customText.value = ''
+    await nextTick()
+    document.addEventListener('mousedown', outsideHandler, true)
+  } else {
+    document.removeEventListener('mousedown', outsideHandler, true)
+  }
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener('mousedown', outsideHandler, true)
+})
+
+const run = async(intent: AiTaskIntent, customTextValue?: string) => {
+  if (busy.value) return
+  if (!props.dir) {
+    ElMessage.warning(t('ai.noWorkspace'))
+    return
+  }
+  if (!props.agentId) {
+    ElMessage.warning(t('ai.noAgent'))
+    return
+  }
+  busy.value = true
+  try {
+    // Tier 0：选区进剪贴板（兜底通道，AI 不读任务文件时用户可直接粘贴）。
+    await window.electron.clipboard.writeText(props.selection)
+    // Tier 1：任务文件（契约通道）。
+    const result = await window.electron.ai.writeTask({
+      dir: props.dir,
+      intent,
+      selection: props.selection,
+      source: props.source,
+      customText: customTextValue
+    })
+    if (!result.ok) {
+      ElMessage.warning(result.message || t('ai.taskFailed'))
+      return
+    }
+    // 拉起外部桌面 AI（cwd = 工作目录，任务文件就在其中）。
+    const launch = await window.electron.ai.launchExternal(props.agentId, props.dir)
+    if (!launch.ok) {
+      ElMessage.warning(launch.message || t('ai.launchFailed'))
+      return
+    }
+    emit('close')
+  } finally {
+    busy.value = false
+  }
+}
+
+const onIntent = async(id: AiTaskIntent) => {
+  if (id === 'custom') {
+    customOpen.value = true
+    return
+  }
+  await run(id)
+}
+
+const onCustomConfirm = async() => {
+  const text = customText.value.trim()
+  if (!text) return
+  await run('custom', text)
+}
+</script>
+
+<style scoped>
+.ai-selection-bubble {
+  position: fixed;
+  z-index: 10000;
+  transform: translate(-50%, -100%);
+  padding: 4px;
+  background: var(--el-bg-color-overlay, #fff);
+  border: 1px solid var(--el-border-color-light, #e4e7ed);
+  border-radius: 6px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.ai-bubble-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.ai-bubble-btn {
+  border: 0;
+  background: transparent;
+  color: var(--el-text-color-primary, #303133);
+  padding: 4px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.ai-bubble-btn:hover {
+  background: var(--el-fill-color-light, #f5f7fa);
+}
+
+.ai-bubble-btn--icon {
+  color: var(--el-text-color-secondary, #909399);
+}
+
+.ai-bubble-custom {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--el-border-color-lighter, #ebeef5);
+}
+</style>

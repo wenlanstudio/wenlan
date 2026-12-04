@@ -1356,6 +1356,17 @@
     }
   },
   "ai": {
-    "openExternal": "Harici AI ile aç"
+    "openExternal": "Harici AI ile aç",
+    "ask": "AI’ye sor",
+    "rewrite": "Yeniden yaz",
+    "explain": "Açıkla",
+    "custom": "Özel…",
+    "close": "Kapat",
+    "customPlaceholder": "AI’ya seçimin ne yapılacağını söyle…",
+    "noWorkspace": "Önce bir klasör aç",
+    "noAgent": "Harici AI aracısı bulunamadı",
+    "taskFailed": "Görev dosyası yazılamadı",
+    "launchFailed": "AI başlatılamadı",
+    "generateSpec": "AI özellik dosyalarını oluştur (AGENTS.md / CLAUDE.md)"
   }
 }

@@ -1356,6 +1356,17 @@
     }
   },
   "ai": {
-    "openExternal": "Openen in externe AI"
+    "openExternal": "Openen in externe AI",
+    "ask": "AI vragen",
+    "rewrite": "Herschrijven",
+    "explain": "Uitleggen",
+    "custom": "Aangepast…",
+    "close": "Sluiten",
+    "customPlaceholder": "Vertel de AI wat er met de selectie moet gebeuren…",
+    "noWorkspace": "Open eerst een map",
+    "noAgent": "Geen externe AI-agent gedetecteerd",
+    "taskFailed": "Kan taakbestand niet schrijven",
+    "launchFailed": "Kan AI niet starten",
+    "generateSpec": "AI-specificatiebestanden genereren (AGENTS.md / CLAUDE.md)"
   }
 }

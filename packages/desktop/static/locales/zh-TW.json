@@ -1356,6 +1356,17 @@
     }
   },
   "ai": {
-    "openExternal": "在外部 AI 中開啟"
+    "openExternal": "在外部 AI 中開啟",
+    "ask": "問 AI",
+    "rewrite": "改寫",
+    "explain": "解釋",
+    "custom": "自訂…",
+    "close": "關閉",
+    "customPlaceholder": "告訴 AI 想對選區做什麼…",
+    "noWorkspace": "請先開啟一個資料夾",
+    "noAgent": "未偵測到外部 AI",
+    "taskFailed": "任務檔案寫入失敗",
+    "launchFailed": "AI 啟動失敗",
+    "generateSpec": "產生 AI 規範檔案（AGENTS.md / CLAUDE.md）"
   }
 }

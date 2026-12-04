@@ -1356,6 +1356,17 @@
     }
   },
   "ai": {
-    "openExternal": "In externer KI öffnen"
+    "openExternal": "In externer KI öffnen",
+    "ask": "KI fragen",
+    "rewrite": "Umschreiben",
+    "explain": "Erklären",
+    "custom": "Benutzerdefiniert…",
+    "close": "Schließen",
+    "customPlaceholder": "Sag der KI, was mit der Auswahl zu tun ist…",
+    "noWorkspace": "Zuerst einen Ordner öffnen",
+    "noAgent": "Kein externer KI-Agent gefunden",
+    "taskFailed": "Aufgabendatei konnte nicht geschrieben werden",
+    "launchFailed": "KI konnte nicht gestartet werden",
+    "generateSpec": "KI-Spezifikationsdateien erstellen (AGENTS.md / CLAUDE.md)"
   }
 }

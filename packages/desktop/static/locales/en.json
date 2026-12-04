@@ -1356,6 +1356,17 @@
     }
   },
   "ai": {
-    "openExternal": "Open in External AI"
+    "openExternal": "Open in External AI",
+    "ask": "Ask AI",
+    "rewrite": "Rewrite",
+    "explain": "Explain",
+    "custom": "Custom…",
+    "close": "Close",
+    "customPlaceholder": "Tell the AI what to do with the selection…",
+    "noWorkspace": "Open a folder first",
+    "noAgent": "No external AI agent detected",
+    "taskFailed": "Failed to write task file",
+    "launchFailed": "Failed to launch AI",
+    "generateSpec": "Generate AI spec files (AGENTS.md / CLAUDE.md)"
   }
 }

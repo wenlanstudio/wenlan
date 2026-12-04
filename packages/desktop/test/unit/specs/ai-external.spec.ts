@@ -110,4 +110,54 @@ describe('external AI bridge P0', () => {
     )
     fs.unlinkSync(exe)
   })
+
+  it('P1 writes the task file with intent, selection and source', async() => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-task-'))
+    const write = await getHandler('mt::ai::write-task')
+    const result = await write({ sender: {} }, {
+      dir,
+      intent: 'rewrite',
+      selection: '### HDFS\n\nsome text',
+      source: path.join(dir, 'doc', '3-HDFS.md'),
+      customText: ''
+    }) as { ok: boolean; path: string }
+    expect(result.ok).toBe(true)
+    const content = fs.readFileSync(result.path, 'utf8')
+    expect(content).toContain('intent: rewrite')
+    expect(content).toContain('spec: AGENTS.md')
+    expect(content).toContain('### HDFS')
+    expect(content).toContain('按 AGENTS.md 的文览写作规范改写')
+  })
+
+  it('P1 writes AGENTS.md and CLAUDE.md once, skipping existing ones', async() => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-spec-'))
+    const gen = await getHandler('mt::ai::generate-spec')
+    const first = await gen({ sender: {} }, dir) as { ok: boolean; written: string[]; skipped: string[] }
+    expect(first.ok).toBe(true)
+    expect(first.written).toHaveLength(2)
+    const agents = fs.readFileSync(path.join(dir, 'AGENTS.md'), 'utf8')
+    expect(agents).toContain('run')
+    expect(agents).toContain('todo')
+    expect(agents).toContain('.wenlan/ai-task.md')
+    fs.writeFileSync(path.join(dir, 'CLAUDE.md'), 'USER EDIT')
+    const second = await gen({ sender: {} }, dir) as { ok: boolean; written: string[]; skipped: string[] }
+    expect(second.written).toHaveLength(0)
+    expect(second.skipped).toHaveLength(2)
+    expect(fs.readFileSync(path.join(dir, 'CLAUDE.md'), 'utf8')).toBe('USER EDIT')
+  })
+
+  it('P1 refuses task file and spec generation in teaching window', async() => {
+    hoisted.winType.value = 'teaching'
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-teach-'))
+    const write = await getHandler('mt::ai::write-task')
+    const writeResult = await write({ sender: {} }, {
+      dir, intent: 'ask', selection: 'x', source: '', customText: ''
+    }) as { ok: boolean }
+    expect(writeResult.ok).toBe(false)
+    expect(fs.existsSync(path.join(dir, '.wenlan'))).toBe(false)
+    const gen = await getHandler('mt::ai::generate-spec')
+    const genResult = await gen({ sender: {} }, dir) as { ok: boolean }
+    expect(genResult.ok).toBe(false)
+    expect(fs.existsSync(path.join(dir, 'AGENTS.md'))).toBe(false)
+  })
 })
