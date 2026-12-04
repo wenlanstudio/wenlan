@@ -3,7 +3,7 @@
   "telemetryEnabled": true,
   "autoSaveDelay": 5000,
   "titleBarStyle": "custom",
-  "openFilesInNewWindow": false,
+  "openFilesInNewWindow": true,
   "openFolderInNewWindow": false,
   "zoom": 1.0,
   "hideScrollbar": false,

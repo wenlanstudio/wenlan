@@ -47,6 +47,25 @@ describe('static/preference.json stays in sync with the preference schema', () =
   })
 })
 
+describe('openFilesInNewWindow preference stays in sync', () => {
+  const KEY = 'openFilesInNewWindow'
+
+  it('is shipped in the defaults so the first start writes the intended value', () => {
+    expect(defaults, `add ${KEY} to static/preference.json`).toHaveProperty(KEY)
+  })
+
+  it('has the type the schema declares', () => {
+    const entry = schema[KEY]
+    expect(typeOf(defaults[KEY])).toBe(entry?.type)
+  })
+
+  // #30 一文件一窗口：首启默认曾与 schema（true）相悖，把存量用户固化在 false，
+  // 双击 md 落进已有窗口；1.4.7 migration 之外，静态默认也须与 schema 一致。
+  it('gives the switch the value the schema calls its default (true)', () => {
+    expect(defaults[KEY]).toEqual(schema[KEY]?.default)
+  })
+})
+
 describe('interfaceMode preference stays in sync', () => {
   const MODE_KEY = 'interfaceMode'
 

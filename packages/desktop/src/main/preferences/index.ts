@@ -49,6 +49,15 @@ class Preference extends TypedEmitter<PreferenceEvents> {
           if (store.get('startUpAction') === 'lastState') {
             store.set('startUpAction', 'openLastFolder')
           }
+        },
+        // #30（Typora 式一文件一窗口）：schema/renderer 默认均已改为 true，但首启
+        // 默认实际取自 static/preference.json，漏改导致存量用户固化 false —— 双击 md
+        // 关联打开被塞进已有窗口。迁移把存量 false 纠正为 true；用户之后仍可在设置
+        // 里关掉该开关（键存在时不被本迁移覆盖，因为 migration 只跑一次）。
+        '1.4.7': (store) => {
+          if (store.get('openFilesInNewWindow') === false) {
+            store.set('openFilesInNewWindow', true)
+          }
         }
       },
       beforeEachMigration: (_store, context) => {
