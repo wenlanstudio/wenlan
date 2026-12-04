@@ -65,11 +65,26 @@ const copyTree = (from, to) => {
   fs.cpSync(src, path.join(OUT, to), { recursive: true, dereference: true })
 }
 
+/**
+ * 从「依赖方的真实目录」逐级向上找包——与 Node 的解析规则一致。
+ * 独立仓用 npm 时依赖平铺在仓库自己的 node_modules；并入 wenlan 工作区（pnpm）后，
+ * 每个包的依赖只与它同级地放在 .pnpm/<包>/node_modules/ 里，仓库自己那层找不到。
+ */
+const findPackage = (name, fromDir) => {
+  for (let dir = fromDir; ; dir = path.dirname(dir)) {
+    const p = path.join(dir, "node_modules", name)
+    if (fs.existsSync(p)) return p
+    if (path.dirname(dir) === dir) return null
+  }
+}
+
 /** 把 npm 包连同依赖闭包拷进目标 node_modules（flat）。 */
-const copyDepTree = (name, destDir) => {
+const copyDepTree = (name, destDir, fromDir) => {
   if (name.startsWith("@types/")) return
-  const link = path.join(ROOT, "node_modules", name)
-  if (!fs.existsSync(link)) return // 内置模块 / 未安装
+  const link = fromDir
+    ? findPackage(name, fromDir)
+    : path.join(ROOT, "node_modules", name)
+  if (!link || !fs.existsSync(link)) return // 内置模块 / 未安装
   const dest = path.join(destDir, name)
   if (fs.existsSync(dest)) return
   // pnpm 的 node_modules 顶层全是 symlink/junction：cpSync 直接吃 symlink src
@@ -85,7 +100,7 @@ const copyDepTree = (name, destDir) => {
     return
   }
   const deps = { ...(pkg.dependencies || {}), ...(pkg.peerDependencies || {}) }
-  for (const d of Object.keys(deps)) copyDepTree(d, destDir)
+  for (const d of Object.keys(deps)) copyDepTree(d, destDir, src)
 }
 
 const main = () => {
@@ -127,14 +142,11 @@ const main = () => {
   copy("host/pptx/index.js", "pptx.js")
   const pptxDir = path.join(OUT, "lib", "pptxgenjs")
   fs.mkdirSync(path.join(pptxDir, "node_modules"), { recursive: true })
+  const pptxReal = fs.realpathSync(path.join(ROOT, "node_modules", "pptxgenjs"))
   // 同 copyDepTree：realpath 穿透 pnpm symlink 再实体复制，Windows 免特权。
-  fs.cpSync(
-    fs.realpathSync(path.join(ROOT, "node_modules", "pptxgenjs")),
-    pptxDir,
-    { recursive: true, dereference: true }
-  )
+  fs.cpSync(pptxReal, pptxDir, { recursive: true, dereference: true })
   const pptxDeps = require(path.join(ROOT, "node_modules", "pptxgenjs", "package.json")).dependencies || {}
-  for (const d of Object.keys(pptxDeps)) copyDepTree(d, path.join(pptxDir, "node_modules"))
+  for (const d of Object.keys(pptxDeps)) copyDepTree(d, path.join(pptxDir, "node_modules"), pptxReal)
   copyTree("export/pptx/sidecar", "lib/sidecar")
 
   const manifest = {
