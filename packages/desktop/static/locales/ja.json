@@ -104,12 +104,7 @@
       "license": "ライセンス",
       "about": "バージョン情報",
       "checkUpdates": "更新の確認",
-      "frontmatterDocs": "ドキュメント設定（Frontmatter）",
-      "frontmatterWenlan": "文覧 · 紙面",
-      "frontmatterSlides": "スライド · md2slides",
-      "frontmatterCodeRun": "コード実行 · mdcode2run",
-      "runnableLanguages": "コード実行 · 言語例",
-      "frontmatterQuiz": "クイズ · classbuzz"
+      "samplesGuide": "サンプルとドキュメント"
     },
     "marktext": {
       "title": "Wenlan",

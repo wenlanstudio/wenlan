@@ -104,12 +104,7 @@
       "license": "Lisans",
       "about": "Hakkında",
       "checkUpdates": "Güncellemeleri Denetle",
-      "frontmatterDocs": "Belge frontmatter'ı",
-      "frontmatterWenlan": "Wenlan · Kağıt görünümü",
-      "frontmatterSlides": "Slaytlar · md2slides",
-      "frontmatterCodeRun": "Kod çalıştırma · mdcode2run",
-      "runnableLanguages": "Kod çalıştırma · Dil örnekleri",
-      "frontmatterQuiz": "Yarışma · classbuzz"
+      "samplesGuide": "Örnekler ve belgeler"
     },
     "marktext": {
       "title": "Wenlan",

@@ -104,12 +104,7 @@
       "license": "Лицензия",
       "about": "О программе",
       "checkUpdates": "Проверить обновления",
-      "frontmatterDocs": "Frontmatter документа",
-      "frontmatterWenlan": "Вэньлань · Бумажный вид",
-      "frontmatterSlides": "Слайды · md2slides",
-      "frontmatterCodeRun": "Запуск кода · mdcode2run",
-      "runnableLanguages": "Запуск кода · Примеры языков",
-      "frontmatterQuiz": "Викторина · classbuzz"
+      "samplesGuide": "Примеры и документация"
     },
     "marktext": {
       "title": "Wenlan",

@@ -716,15 +716,8 @@ const commands: CommandDescriptor[] = [
   },
   {
     id: 'help.help-docs',
-    subcommands: [
-      { id: 'help.docs-wenlan', description: '', value: 'wenlan' },
-      { id: 'help.docs-slides', description: '', value: 'md2slides' },
-      { id: 'help.docs-coderun', description: '', value: 'mdcode2run' },
-      { id: 'help.docs-runnable', description: '', value: 'runnable-languages' },
-      { id: 'help.docs-quiz', description: '', value: 'classbuzz' }
-    ],
-    executeSubcommand: async(_, section) => {
-      window.electron.ipcRenderer.send('mt::open-help-docs', String(section))
+    execute: async() => {
+      window.electron.ipcRenderer.send('mt::open-help-docs', '')
     }
   },
   {

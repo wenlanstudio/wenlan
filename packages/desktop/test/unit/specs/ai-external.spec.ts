@@ -25,6 +25,10 @@ const hoisted = vi.hoisted(() => {
 
 vi.mock('electron', () => ({
   app: {
+    // samples.ts 用 getAppPath()/isPackaged 定位仓库根 samples/（唯一规范源）。
+    // vitest 的 cwd 是 packages/desktop，故 ../../samples 命中仓库根。
+    getAppPath: () => path.resolve(__dirname, '..', '..', '..'),
+    isPackaged: false,
     getPath: (name: string) => name === 'userData' ? os.tmpdir() : os.homedir()
   },
   BrowserWindow: {
@@ -136,8 +140,10 @@ describe('external AI bridge P0', () => {
     expect(first.ok).toBe(true)
     expect(first.written).toHaveLength(2)
     const agents = fs.readFileSync(path.join(dir, 'AGENTS.md'), 'utf8')
-    expect(agents).toContain('run')
-    expect(agents).toContain('todo')
+    // AGENTS.md 是 samples/AUTHORING-SPEC.md 的原样副本，不再有独立硬编码模板。
+    const spec = fs.readFileSync(path.resolve(__dirname, '..', '..', '..', '..', '..', 'samples', 'AUTHORING-SPEC.md'), 'utf8')
+    expect(agents).toBe(spec)
+    expect(agents).toContain('教学文档配置总表')
     expect(agents).toContain('.wenlan/ai-task.md')
     fs.writeFileSync(path.join(dir, 'CLAUDE.md'), 'USER EDIT')
     const second = await gen({ sender: {} }, dir) as { ok: boolean; written: string[]; skipped: string[] }

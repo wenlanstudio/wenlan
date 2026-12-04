@@ -22,6 +22,7 @@ import { app, BrowserWindow, ipcMain, type IpcMainInvokeEvent } from 'electron'
 import log from 'electron-log'
 
 import { WindowType } from '../windows/base'
+import { samplesFile } from '../samples'
 import {
   DEFAULT_AGENTS,
   type ExternalAgent,
@@ -145,9 +146,6 @@ const detectAgents = (): ExternalAgentDetection[] => readAgents().map(detectOne)
  * P1：任务文件 + 规范文件（external-ai-bridge.md §4.2 / §4.3）
  * ------------------------------------------------------------------ */
 
-/** 规范模板版本；文览版本对应特性集，AI 侧可读，升级时可检测覆盖。 */
-const SPEC_TEMPLATE_VERSION = '1.0'
-
 /** 意图 → 写进任务文件的指令正文（§4.1 表格）。 */
 const INTENT_INSTRUCTIONS: Record<AiTaskIntent, string> = {
   ask: '解释并回答所选内容；若涉及文览语法，按 AGENTS.md 的规范说明。',
@@ -157,56 +155,19 @@ const INTENT_INSTRUCTIONS: Record<AiTaskIntent, string> = {
 }
 
 /**
- * 文览写作规范模板（§4.3 内容清单）。外部 AI 读 AGENTS.md / CLAUDE.md，
- * 右栏（P3）把同一份内容塞进 system prompt——文览特性只维护这一份。
+ * AI 写作规范：直接读 samples/AUTHORING-SPEC.md 原文（唯一源）。
+ * 用户端 AI 读的 AGENTS.md 与用户帮助菜单打开的 samples 是同一份内容；
+ * 打包版走 <resources>/samples，dev 走源码仓根 samples。读取失败返回空串，
+ * 由 generateSpecFiles 统一报错，不静默写一份过期的硬编码规范。
  */
-export const buildSpecTemplate = (): string => `# 文览（Wenlan）写作规范（模板 v${SPEC_TEMPLATE_VERSION}）
-
-> 本文件由文览编辑器生成，供 AI 工具在工作目录中读取。
-> 遵循本规范写出的 markdown 才能被文览正确渲染与判分。
-
-## 1. 文览是什么
-
-文览是 markdown 编辑器 / 阅读器，同时是教学客户端。编辑器有六种视图：
-文（源码）/ 栏（分栏）/ 页（分页）/ 览（沉浸阅读）/ 映（全屏演示），
-写出的 markdown 在这六视图下都要能正确显示。
-
-## 2. 扩展 fence 语法
-
-文览识别以下 fence，普通 markdown 工具不认识它们——不懂就别写，写了要用对：
-
-- \`run\` 块：可执行代码块，渲染出「运行」按钮（实验手册让学生跑代码）；
-- \`todo\` 区：实验手册中**唯一允许学生作答**的区域，其余正文锁区；
-- \`quiz\` 块：题目块（客观题优先）。
-
-## 3. 课程 frontmatter
-
-讲义 / 实验手册头部可带 \`course\`、\`chapter\` 等字段，发布链路按这些字段归类。
-新增字段前先确认发布链路是否认识。
-
-## 4. 目录契约
-
-课程根目录结构固定：
-
-- \`doc/\`：讲义与实验手册（md + img + assets）；
-- \`code/\`：实验工程（如 Maven 项目）。
-
-\`doc/\` 中的 md 引用 \`../code\` 定位实验工程——不要把工程塞进 \`doc/\`。
-
-## 5. 写作红线
-
-- **实验手册正文不得含答案**，答案只能出现在运行时（\`run\` 块执行结果）或
-  \`todo\` 区由学生填写；
-- 讲义可写、可还原到服务器最新版本；
-- 判分只认**执行事实**（教师 trace 定序 + 学生本地运行记录），
-  生成再漂亮的文本也不构成判分依据；
-- 不要试图在 markdown 里藏答案或绕过判分——做不到，也没意义。
-
-## 6. 任务文件
-
-每次接到任务先读 \`.wenlan/ai-task.md\`：里面写明意图、选区原文、来源文档。
-该文件是覆盖写的单发任务，不含历史。用户未读任务文件时可直接看剪贴板里的选区。
-`
+export const buildSpecTemplate = (): string => {
+  try {
+    return fs.readFileSync(samplesFile('AUTHORING-SPEC.md'), 'utf8')
+  } catch (err) {
+    log.error('ai.readSpec failed:', err)
+    return ''
+  }
+}
 
 /** 覆盖写任务文件（单发，不留历史）；.wenlan/ 建在工作目录内。 */
 const writeTaskFile = (payload: AiWriteTaskPayload): AiWriteTaskResult => {
@@ -257,6 +218,14 @@ const generateSpecFiles = (dir: string): AiSpecResult => {
     return { ok: false, written: [], skipped: [], message: 'Invalid workspace directory.' }
   }
   const template = buildSpecTemplate()
+  if (!template) {
+    return {
+      ok: false,
+      written: [],
+      skipped: [],
+      message: `规范源缺失：${samplesFile('AUTHORING-SPEC.md')}\n请重新安装文览。`
+    }
+  }
   const written: string[] = []
   const skipped: string[] = []
   try {

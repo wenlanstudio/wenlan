@@ -30,42 +30,13 @@ const isUpdatable = (): boolean => {
 
 export default function(): MenuItemConstructorOptions {
   const submenu: MenuItemConstructorOptions[] = [
-    // 离线帮助：五份参照文档分别由各项目维护，构建时同步进 static/help/。
-    // 独立窗口承载（不与主窗口的 side-bar 文件树争左侧位置），可离线查阅。
+    // 示例与文档：在文览里打开随包 samples/README.md（学习路径入口）。
+    // samples 是唯一规范源，用户和 AI 读同一份；不再用同步快照的离线帮助窗。
     {
-      label: t('menu.help.frontmatterDocs'),
-      submenu: [
-        {
-          label: t('menu.help.frontmatterWenlan'),
-          click() {
-            actions.showHelpDocs('wenlan')
-          }
-        },
-        {
-          label: t('menu.help.frontmatterSlides'),
-          click() {
-            actions.showHelpDocs('md2slides')
-          }
-        },
-        {
-          label: t('menu.help.frontmatterCodeRun'),
-          click() {
-            actions.showHelpDocs('mdcode2run')
-          }
-        },
-        {
-          label: t('menu.help.runnableLanguages'),
-          click() {
-            actions.showHelpDocs('runnable-languages')
-          }
-        },
-        {
-          label: t('menu.help.frontmatterQuiz'),
-          click() {
-            actions.showHelpDocs('classbuzz')
-          }
-        }
-      ]
+      label: t('menu.help.samplesGuide'),
+      click(_menuItem, browserWindow) {
+        actions.showHelpDocs(browserWindow as BrowserWindow | undefined)
+      }
     },
     {
       type: 'separator'

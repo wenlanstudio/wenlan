@@ -64,7 +64,9 @@ For authoring and teaching-document syntax, `samples/` is the canonical
 example set: read `samples/README.md` for the learning path and
 `samples/AUTHORING-SPEC.md` for the single source of truth of all formal
 configuration keys. When changing a config key, update the spec and the
-corresponding example, then run `pnpm help:docs`.
+corresponding example. This file is shipped read-only as `resources/samples/`
+and is also copied verbatim into generated `AGENTS.md` / `CLAUDE.md` for the
+user-side AI — one source for the user docs and the AI spec.
 
 ```
 <repo-root>/

@@ -104,12 +104,7 @@
       "license": "Licença",
       "about": "Sobre",
       "checkUpdates": "Verificar Atualizações",
-      "frontmatterDocs": "Frontmatter do documento",
-      "frontmatterWenlan": "Wenlan · Vista de papel",
-      "frontmatterSlides": "Slides · md2slides",
-      "frontmatterCodeRun": "Execução de código · mdcode2run",
-      "runnableLanguages": "Execução de código · Exemplos de linguagem",
-      "frontmatterQuiz": "Quiz · classbuzz"
+      "samplesGuide": "Exemplos e documentação"
     },
     "marktext": {
       "title": "Wenlan",

@@ -109,7 +109,7 @@ The pipeline: **parse → logical pagination (sections) → physical pagination
   tools/                    build-host, check-deps, smoke, export-html,
                             ir-snapshot, shot-update, pack-marktext, etc.
   examples/                 demo.md (feature overview) + quiz-demo.md.
-  docs/                     API.md, FRONTMATTER.md, design notes, assets.
+  docs/                     API.md, design notes, assets.
   out/, lib/, dist/         Build artifacts (git-ignored).
 ```
 

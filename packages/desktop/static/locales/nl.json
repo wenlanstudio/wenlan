@@ -104,12 +104,7 @@
       "license": "Licentie",
       "about": "Over",
       "checkUpdates": "Controleer op updates",
-      "frontmatterDocs": "Document-frontmatter",
-      "frontmatterWenlan": "Wenlan · Papierweergave",
-      "frontmatterSlides": "Dia's · md2slides",
-      "frontmatterCodeRun": "Code-uitvoering · mdcode2run",
-      "runnableLanguages": "Code-uitvoering · Taalvoorbeelden",
-      "frontmatterQuiz": "Quiz · classbuzz"
+      "samplesGuide": "Voorbeelden & documentatie"
     },
     "marktext": {
       "title": "Wenlan",
