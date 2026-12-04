@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-sources-hash="e6b15716ca5cae03">
+<html lang="zh-CN" data-sources-hash="e741e84a530db243">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -122,7 +122,7 @@
       <nav class="nav">
         <a href="#overview" data-id="overview" class="nav-item">
           <span class="nav-title">总览</span>
-          <span class="nav-sub">五份参照文档的查阅入口</span>
+          <span class="nav-sub">四份真源 + 课堂竞答参照的查阅入口</span>
         </a>
         <a href="#wenlan" data-id="wenlan" class="nav-item">
           <span class="nav-title">文览 · 纸面叶</span>
@@ -145,7 +145,7 @@
           <span class="nav-sub">无 YAML frontmatter · 题注 + 房间</span>
         </a>
       </nav>
-      <div class="sidebar-footer">文览生态 · 五份文档分别由各项目维护</div>
+      <div class="sidebar-footer">文览生态 · 四份真源由各项目维护，课堂竞答参照由文览维护</div>
     </aside>
     <main class="content">
       <section class="doc" id="overview" data-index="0">
@@ -564,6 +564,11 @@ shell 目标       : 块内提示符 [user@host] &gt; 顶层 host/user &gt; 引�
     PORT: 3306
     USER: root
     DATABASE: &quot;&lt;库名&gt;&quot;
+  hive:
+    HOST: node0
+    PORT: 10000
+    DATABASE: dw_shop
+    USER: zhangsan
 </code></pre>
 <p>键的完整清单见本帮助窗的「代码运行 · mdcode2run」（<code>FRONTMATTER.md</code>）。</p>
 <p><strong>运行前提</strong>：</p>
@@ -603,14 +608,14 @@ shell 目标       : 块内提示符 [user@host] &gt; 顶层 host/user &gt; 引�
 <tr>
 <td>mysql</td>
 <td><code>sql</code> <code>mysql</code></td>
-<td>mysql 客户端</td>
-<td>客户端在 PATH + 数据库可连</td>
+<td>mysql2 常驻连接（无文档时回退 CLI）</td>
+<td>数据库可连；密码在引擎配置</td>
 </tr>
 <tr>
 <td>hive</td>
 <td><code>hive</code> <code>hql</code> <code>hiveql</code> <code>sparksql</code></td>
-<td>beeline</td>
-<td>HS2 可连</td>
+<td>hive-driver 常驻会话（回退 beeline/SSH）</td>
+<td>HS2 可连；密码在引擎配置</td>
 </tr>
 <tr>
 <td>file</td>
@@ -621,20 +626,20 @@ shell 目标       : 块内提示符 [user@host] &gt; 顶层 host/user &gt; 引�
 </tbody></table>
 <p><strong>三条通则</strong>：</p>
 <ol>
-<li><strong>章 = 会话边界</strong>：同一 <code>#</code> 章节内，<code>python</code> / <code>java</code> 的多次运行共享命名空间（变量、import 一直留着）；<code>h1</code> 换章就换会话。</li>
+<li><strong>一篇 md = 一个 notebook</strong>（2026-11-23 改）：同一文档内所有 <code>python</code> / <code>java</code> 块共享命名空间（变量、import 一直留着），<strong>跨章也共享</strong>；换文档才换会话。章只用于判分分片与 UI 跟随，不再是会话边界。</li>
 <li><strong><code>shell</code> / <code>powershell</code> / <code>sql</code> / <code>hive</code> / <code>file</code> 是一次性</strong>：跑完即断，靠数据（文件、数据库表）传递，不靠会话变量。</li>
 <li><strong>点 ▶ 的前提</strong>：块必须有 <code>runnable</code>——语言标记被识别、没有冲突旗标（<code>demo</code> / <code>job</code>+远端 / 非法 <code>file=</code> 路径会挡住）。</li>
 </ol>
 <hr>
 <h2>一、Python（常驻会话）</h2>
-<p>同章内变量继续用。最后一行表达式会直接显示值，不用 <code>print</code>。</p>
+<p>同文档内变量继续用（跨章同样）。最后一行表达式会直接显示值，不用 <code>print</code>。</p>
 <pre><code class="language-python">x = 6
 y = 7
 </code></pre>
 <pre><code class="language-python">x * y
 </code></pre>
 <blockquote>
-<p>预期：第一段无输出（赋值）；第二段显示 <code>42</code>。两段共享 <code>x</code> <code>y</code>——这就是&quot;会话&quot;。</p>
+<p>预期：第一段无输出（赋值）；第二段显示 <code>42</code>。两段共享 <code>x</code> <code>y</code>——这就是&quot;会话&quot;（一篇 md 一个，跨章延续）。</p>
 </blockquote>
 <hr>
 <h2>二、Java JShell（常驻会话）</h2>
@@ -644,7 +649,7 @@ y = 7
 <pre><code class="language-java">IntStream.rangeClosed(1, 10).sum()
 </code></pre>
 <blockquote>
-<p>预期：第二段显示 <code>55</code>。JShell 每次会话从头初始化，第一段的 import 在同章后面一直有效。</p>
+<p>预期：第二段显示 <code>55</code>。JShell 每次会话从头初始化，第一段的 import 在本文档后面一直有效（跨章同样）。</p>
 </blockquote>
 <hr>
 <h2>三、Shell（Git Bash，一次性）</h2>
@@ -716,20 +721,20 @@ Write-Output $text
 <p>预期：第一段显示版本号（5.1.x）与当前文档目录；第二段输出中文不乱码。</p>
 </blockquote>
 <hr>
-<h2>五、MySQL（query，出行列）</h2>
-<p>需要本机 PATH 上有 <code>mysql</code> 客户端、且 <code>code-exec.mysql</code> 指向的数据库能连。结果以<strong>行列</strong>形式回来，不是纯文本。</p>
+<h2>五、MySQL（常驻连接会话，出行列）</h2>
+<p>有文档路径时走常驻连接（一篇 md 一个会话）：<code>USE</code>、临时表、会话变量跨块保留，<code>setup</code> / <code>expect</code> / 重放对 SQL 块同样生效；无文档路径（CLI 直跑）回退一次性 <code>mysql</code> CLI。数据库需可连，密码只放引擎配置层（讲义 front-matter 无权携带）。</p>
 <pre><code class="language-sql">SELECT 1 AS one, &#39;ok&#39; AS status;
 </code></pre>
 <blockquote>
-<p>预期：返回一行两列 <code>one=1 / status=ok</code>。连不上时错误卡片会显示客户端报错（主机 / 凭据在 front-matter，密码只放引擎配置层，讲义里写不了）。</p>
+<p>预期：返回一行两列 <code>one=1 / status=ok</code>。<code>LOAD DATA LOCAL INFILE</code> 由 <code>infileStreamFactory</code> 供流：相对路径先找文档工作目录，再找讲义目录；服务端需开启 <code>local_infile</code>。</p>
 </blockquote>
 <hr>
-<h2>六、Hive（query，走 beeline）</h2>
-<p>需要 HS2 可连、beeline 可用。若本机没装 beeline，此块点 ▶ 会报&quot;找不到 beeline&quot;——属正常，按你集群的 <code>code-exec.hive</code> 配好即可。</p>
+<h2>六、Hive（Thrift 常驻会话，出行列）</h2>
+<p>有文档路径且未配 <code>hive.SSH_HOST</code> 时，一篇 md 开一个 HiveServer2 会话：<code>USE</code> / <code>SET</code> / 临时表跨块保留，<code>setup</code> / <code>expect</code> / 重放对 Hive 块同样生效。走 <code>hive-driver</code> 的 Thrift 直连，默认 binary TCP + <code>nosasl</code>；引擎配置可切 <code>TRANSPORT: http</code>（需 <code>HTTP_PATH</code>）与 <code>AUTH: plain|ldap</code>。密码只放引擎配置层。无文档路径或配了 <code>SSH_HOST</code> 时回退原有 beeline（本地或 SSH 远端）一次性执行。</p>
 <pre><code class="language-hive">SELECT 1 AS one, &#39;ok&#39; AS status;
 </code></pre>
 <blockquote>
-<p>预期：结构化一行两列。<code>hive</code> <code>hql</code> <code>hiveql</code> <code>sparksql</code> 四个标记等价。</p>
+<p>预期：结构化一行两列。<code>hive</code> <code>hql</code> <code>hiveql</code> <code>sparksql</code> 四个标记等价。Kerberos 暂未启用（需原生 <code>kerberos</code> 模块且 <code>qop=auth</code>），会明确报错而非静默降级。</p>
 </blockquote>
 <hr>
 <h2>七、File（点 ▶ 写文件，不执行语言）</h2>
@@ -846,7 +851,7 @@ SELECT * FROM 不存在的表;
 
       </section>
       <section class="doc" id="classbuzz" data-index="5">
-        <div class="source">来源：<code>classbuzz/docs/FRONTMATTER.md</code> · 由各项目维护，经 <code>sync-help-docs.mjs</code> 同步</div>
+        <div class="source">来源：<code>wenlan/packages/desktop/static/help/sources/classbuzz.md</code> · 由各项目维护，经 <code>sync-help-docs.mjs</code> 同步</div>
 <blockquote>
 <p>依据源码逐项核实（2026-11-06）：题目标记由 md2slides 的 <code>core/quiz/parse.js</code> 解析，
 房间协议见本仓 <code>DESIGN.md</code> §7。字段有增删先改代码，再同步本文件。
