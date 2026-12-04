@@ -1,0 +1,10 @@
+{
+  "problems": [
+    { "code": "UNKNOWN_PARAM", "line": 1, "verb": "quiz-single" },
+    { "code": "UNKNOWN_PARAM", "line": 1, "verb": "quiz-single" },
+    { "code": "UNKNOWN_PARAM", "line": 1, "verb": "quiz-single" },
+    { "code": "UNKNOWN_PARAM", "line": 1, "verb": "quiz-single" },
+    { "code": "BAD_ENUM", "line": 7, "verb": "check-file" }
+  ],
+  "warnings": []
+}

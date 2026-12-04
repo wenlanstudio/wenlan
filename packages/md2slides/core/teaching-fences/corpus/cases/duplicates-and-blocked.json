@@ -1,0 +1,10 @@
+{
+  "quizzes": [
+    { "id": "dup", "stem": "第一题。" },
+    { "id": "dup", "stem": "同一 id 再来一次。" }
+  ],
+  "problems": [
+    { "code": "QUIZ_DUPLICATE_ID", "line": 5, "verb": "quiz" }
+  ],
+  "warnings": []
+}

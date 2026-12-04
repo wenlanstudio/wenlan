@@ -1,0 +1,5 @@
+{
+  "steps": [{ "id": "s1", "name": "Shuffle", "point": 4, "asserts": 0 }],
+  "problems": [],
+  "warnings": []
+}
