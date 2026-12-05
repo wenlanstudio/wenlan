@@ -3,6 +3,7 @@ import path from 'path'
 import Store, { type Schema } from 'electron-store'
 import { BrowserWindow, ipcMain, nativeTheme } from 'electron'
 import log from 'electron-log'
+import { withRequiredTreeExcludes } from 'common/filesystem/paths'
 import { isWindows } from '../config'
 import { hasSameKeys } from '../utils'
 import { onInternalChannel } from '../utils/internalIpc'
@@ -99,6 +100,18 @@ class Preference extends TypedEmitter<PreferenceEvents> {
     if (!this.hasPreferencesFile) {
       this.store.set(defaultSettings)
     } else {
+      // Stored exclude lists predate newly added required patterns (e.g. .wenlan).
+      // Top them up additively on every start — unlike a versioned migration,
+      // this also reaches users already on the current version. Custom entries
+      // and ordering are preserved.
+      const storedExcludes = this.store.get('treePathExcludePatterns')
+      if (Array.isArray(storedExcludes)) {
+        const merged = withRequiredTreeExcludes(storedExcludes)
+        if (merged.length !== storedExcludes.length) {
+          this.store.set('treePathExcludePatterns', merged)
+        }
+      }
+
       // Because `this.getAll()` will return a plainObject, so we can not use `hasOwnProperty` method
       // const plainObject = () => Object.create(null)
       const userSetting = this.getAll() as Record<string, unknown>

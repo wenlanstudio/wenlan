@@ -185,8 +185,29 @@ export const checkPathExcludePattern = (pathname: string, patterns: readonly str
     if (minimatch(pathname, pattern, { matchBase: true })) {
       return true
     }
+    // A trailing `/**` matches descendants but not the directory node itself:
+    // chokidar reports `D:/proj/.git` (no trailing separator), so `**/.git/**`
+    // alone left an empty `.git` folder in the tree. Strip the suffix for a
+    // second test — this fixes every default and user-defined pattern at once.
+    if (pattern.endsWith('/**') && minimatch(pathname, pattern.slice(0, -3), { matchBase: true })) {
+      return true
+    }
   }
   return false
+}
+
+/**
+ * Patterns that must stay hidden even when a user's stored exclude list
+ * predates them. Purely additive: anything the user configured is preserved.
+ */
+export const REQUIRED_TREE_EXCLUDES = ['**/.wenlan/**'] as const
+
+export const withRequiredTreeExcludes = (patterns: readonly string[]): string[] => {
+  const result = [...patterns]
+  for (const pattern of REQUIRED_TREE_EXCLUDES) {
+    if (!result.includes(pattern)) result.push(pattern)
+  }
+  return result
 }
 
 /**

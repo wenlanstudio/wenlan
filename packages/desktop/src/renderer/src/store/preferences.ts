@@ -195,6 +195,7 @@ export const usePreferencesStore = defineStore('preferences', {
       '**/out/**',
       '**/.cache/**',
       '**/.idea/**',
+      '**/.wenlan/**',
       '**/venv/**',
       '**/.venv/**',
       '**/__pycache__/**'
