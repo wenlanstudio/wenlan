@@ -184,6 +184,13 @@
       "tokyoNightStorm": "Tokyo Night Storm",
       "typoraLight": "Typora Light",
       "ulyssesLight": "Ulysses Light"
+    },
+    "project": {
+      "title": "Project",
+      "initCourse": "Initialize as Course Project…",
+      "deinitCourse": "Remove Course Project Marker",
+      "updateSpec": "Update AI Spec Files…",
+      "recentProjects": "Recent Projects"
     }
   },
   "contextMenu": {
@@ -971,6 +978,10 @@
       "insertGroup": "Insert Column Group",
       "insertSplit": "Insert Column Split",
       "endGroup": "End Column Group"
+    },
+    "project": {
+      "initCourse": "Project: Initialize as Course Project",
+      "deinitCourse": "Project: Remove Course Project Marker"
     }
   },
   "common": {
@@ -1392,6 +1403,32 @@
       "path": "PATH",
       "none": "bulunamadı"
     },
-    "resetDefault": "Varsayılanlara sıfırla"
+    "resetDefault": "Varsayılanlara sıfırla",
+    "autoSpec": "Auto-create AI spec",
+    "autoSpecHint": "On the first AI conversation, create AGENTS.md / CLAUDE.md without asking again."
+  },
+  "project": {
+    "courseBadge": "Course Project",
+    "genericBadge": "Project",
+    "specVersion": "spec v{version}",
+    "noSpec": "no spec",
+    "outdated": "spec update available",
+    "initTitle": "Initialize as Course Project",
+    "initPrompt": "Project name (leave blank to use the folder name)",
+    "initSuccess": "Course project initialized.",
+    "initFailed": "Failed to initialize course project",
+    "deinitConfirm": "Remove the course marker? doc/ and code/ files will be kept.",
+    "deinitSuccess": "Course project marker removed.",
+    "deinitFailed": "Failed to remove marker",
+    "notCourse": "Current project is not a course project",
+    "localProjects": "Local course projects",
+    "unbound": "unbound",
+    "specConfirmTitle": "First AI conversation",
+    "specConfirmMessage": "Create AGENTS.md, CLAUDE.md and .wenlan/project.json in {name} ({dir})?",
+    "specUpgradeMessage": "AI spec template in {name} is outdated. Update the spec files now?",
+    "specConfirmRemember": "Create automatically next time",
+    "specCreate": "Create spec files",
+    "specSkip": "Skip for now",
+    "workspaceRequired": "Open a folder as a project first"
   }
 }

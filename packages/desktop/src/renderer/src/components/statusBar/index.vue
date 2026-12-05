@@ -1,5 +1,14 @@
 <template>
   <div class="status-bar">
+    <!-- 工程身份徽标：打开文件夹即有工程；课程工程与规范版本从 manifest 派生。 -->
+    <button
+      v-if="projectBadge && !isWindowFullScreen && !presentExclusive"
+      class="status-project"
+      :title="projectBadgeTitle"
+      @click="refreshProjectInfo"
+    >
+      {{ projectBadge }}
+    </button>
     <!-- 教育版叠加指示：发布成功后显示锚定的版本与发布班数，可点开重新发布。
          未登录不显示（N1）：本地元数据还在，但登出的实例表面不留教学概念。 -->
     <button
@@ -168,6 +177,7 @@ import { useEditorStore } from '@/store/editor'
 import { useEditorViewStore } from '@/store/editorView'
 import { useTeachingStore } from '@/store/teaching'
 import { useAuthStore } from '@/store/auth'
+import { useProjectStore } from '@/store/project'
 import ViewSwitcher from '@/components/viewSwitcher/index.vue'
 import WordCount from '@/components/wordCount/index.vue'
 
@@ -188,6 +198,24 @@ const { state: authState, isStudent } = storeToRefs(useAuthStore())
 
 const { currentFile, selectionWordCount, readOnly } = storeToRefs(editorStore)
 const { isWindowFullScreen, leafSelection, presentExclusive } = storeToRefs(editorViewStore)
+const projectStore = useProjectStore()
+const { projectInfo } = storeToRefs(projectStore)
+
+const refreshProjectInfo = (): void => {
+  void projectStore.REFRESH_PROJECT_INFO()
+}
+const projectBadge = computed(() => {
+  const info = projectInfo.value
+  if (!info || !projectStore.projectTree) return ''
+  const kind = info.isCourse ? t('project.courseBadge') : t('project.genericBadge')
+  const spec = info.specTemplate
+    ? info.specOutdated
+      ? ` · ${t('project.outdated')}`
+      : ` · ${t('project.specVersion', { version: info.specTemplate })}`
+    : ` · ${t('project.noSpec')}`
+  return `[${kind}] ${info.name}${spec}`
+})
+const projectBadgeTitle = computed(() => projectInfo.value?.root || '')
 
 const wordCount = computed(() => currentFile.value?.wordCount)
 
@@ -287,6 +315,21 @@ const followClassroom = (): void => {
   color: var(--editorColor60);
   font-size: 11px;
   user-select: none;
+}
+
+.status-project {
+  margin-right: 8px;
+  padding: 2px 8px;
+  border: 1px solid var(--wenlan-border, #d4d4d4);
+  border-radius: 4px;
+  background: var(--wenlan-panel-bg, transparent);
+  color: var(--editorColor60);
+  cursor: pointer;
+  font-size: 11px;
+  max-width: 40vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .status-teaching {

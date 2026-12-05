@@ -524,5 +524,10 @@
     "description": "General--Default external AI agent used by the selection bubble. Falls back to the first available agent when unavailable.--internal",
     "type": "string",
     "default": "zcode"
+  },
+  "aiAutoSpec": {
+    "description": "General--Create AGENTS.md / CLAUDE.md automatically on the first AI conversation instead of asking each time.--internal",
+    "type": "boolean",
+    "default": false
   }
 }

@@ -26,6 +26,9 @@ export const useAuthStore = defineStore('auth', () => {
     return roles.some((role) => role.toLowerCase().includes('student'))
   })
 
+  /** 教育用户 = 已登录文枢且非学生；角色来自缓存，断网可判定。 */
+  const isEducationUser = computed(() => state.value.loggedIn && !isStudent.value)
+
   async function init(): Promise<void> {
     state.value = await window.auth.getState()
     ready.value = true
@@ -47,5 +50,5 @@ export const useAuthStore = defineStore('auth', () => {
     })
   }
 
-  return { state, ready, isStudent, init, apply, listen }
+  return { state, ready, isStudent, isEducationUser, init, apply, listen }
 })

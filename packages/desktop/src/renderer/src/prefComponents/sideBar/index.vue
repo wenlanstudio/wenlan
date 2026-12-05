@@ -43,7 +43,6 @@
 <script setup lang="ts">
 import { getCategory, getTranslatedSearchContent } from './config'
 import { computed, ref, watch, onMounted, onUnmounted } from 'vue'
-import { useAuthStore } from '@/store/auth'
 import { useRouter, useRoute } from 'vue-router'
 import { Search } from '@element-plus/icons-vue'
 import { useI18n } from 'vue-i18n'
@@ -70,11 +69,8 @@ const router = useRouter()
 const route = useRoute()
 
 const currentCategory = ref<string>('general')
-// 学生账号不出现 AI 配置入口（外部 AI 裁决 §6：教学侧零 AI）。
-const auth = useAuthStore()
-const categories = computed(() =>
-  getCategory().filter(c => c.label !== 'ai' || !auth.isStudent)
-)
+// 学生账号 = 普通用户，编辑器创作侧的 AI 配置入口同等可见；教学窗另按窗口类型门控。
+const categories = computed(() => getCategory())
 const restaurants = ref<SearchEntry[]>([])
 const state = ref<string>('')
 

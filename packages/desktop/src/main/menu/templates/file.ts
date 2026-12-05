@@ -1,3 +1,5 @@
+import fs from 'fs'
+import path from 'path'
 import {
   app,
   type BaseWindow,
@@ -6,6 +8,7 @@ import {
   type MenuItemConstructorOptions
 } from 'electron'
 import * as actions from '../actions/file'
+import { readProjectManifest } from '../../project'
 import { userSetting } from '../actions/marktext'
 import { isOsx } from '../../config'
 import { t } from '../../i18n'
@@ -94,6 +97,33 @@ export default function(
   }
 
   if (!isOsx) {
+    // 「最近工程」= 最近访问路径中的目录项；徽标直接读 manifest，不写第四份数据。
+    const recentProjectSubmenu: MenuItemConstructorOptions[] = []
+    for (const item of recentlyUsedFiles) {
+      let isDir: boolean
+      try {
+        isDir = fs.statSync(item).isDirectory()
+      } catch {
+        continue
+      }
+      if (!isDir) continue
+      const manifest = readProjectManifest(item)
+      const badge = manifest?.kind === 'course' ? ` [${t('project.courseBadge')}]` : ''
+      const label = `${path.basename(item)}${badge}`
+      recentProjectSubmenu.push({
+        label,
+        click(_menuItem, browserWindow) {
+          if (browserWindow) actions.openFileOrFolder(browserWindow as BrowserWindow, item)
+        }
+      })
+    }
+    if (recentProjectSubmenu.length) {
+      submenu.push({
+        label: t('menu.project.recentProjects'),
+        submenu: recentProjectSubmenu
+      })
+    }
+
     const recentlyUsedSubmenu: MenuItemConstructorOptions[] = []
     const recentlyUsedMenu: MenuItemConstructorOptions = {
       label: t('menu.file.openRecent'),

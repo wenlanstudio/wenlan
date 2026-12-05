@@ -9,6 +9,7 @@ import paragraph from './paragraph'
 import format from './format'
 import theme from './theme'
 import teaching from './teaching'
+import project from './project'
 import type Keybindings from '../../keyboard/shortcutHandler'
 import type Preference from '../../preferences'
 
@@ -47,6 +48,7 @@ export default function(
     format(keybindings),
     view(keybindings),
     theme(preferences),
+    project(preferences),
     teaching(),
     help()
   ]

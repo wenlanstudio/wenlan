@@ -74,6 +74,8 @@ export interface AuthPersisted {
   encRefreshToken: string
   expiresAt: string
   user: WenshuUser
+  /** 角色缓存：服务端仍是权限权威，本地只用于离线 UI 门控（project-model.md §7）。 */
+  roles?: string[]
 }
 
 export type AuthRequest = <T = unknown>(

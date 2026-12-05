@@ -29,7 +29,7 @@ vi.mock('electron', () => ({
     // vitest 的 cwd 是 packages/desktop，故 ../../samples 命中仓库根。
     getAppPath: () => path.resolve(__dirname, '..', '..', '..'),
     isPackaged: false,
-    getPath: (name: string) => name === 'userData' ? os.tmpdir() : os.homedir()
+    getPath: (name: string) => name === 'userData' ? tmpUserData : os.homedir()
   },
   BrowserWindow: {
     fromWebContents: () => ({ type: hoisted.winType.value })
@@ -38,7 +38,9 @@ vi.mock('electron', () => ({
     handle: (channel: string, fn: (...args: unknown[]) => unknown) => {
       hoisted.handleMock(channel, fn)
     }
-  }
+  },
+  // 单测不提供 showMessageBox：ensureSpecForAi 静默跳过，由各用例显式 generateSpec。
+  dialog: {}
 }))
 
 vi.mock('child_process', () => ({
@@ -51,7 +53,9 @@ vi.mock('electron-log', () => ({
   default: { debug: vi.fn(), error: vi.fn(), info: vi.fn(), warn: vi.fn() }
 }))
 
-const tmpPrefs = path.join(os.tmpdir(), 'preferences.json')
+const tmpUserData = path.join(os.tmpdir(), 'wenlan-ai-test-userdata')
+fs.mkdirSync(tmpUserData, { recursive: true })
+const tmpPrefs = path.join(tmpUserData, 'preferences.json')
 
 const getHandler = async(channel: string) => {
   const { registerAiHandlers } = await import('../../../src/main/ipc/ai')
@@ -133,22 +137,28 @@ describe('external AI bridge P0', () => {
     expect(content).toContain('按 AGENTS.md 的文览写作规范改写')
   })
 
-  it('P1 writes task file at project root when called from a nested dir', async() => {
+  it('project-model v2: only a course marker anchors nested AI calls', async() => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-task-root-'))
     const nested = path.join(dir, 'doc', 'chapter')
     fs.mkdirSync(nested, { recursive: true })
-    const gen = await getHandler('mt::ai::generate-spec')
-    await gen({ sender: {} }, dir)
     const write = await getHandler('mt::ai::write-task')
-    const result = await write({ sender: {} }, {
-      dir: nested,
-      intent: 'ask',
+    const payload = {
+      intent: 'ask' as const,
       selection: 'x',
       source: path.join(nested, 'd.md'),
       customText: ''
-    }) as { ok: boolean; path: string }
-    expect(result.ok).toBe(true)
-    expect(result.path).toBe(path.join(dir, '.wenlan', 'ai-task.md'))
+    }
+    // 普通工程互不归属：嵌套目录各自为根。
+    const plain = await write({ sender: {} }, { ...payload, dir: nested }) as { path: string }
+    expect(plain.path).toBe(path.join(nested, '.wenlan', 'ai-task.md'))
+
+    fs.mkdirSync(path.join(dir, '.wenlan'), { recursive: true })
+    fs.writeFileSync(path.join(dir, '.wenlan', 'project.json'), JSON.stringify({
+      version: 2, kind: 'course', id: 'course-1', name: 'course', specTemplate: 1,
+      course: { code: 'demo' }, dirs: { doc: 'doc', code: 'code' }
+    }))
+    const anchored = await write({ sender: {} }, { ...payload, dir: nested }) as { path: string }
+    expect(anchored.path).toBe(path.join(dir, '.wenlan', 'ai-task.md'))
   })
 
   it('P1 writes AGENTS.md and CLAUDE.md once at project root, skipping existing ones', async() => {
@@ -176,7 +186,7 @@ describe('external AI bridge P0', () => {
     expect(fs.readFileSync(path.join(dir, 'CLAUDE.md'), 'utf8')).toBe('USER EDIT')
   })
 
-  it('P1 reuses project root from nested dirs and reports old nested specs', async() => {
+  it('P1 reports old nested specs and keeps them untouched', async() => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-spec-root-'))
     const nested = path.join(dir, 'a', 'b', 'c', 'd')
     fs.mkdirSync(nested, { recursive: true })
@@ -185,7 +195,7 @@ describe('external AI bridge P0', () => {
     expect(first.ok).toBe(true)
 
     fs.writeFileSync(path.join(nested, 'AGENTS.md'), 'OLD NESTED SPEC')
-    const second = await gen({ sender: {} }, nested) as {
+    const second = await gen({ sender: {} }, dir) as {
       ok: boolean; root: string; written: string[]; skipped: string[]; duplicates: string[]
     }
     expect(second.root).toBe(dir)

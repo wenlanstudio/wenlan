@@ -4,7 +4,7 @@ import { delay, isMac } from '@/util'
 import { isUpdatable } from './utils'
 import getCommandDescriptionById from './descriptions'
 import { t } from '../i18n'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { useTeachingStore } from '@/store/teaching'
 import { useAuthStore } from '@/store/auth'
 import { useEditorStore } from '@/store/editor'
@@ -877,16 +877,12 @@ const commands: CommandDescriptor[] = [
 // etc
 
 // 外部 AI 桥接（external-ai-bridge.md §9 P0）：命令面板入口，run() 时探测
-// 可用 agent 填子命令；学生账号不注册（软门控），教学窗由 main handler 拒。
+// 可用 agent 填子命令。学生账号 = 普通用户，创作侧入口一视同仁；
+// 教学窗由 main handler 按窗口类型硬拒（§6）。
 // 动态子命令用 run() 异步填充（commandPalette 支持 run → subcommands）。
 {
-  const isStudentUser = (): boolean => Boolean(
-    useAuthStore().state.roles?.some(r => r.toLowerCase().includes('student'))
-  )
   commands.push({
     id: 'ai.openExternal',
-    // 软门控：学生账号在任何窗口都不列出；硬门控在 main handler（教学窗）。
-    isVisible: () => !isStudentUser(),
     async run() {
       const detections = await window.electron.ai.detectAgents()
       const available = detections.filter(d => d.available)
@@ -902,29 +898,45 @@ const commands: CommandDescriptor[] = [
     executeSubcommand: async(_commandId, value) => {
       const agentId = String(value ?? '')
       if (!agentId) return
-      const dir = useProjectStore().GET_ROOT_DIRECTORY()
-      const res = await window.electron.ai.launchExternal(agentId, dir || '')
+      const projectStore = useProjectStore()
+      const dir = projectStore.GET_ROOT_DIRECTORY()
+      const res = await window.electron.ai.launchExternal(
+        agentId,
+        dir || '',
+        projectStore.IS_WORKSPACE_ROOT()
+      )
       if (!res.ok) ElMessage.warning(res.message || 'Launch failed')
     }
   })
 
-  // P1：生成 AI 规范文件（AGENTS.md + CLAUDE.md，§4.3）。写入唯一工程根，
-  // 子目录调用会向上归并；已存在则跳过（不覆盖用户的手工修改）。
+  // P1：生成 / 更新 AI 规范文件。已有文件默认保留用户修改；manifest 版本落后时
+  // 显式确认才覆盖（project-model.md §5）。
   commands.push({
     id: 'ai.generateSpec',
-    isVisible: () => !isStudentUser(),
     execute: async() => {
       const projectStore = useProjectStore()
       const dir = projectStore.GET_ROOT_DIRECTORY()
       if (!dir || !projectStore.IS_WORKSPACE_ROOT()) {
-        ElMessage.warning('Open a folder as workspace first.')
+        ElMessage.warning(t('project.workspaceRequired'))
         return
       }
-      const res = await window.electron.ai.generateSpec(dir)
+      let upgrade = false
+      if (projectStore.projectInfo?.specOutdated) {
+        try {
+          await ElMessageBox.confirm(t('project.specUpgradeMessage', {
+            name: projectStore.projectInfo.name
+          }), t('menu.project.updateSpec'), { type: 'warning' })
+          upgrade = true
+        } catch {
+          return
+        }
+      }
+      const res = await window.electron.ai.generateSpec(dir, upgrade)
       if (!res.ok) {
         ElMessage.warning(res.message || 'Generate failed')
         return
       }
+      await projectStore.REFRESH_PROJECT_INFO()
       const atRoot = res.root !== dir ? ` at ${res.root}` : ''
       if (res.written.length) {
         ElMessage.success(`AI spec written${atRoot}: ${res.written.map(p => p.split(/[\\/]/).pop()).join(', ')}`)
@@ -934,6 +946,60 @@ const commands: CommandDescriptor[] = [
       if (res.duplicates.length) {
         ElMessage.warning(`Old AI spec files below project root were kept: ${res.duplicates.join(', ')}`)
       }
+    }
+  })
+
+  // 课程工程生命周期：仅教育账号可见；学生是普通用户但课程下发链不开放创建。
+  commands.push({
+    id: 'project.initCourse',
+    isVisible: () => useAuthStore().isEducationUser && useProjectStore().IS_WORKSPACE_ROOT(),
+    execute: async() => {
+      const projectStore = useProjectStore()
+      const dir = projectStore.GET_ROOT_DIRECTORY()
+      if (!dir) return
+      let name: string | undefined
+      try {
+        const answer = await ElMessageBox.prompt(t('project.initPrompt'), t('project.initTitle'), {
+          inputValue: window.path.basename(dir)
+        })
+        name = String(answer.value || '').trim()
+      } catch {
+        return
+      }
+      const res = await window.project.initCourse(dir, { name })
+      if (!res.ok) {
+        ElMessage.warning(`${t('project.initFailed')}: ${res.message || ''}`)
+        return
+      }
+      await projectStore.REFRESH_PROJECT_INFO()
+      ElMessage.success(t('project.initSuccess'))
+    }
+  })
+
+  commands.push({
+    id: 'project.deinitCourse',
+    isVisible: () =>
+      useAuthStore().isEducationUser &&
+      useProjectStore().IS_WORKSPACE_ROOT() &&
+      Boolean(useProjectStore().projectInfo?.isCourse),
+    execute: async() => {
+      const projectStore = useProjectStore()
+      const dir = projectStore.GET_ROOT_DIRECTORY()
+      if (!dir) return
+      try {
+        await ElMessageBox.confirm(t('project.deinitConfirm'), t('menu.project.deinitCourse'), {
+          type: 'warning'
+        })
+      } catch {
+        return
+      }
+      const res = await window.project.deinitCourse(dir)
+      if (!res.ok) {
+        ElMessage.warning(`${t('project.deinitFailed')}: ${res.message || ''}`)
+        return
+      }
+      await projectStore.REFRESH_PROJECT_INFO()
+      ElMessage.success(t('project.deinitSuccess'))
     }
   })
 }

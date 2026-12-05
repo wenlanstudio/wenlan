@@ -17,6 +17,7 @@
   "defaultDirectoryToOpen": "",
   "projectsRoot": "",
   "lastOpenedFolder": "",
+  "aiAutoSpec": false,
   "treePathExcludePatterns": [
     "**/node_modules/**",
     "**/.git/**",

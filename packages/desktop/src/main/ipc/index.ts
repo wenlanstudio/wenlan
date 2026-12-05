@@ -17,6 +17,7 @@ import { registerMd2slidesHandlers } from './md2slides'
 import { registerMdcode2runHandlers } from './mdcode2run'
 import { registerAuthHandlers } from './auth'
 import { registerTeachingSocketHandlers } from './teachingSocket'
+import { registerProjectHandlers } from './project'
 
 export const registerSandboxIpcHandlers = (): void => {
   registerBootInfo()
@@ -38,4 +39,5 @@ export const registerSandboxIpcHandlers = (): void => {
   registerMdcode2runHandlers()
   registerAuthHandlers()
   registerTeachingSocketHandlers()
+  registerProjectHandlers()
 }

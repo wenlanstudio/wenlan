@@ -69,6 +69,7 @@ import { ref, watch, nextTick, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import type { AiTaskIntent } from '@shared/types/ai'
+import { useProjectStore } from '@/store/project'
 
 const props = defineProps<{
   visible: boolean
@@ -93,6 +94,7 @@ const bubbleRef = ref<HTMLElement | null>(null)
 const customOpen = ref(false)
 const customText = ref('')
 const busy = ref(false)
+const projectStore = useProjectStore()
 
 const intents: Array<{ id: AiTaskIntent; labelKey: string }> = [
   { id: 'ask', labelKey: 'ai.ask' },
@@ -142,14 +144,19 @@ const run = async(intent: AiTaskIntent, customTextValue?: string) => {
       intent,
       selection: props.selection,
       source: props.source,
-      customText: customTextValue
+      customText: customTextValue,
+      ensureSpec: projectStore.IS_WORKSPACE_ROOT()
     })
     if (!result.ok) {
       ElMessage.warning(result.message || t('ai.taskFailed'))
       return
     }
     // 拉起外部桌面 AI（cwd = 工作目录，任务文件就在其中）。
-    const launch = await window.electron.ai.launchExternal(props.agentId, props.dir)
+    const launch = await window.electron.ai.launchExternal(
+      props.agentId,
+      props.dir,
+      projectStore.IS_WORKSPACE_ROOT()
+    )
     if (!launch.ok) {
       ElMessage.warning(launch.message || t('ai.launchFailed'))
       return

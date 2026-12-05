@@ -184,6 +184,13 @@
       "tokyoNightStorm": "Tokyo Night Storm",
       "typoraLight": "Typora 浅色",
       "ulyssesLight": "Ulysses 浅色"
+    },
+    "project": {
+      "title": "工程",
+      "initCourse": "初始化为课程工程…",
+      "deinitCourse": "解除课程工程标记",
+      "updateSpec": "更新 AI 规范文件…",
+      "recentProjects": "最近工程"
     }
   },
   "contextMenu": {
@@ -979,6 +986,10 @@
       "moveColumnRight": "右移该列",
       "copyTable": "复制表格",
       "deleteTable": "删除表格"
+    },
+    "project": {
+      "initCourse": "工程：初始化为课程工程",
+      "deinitCourse": "工程：解除课程工程标记"
     }
   },
   "common": {
@@ -1392,6 +1403,32 @@
       "path": "PATH",
       "none": "未找到"
     },
-    "resetDefault": "恢复默认"
+    "resetDefault": "恢复默认",
+    "autoSpec": "自动生成 AI 规范",
+    "autoSpecHint": "首次 AI 对话时自动创建 AGENTS.md / CLAUDE.md，不再逐次确认。"
+  },
+  "project": {
+    "courseBadge": "课程工程",
+    "genericBadge": "工程",
+    "specVersion": "规范 v{version}",
+    "noSpec": "未生成规范",
+    "outdated": "规范可更新",
+    "initTitle": "初始化为课程工程",
+    "initPrompt": "工程名称（留空则用目录名）",
+    "initSuccess": "已初始化为课程工程。",
+    "initFailed": "课程工程初始化失败",
+    "deinitConfirm": "解除课程工程标记？doc/ 与 code/ 文件会保留。",
+    "deinitSuccess": "已解除课程工程标记。",
+    "deinitFailed": "解除标记失败",
+    "notCourse": "当前工程不是课程工程",
+    "localProjects": "本地课程工程",
+    "unbound": "未绑定",
+    "specConfirmTitle": "首次 AI 对话",
+    "specConfirmMessage": "在 {name}（{dir}）创建 AGENTS.md、CLAUDE.md 与 .wenlan/project.json？",
+    "specUpgradeMessage": "{name} 的 AI 规范模板已更新，现在更新规范文件？",
+    "specConfirmRemember": "以后自动创建，不再询问",
+    "specCreate": "创建规范文件",
+    "specSkip": "暂时跳过",
+    "workspaceRequired": "请先打开文件夹作为工程"
   }
 }

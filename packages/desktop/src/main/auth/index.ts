@@ -103,9 +103,11 @@ class AuthManager {
       this.expiresAt = persisted.expiresAt
       this.tenantId = persisted.tenantId
       this.user = persisted.user
+      // 2026-12-05：角色随凭据落盘。先填缓存让教育入口离线可用，再异步刷新；
+      // 刷新失败保留缓存（project-model.md §7）。
+      this.roles = Array.isArray(persisted.roles) ? persisted.roles : []
       log.info('[auth] 已恢复登录态 userId=%s', this.user?.id)
       this.broadcast()
-      // 角色不落盘：每次恢复后异步补一次，避免旧缓存与服务端授权不一致。
       void this.refreshRoles()
     } catch {
       // 无文件 / 损坏 / 解密失败 → 未登录，静默
@@ -140,10 +142,15 @@ class AuthManager {
       )
       if (!resp.ok) return
       const info = resp.data as { roles?: string[] } | null
-      this.roles = Array.isArray(info?.roles) ? info.roles : []
+      const next = Array.isArray(info?.roles) ? info.roles : []
+      const changed = next.length !== this.roles.length || next.some((r, i) => r !== this.roles[i])
+      this.roles = next
+      if (changed) {
+        await this.persist()
+      }
       this.broadcast()
     } catch {
-      // 角色只用于 UI 裁剪，拉取失败保持空数组，不阻塞登录态。
+      // 刷新失败保留本地缓存：角色只用于 UI 裁剪，不阻塞登录态。
     }
   }
 
@@ -264,7 +271,8 @@ class AuthManager {
       encAccessToken: safeStorage.encryptString(this.accessToken).toString('base64'),
       encRefreshToken: safeStorage.encryptString(this.refreshToken).toString('base64'),
       expiresAt: this.expiresAt ?? '',
-      user: this.user as WenshuUser
+      user: this.user as WenshuUser,
+      roles: [...this.roles]
     }
     await fs.promises.writeFile(this.authFilePath(), JSON.stringify(persisted), 'utf-8')
   }
@@ -365,6 +373,16 @@ export function isLoggedIn(): boolean {
 /** main 侧订阅登录态变化；单例未初始化（如单测里单独构造菜单）时为空操作。 */
 export function onAuthStateChange(listener: (state: AuthState) => void): () => void {
   return instance ? instance.onStateChange(listener) : () => undefined
+}
+
+/**
+ * 教育用户 = 已登录文枢且不是学生角色（与 renderer 的 canTeach 同口径）。
+ * 角色已落盘，断网启动也能从缓存判定；只用于本地 UI 门控，不进判分链。
+ */
+export function isEducationUser(): boolean {
+  const state = instance?.getState()
+  if (!state?.loggedIn) return false
+  return !state.roles.some(role => role.toLowerCase().includes('student'))
 }
 
 // 教学启动壳的回调由 App 注入（IPC handler 注册早于 App 构造）。B 方案

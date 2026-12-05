@@ -29,6 +29,7 @@ import { useEditorStore } from './editor'
 import { debouncedSendBufferedState } from './bufferedState'
 import type { TreeNode, TreeFolderNode } from '../components/sideBar/types'
 import type { FileChangeDetail } from '@shared/types/files'
+import type { ProjectInfo } from '@shared/types/project'
 
 type ProjectTree = TreeNode
 type TreeChange = FileChangeDetail
@@ -119,6 +120,8 @@ export const useProjectStore = defineStore('project', () => {
   const clipboard = ref<ClipboardEntry | null>(null)
   const projectTree = ref<ProjectTree | null>(null)
   const projectRootMode = ref<ProjectRootMode>('file')
+  /** 工程身份（异步从 main 读 manifest）；单文档模式为 null。 */
+  const projectInfo = ref<ProjectInfo | null>(null)
   const treeVersion = ref(0)
   const pendingTreeEvents = ref<PendingEvent[]>([])
 
@@ -169,6 +172,7 @@ export const useProjectStore = defineStore('project', () => {
 
     projectTree.value = tree
     projectRootMode.value = mode
+    void REFRESH_PROJECT_INFO()
     // The old tree's selection and in-progress name inputs do not survive a new root.
     activeItem.value = {}
     CLEAR_NAME_INPUT_STATE()
@@ -202,6 +206,25 @@ export const useProjectStore = defineStore('project', () => {
     })
   }
 
+  /** 刷新当前工程身份；单文档 / 测试环境无 project IPC 时安全跳过。 */
+  async function REFRESH_PROJECT_INFO(): Promise<void> {
+    // 单文档不是工程：不展示徽标，也不写工程身份文件。
+    if (!IS_WORKSPACE_ROOT()) {
+      projectInfo.value = null
+      return
+    }
+    const root = GET_ROOT_DIRECTORY()
+    if (!root || !window.project) {
+      projectInfo.value = null
+      return
+    }
+    try {
+      projectInfo.value = await window.project.getInfo(root)
+    } catch {
+      projectInfo.value = null
+    }
+  }
+
   /** 当前工作目录（目录树根）——外部 AI 桥接 spawn 的 cwd。 */
   function GET_ROOT_DIRECTORY(): string {
     return createBufferedProjectState({
@@ -229,6 +252,7 @@ export const useProjectStore = defineStore('project', () => {
     } else {
       projectTree.value = null
       projectRootMode.value = 'file'
+      projectInfo.value = null
       pendingTreeEvents.value = []
       activeItem.value = {}
       CLEAR_NAME_INPUT_STATE()
@@ -820,10 +844,12 @@ export const useProjectStore = defineStore('project', () => {
     nameInputValue,
     clipboard,
     projectTree,
+    projectInfo,
     treeVersion,
     pendingTreeEvents,
     OPEN_PROJECT,
     GET_ROOT_DIRECTORY,
+    REFRESH_PROJECT_INFO,
     IS_WORKSPACE_ROOT,
     CREATE_BUFFERED_STATE,
     RESTORE_BUFFERED_STATE,

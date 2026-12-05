@@ -137,6 +137,7 @@ export interface PreferencesState {
   externalAgents: ExternalAgent[]
   /** Selection bubble / command palette 的默认 agent；不可用时回退第一个可用项。 */
   defaultAgentId: string
+  aiAutoSpec: boolean
 }
 
 interface SingleSetPreferencePayload {
@@ -178,6 +179,7 @@ export const usePreferencesStore = defineStore('preferences', {
     // 与 main / 设置页共用 DEFAULT_AGENTS；用户改动写入 preferences.json。
     externalAgents: DEFAULT_AGENTS.map(a => ({ ...a, args: [...a.args] })),
     defaultAgentId: 'zcode',
+    aiAutoSpec: false,
     restoreLayoutState: true,
     defaultDirectoryToOpen: '',
     // Empty means "resolve to ~/WenlanProjects on the first teaching login".

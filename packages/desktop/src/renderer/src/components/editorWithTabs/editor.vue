@@ -162,7 +162,6 @@ import { usePreferencesStore } from '@/store/preferences'
 import { useEditorStore } from '@/store/editor'
 import { useEditorViewStore } from '@/store/editorView'
 import { useProjectStore } from '@/store/project'
-import { useAuthStore } from '@/store/auth'
 import { useRoute } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
@@ -298,7 +297,7 @@ const toSequenceTheme = (value: string): IMuyaOptions['sequenceTheme'] =>
 const selectionChange = ref<unknown>(null)
 
 // 外部 AI 桥接 P1：选区浮层（external-ai-bridge.md §4.1，renderer 自绘，
-// 零 muya 改动）。门控：学生账号 / 教学窗不显示；无选区不显示。
+// 零 muya 改动）。门控：教学窗 / 源码模式不显示；学生账号等同普通用户。
 const aiBubbleVisible = ref(false)
 const aiBubbleX = ref(0)
 const aiBubbleY = ref(0)
@@ -308,11 +307,10 @@ const aiBubbleDir = ref('')
 const aiBubbleAgentId = ref('')
 const aiBubbleAgents = ref<Array<{ id: string; label: string; available: boolean }>>([])
 const aiRoute = useRoute()
-const aiAuth = useAuthStore()
 const aiProject = useProjectStore()
 
 const updateAiBubble = () => {
-  if (aiRoute.path === '/teaching' || aiAuth.isStudent || sourceCode.value) {
+  if (aiRoute.path === '/teaching' || sourceCode.value) {
     aiBubbleVisible.value = false
     return
   }

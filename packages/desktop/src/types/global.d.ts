@@ -54,6 +54,12 @@ import type {
   AuthState,
   TenantInfo
 } from '@shared/types/auth'
+import type {
+  InitCourseOptions,
+  ProjectActionResult,
+  ProjectInfo,
+  RegisteredProject
+} from '@shared/types/project'
 
 declare global {
   // ---- Build-time defines (electron-vite `define`) ----
@@ -129,9 +135,9 @@ declare global {
 
   interface ElectronAIAPI {
     detectAgents(): Promise<ExternalAgentDetection[]>
-    launchExternal(agentId: string, requestedDir: string): Promise<AiLaunchResult>
+    launchExternal(agentId: string, requestedDir: string, ensureSpec?: boolean): Promise<AiLaunchResult>
     writeTask(payload: AiWriteTaskPayload): Promise<AiWriteTaskResult>
-    generateSpec(dir: string): Promise<AiSpecResult>
+    generateSpec(dir: string, upgrade?: boolean): Promise<AiSpecResult>
   }
 
   interface ElectronAPI {
@@ -313,6 +319,14 @@ declare global {
     onStatus(listener: (status: TeachingSocketWsStatus) => void): () => void
   }
 
+  interface ProjectAPI {
+    getInfo(dir: string): Promise<ProjectInfo>
+    listRegistered(): Promise<RegisteredProject[]>
+    initCourse(dir: string, options?: InitCourseOptions): Promise<ProjectActionResult>
+    deinitCourse(dir: string): Promise<ProjectActionResult>
+    openRoot(root: string): Promise<string>
+  }
+
   interface TeachingWorkspaceAPI {
     getProjectsRoot(): Promise<string>
     openProjectsRoot(options?: { activateTab?: boolean }): Promise<string>
@@ -349,6 +363,7 @@ declare global {
     fonts: FontsAPI
     diagram: DiagramAPI
     auth: AuthAPI
+    project: ProjectAPI
     teachingSocket: TeachingSocketAPI
     teachingWorkspace: TeachingWorkspaceAPI
     md2slides: {

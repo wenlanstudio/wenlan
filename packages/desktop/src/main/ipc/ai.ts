@@ -18,11 +18,18 @@
 import { spawn, execFileSync, type ExecException } from 'child_process'
 import fs from 'fs'
 import path from 'path'
-import { app, BrowserWindow, ipcMain, type IpcMainInvokeEvent } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent } from 'electron'
 import log from 'electron-log'
+import {
+  isForbiddenSpecRoot,
+  readProjectManifest,
+  resolveRootForAi,
+  writeProjectManifest
+} from '../project'
 
 import { WindowType } from '../windows/base'
 import { samplesFile } from '../samples'
+import { t } from '../i18n'
 import {
   DEFAULT_AGENTS,
   type ExternalAgent,
@@ -33,6 +40,7 @@ import {
   type AiSpecResult,
   type AiTaskIntent
 } from '@shared/types/ai'
+import { SPEC_TEMPLATE_VERSION } from '@shared/types/project'
 
 // 兼容既有单测/调用方从 IPC 模块取默认列表；唯一真源在 @shared/types/ai。
 export { DEFAULT_AGENTS }
@@ -71,12 +79,6 @@ const fileExists = (p: string): boolean => {
   }
 }
 
-/** 工程根标记：只有命令面板生成规范文件时写入，子目录不重复造规则。 */
-const PROJECT_MARKER = path.join('.wenlan', 'project.json')
-
-const hasProjectMarker = (dir: string): boolean =>
-  fileExists(path.join(dir, PROJECT_MARKER))
-
 const isDirectory = (dir: string): boolean => {
   try {
     return fs.existsSync(dir) && fs.statSync(dir).isDirectory()
@@ -86,41 +88,19 @@ const isDirectory = (dir: string): boolean => {
 }
 
 /**
- * 从任意文档/子目录向上归到唯一工程根。
- * `.wenlan/project.json` 优先；兼容旧目录里已存在的 AGENTS/CLAUDE；
- * 都没有时以传入目录为根。工程根标记命中时，子目录旧规则仍会被提示。
+ * 兼容旧导出名；语义已按 project-model.md 收口：只有 course 标记向上归并，
+ * 普通工程互不归属，AGENTS.md/CLAUDE.md 不再隐式定根。
  */
-export const resolveProjectRoot = (requestedDir: string): string => {
-  const start = path.resolve(requestedDir || '')
-  if (!start || !isDirectory(start)) return start
+export const resolveProjectRoot = resolveRootForAi
 
-  let markerRoot = ''
-  let specRoot = ''
-  let current = start
-  while (true) {
-    if (hasProjectMarker(current)) {
-      markerRoot = current
-      break
-    }
-    if (!specRoot && (
-      fileExists(path.join(current, 'AGENTS.md')) ||
-      fileExists(path.join(current, 'CLAUDE.md'))
-    )) {
-      specRoot = current
-    }
-    const parent = path.dirname(current)
-    if (parent === current) break
-    current = parent
-  }
-  return markerRoot || specRoot || start
-}
-
-/** 写工程根标记；已存在则保留用户内容。 */
-const writeProjectMarker = (root: string): void => {
-  const marker = path.join(root, PROJECT_MARKER)
-  if (fileExists(marker)) return
-  fs.mkdirSync(path.dirname(marker), { recursive: true })
-  fs.writeFileSync(marker, JSON.stringify({ version: 1, kind: 'wenlan-project' }, null, 2) + '\n', 'utf8')
+/** 写 v2 工程标记；course 身份只升不降，id 与规范版本沿用已有值。 */
+const writeProjectMarker = (root: string, specTemplate: number): void => {
+  const existing = readProjectManifest(root)
+  writeProjectManifest(root, {
+    kind: existing?.kind ?? 'generic',
+    name: existing?.name,
+    specTemplate
+  })
 }
 
 /** 扫描工程根以下的旧规则文件，只用于提示，不删除、不改写。 */
@@ -256,7 +236,7 @@ const writeTaskFile = (payload: AiWriteTaskPayload): AiWriteTaskResult => {
   if (!requestedDir || !isDirectory(requestedDir)) {
     return { ok: false, message: 'Invalid workspace directory.' }
   }
-  const dir = resolveProjectRoot(requestedDir)
+  const dir = resolveRootForAi(requestedDir)
   const wenlanDir = path.join(dir, '.wenlan')
   const taskPath = path.join(wenlanDir, 'ai-task.md')
   const instruction = payload.intent === 'custom'
@@ -294,31 +274,46 @@ const writeTaskFile = (payload: AiWriteTaskPayload): AiWriteTaskResult => {
   }
 }
 
+/** AUTHORING-SPEC.md 头部的 spec-version 即模板版本（project-model.md §3.1）。 */
+export const specTemplateVersion = (template: string): number => {
+  const found = template.match(/^spec-version:\s*(\d+)/m)
+  return found ? Number(found[1]) : SPEC_TEMPLATE_VERSION
+}
+
 /** 生成规范文件：工程根唯一一份 AGENTS.md + CLAUDE.md，内容相同（§4.3）。 */
-const generateSpecFiles = (requestedDir: string): AiSpecResult => {
+const generateSpecFiles = (requestedDir: string, upgrade = false): AiSpecResult => {
+  const empty = (root: string, message?: string): AiSpecResult => ({
+    ok: false,
+    root,
+    written: [],
+    skipped: [],
+    duplicates: [],
+    specVersion: SPEC_TEMPLATE_VERSION,
+    outdated: false,
+    message
+  })
   if (!requestedDir || !isDirectory(requestedDir)) {
-    return { ok: false, root: '', written: [], skipped: [], duplicates: [], message: 'Invalid workspace directory.' }
+    return empty('', 'Invalid workspace directory.')
   }
-  const root = resolveProjectRoot(requestedDir)
+  const root = resolveRootForAi(requestedDir)
+  if (isForbiddenSpecRoot(root, app.getPath('userData'))) {
+    return empty(root, 'Spec files are not allowed in this directory.')
+  }
   const template = buildSpecTemplate()
   if (!template) {
-    return {
-      ok: false,
-      root,
-      written: [],
-      skipped: [],
-      duplicates: [],
-      message: `规范源缺失：${samplesFile('AUTHORING-SPEC.md')}\n请重新安装文览。`
-    }
+    return empty(root, `规范源缺失：${samplesFile('AUTHORING-SPEC.md')}\n请重新安装文览。`)
   }
+  const version = specTemplateVersion(template)
+  const manifest = readProjectManifest(root)
+  const outdated = Boolean(manifest && manifest.specTemplate < version)
   const written: string[] = []
   const skipped: string[] = []
   let duplicates: string[] = []
   try {
-    writeProjectMarker(root)
+    writeProjectMarker(root, version)
     for (const name of ['AGENTS.md', 'CLAUDE.md']) {
       const target = path.join(root, name)
-      if (fs.existsSync(target)) {
+      if (fs.existsSync(target) && !upgrade) {
         skipped.push(target)
         continue
       }
@@ -326,19 +321,78 @@ const generateSpecFiles = (requestedDir: string): AiSpecResult => {
       written.push(target)
     }
     duplicates = findNestedSpecFiles(root)
-    return { ok: true, root, written, skipped, duplicates }
+    const message = outdated
+      ? `AI spec template v${version} is available. Update AGENTS.md / CLAUDE.md from the Project menu.`
+      : undefined
+    return { ok: true, root, written, skipped, duplicates, specVersion: version, outdated, message }
   } catch (err) {
     log.error('ai.generateSpec failed:', err)
     return {
-      ok: false,
-      root,
+      ...empty(root, String(err instanceof Error ? err.message : err)),
       written,
       skipped,
       duplicates,
-      message: String(err instanceof Error ? err.message : err)
+      specVersion: version,
+      outdated
     }
   }
 }
+
+/**
+ * 首次 AI 对话的一次性确认（project-model.md §5）：写任务文件 / 启动外部 AI 前，
+ * 若工程尚无规范或版本落后，弹原生确认框；勾选后写偏好 aiAutoSpec，之后不再问。
+ * 无 dialog 的单测环境静默跳过，不阻塞任务文件写入。
+ */
+const ensureSpecForAi = async(requestedDir: string): Promise<void> => {
+  if (!requestedDir || typeof dialog.showMessageBox !== 'function') return
+  const root = resolveRootForAi(requestedDir)
+  if (isForbiddenSpecRoot(root, app.getPath('userData'))) return
+  const manifest = readProjectManifest(root)
+  const template = buildSpecTemplate()
+  if (!template) return
+  const version = specTemplateVersion(template)
+  if (
+    manifest &&
+    manifest.specTemplate >= version &&
+    isFile(root, 'AGENTS.md') &&
+    isFile(root, 'CLAUDE.md')
+  ) {
+    return
+  }
+  try {
+    let prefs: Record<string, unknown> = {}
+    const prefsPath = path.join(app.getPath('userData'), 'preferences.json')
+    if (fs.existsSync(prefsPath)) {
+      prefs = JSON.parse(fs.readFileSync(prefsPath, 'utf8')) as Record<string, unknown>
+    }
+    if (prefs.aiAutoSpec === true) {
+      await generateSpecFiles(root, manifest ? manifest.specTemplate < version : false)
+      return
+    }
+    const isUpgrade = Boolean(manifest && manifest.specTemplate < version)
+    const result = await dialog.showMessageBox({
+      type: 'question',
+      buttons: [t('project.specSkip'), t('project.specCreate')],
+      defaultId: 1,
+      cancelId: 0,
+      title: t('project.specConfirmTitle'),
+      message: isUpgrade
+        ? t('project.specUpgradeMessage', { name: manifest?.name || path.basename(root) })
+        : t('project.specConfirmMessage', { name: manifest?.name || path.basename(root), dir: root }),
+      checkboxLabel: t('project.specConfirmRemember'),
+      checkboxChecked: false
+    })
+    if (result.response !== 1) return
+    if (result.checkboxChecked) {
+      ipcMain.emit('set-user-preference', { aiAutoSpec: true })
+    }
+    await generateSpecFiles(root, isUpgrade)
+  } catch (err) {
+    log.debug('ai.ensureSpec failed:', err)
+  }
+}
+
+const isFile = (dir: string, name: string): boolean => fileExists(path.join(dir, name))
 
 const isTeachingWindow = (e: IpcMainInvokeEvent): boolean => {
   const win = BrowserWindow.fromWebContents(e.sender)
@@ -351,14 +405,15 @@ export const registerAiHandlers = (): void => {
     return detectAgents()
   })
 
-  ipcMain.handle('mt::ai::write-task', (e, payload: AiWriteTaskPayload) => {
+  ipcMain.handle('mt::ai::write-task', async(e, payload: AiWriteTaskPayload) => {
     if (isTeachingWindow(e)) {
       return { ok: false, message: 'Not available in teaching window.' }
     }
+    if (payload.ensureSpec !== false) await ensureSpecForAi(payload.dir)
     return writeTaskFile(payload)
   })
 
-  ipcMain.handle('mt::ai::generate-spec', (e, dir: string) => {
+  ipcMain.handle('mt::ai::generate-spec', (e, dir: string, upgrade?: boolean) => {
     if (isTeachingWindow(e)) {
       return {
         ok: false,
@@ -366,16 +421,19 @@ export const registerAiHandlers = (): void => {
         written: [],
         skipped: [],
         duplicates: [],
+        specVersion: SPEC_TEMPLATE_VERSION,
+        outdated: false,
         message: 'Not available in teaching window.'
       }
     }
-    return generateSpecFiles(dir)
+    return generateSpecFiles(dir, upgrade === true)
   })
 
   ipcMain.handle('mt::ai::launch-external', async(
     e,
     agentId: string,
-    requestedDir: string
+    requestedDir: string,
+    ensureSpec = true
   ): Promise<AiLaunchResult> => {
     if (isTeachingWindow(e)) {
       return { ok: false, message: 'Not available in teaching window.' }
@@ -392,8 +450,9 @@ export const registerAiHandlers = (): void => {
     // 工作目录由 renderer 传入，main 再向上归到唯一工程根；
     // 无项目时退回 home。
     const cwd = requestedDir && isDirectory(requestedDir)
-      ? resolveProjectRoot(requestedDir)
+      ? resolveRootForAi(requestedDir)
       : app.getPath('home')
+    if (ensureSpec) await ensureSpecForAi(cwd)
     const args = (agent.args.length ? agent.args : ['{dir}']).map(a =>
       a === '{dir}' ? cwd : a
     )

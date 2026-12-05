@@ -37,6 +37,7 @@ import type {
   TenantInfo
 } from '@shared/types/auth'
 import type { AiWriteTaskPayload } from '@shared/types/ai'
+import type { InitCourseOptions } from '@shared/types/project'
 
 type RendererEventListener<K extends keyof IpcMainEventChannels> = (
   event: IpcRendererEvent,
@@ -96,10 +97,21 @@ const shellAPI = {
 // 外部 AI 桥接（P0）：spawn 收到 main；教学窗在 main 入口拒绝。
 const aiAPI = {
   detectAgents: () => invoke('mt::ai::detect-agents'),
-  launchExternal: (agentId: string, requestedDir: string) =>
-    invoke('mt::ai::launch-external', agentId, requestedDir),
+  launchExternal: (agentId: string, requestedDir: string, ensureSpec?: boolean) =>
+    invoke('mt::ai::launch-external', agentId, requestedDir, ensureSpec),
   writeTask: (payload: AiWriteTaskPayload) => invoke('mt::ai::write-task', payload),
-  generateSpec: (dir: string) => invoke('mt::ai::generate-spec', dir)
+  generateSpec: (dir: string, upgrade?: boolean) =>
+    invoke('mt::ai::generate-spec', dir, upgrade)
+}
+
+// 工程模型 v1.0：课程工程初始化/解除、registry 查询与打开已登记工程。
+const projectAPI = {
+  getInfo: (dir: string) => invoke('project::get-info', dir),
+  listRegistered: () => invoke('project::list-registered'),
+  initCourse: (dir: string, options?: InitCourseOptions) =>
+    invoke('project::init-course', dir, options),
+  deinitCourse: (dir: string) => invoke('project::deinit-course', dir),
+  openRoot: (root: string) => invoke('project::open-root', root)
 }
 
 const clipboardAPI = {
@@ -456,6 +468,7 @@ try {
   contextBridge.exposeInMainWorld('md2slides', md2slidesAPI)
   contextBridge.exposeInMainWorld('mdcode2run', mdcode2runAPI)
   contextBridge.exposeInMainWorld('auth', authAPI)
+  contextBridge.exposeInMainWorld('project', projectAPI)
   contextBridge.exposeInMainWorld('teachingSocket', teachingSocketAPI)
   contextBridge.exposeInMainWorld('teachingWorkspace', teachingWorkspaceAPI)
 } catch (error) {

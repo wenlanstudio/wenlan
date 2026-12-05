@@ -73,6 +73,12 @@ import type {
   AuthState,
   TenantInfo
 } from './auth'
+import type {
+  InitCourseOptions,
+  ProjectActionResult,
+  ProjectInfo,
+  RegisteredProject
+} from './project'
 
 export interface SaveDialogRequest {
   title?: string
@@ -162,7 +168,7 @@ export interface IpcInvokeChannels {
   // 外部 AI 桥接（external-ai-bridge.md §9 P0）：spawn 收到 main，教学窗入口拒绝。
   'mt::ai::detect-agents': { args: []; ret: ExternalAgentDetection[] }
   'mt::ai::launch-external': {
-    args: [agentId: string, requestedDir: string]
+    args: [agentId: string, requestedDir: string, ensureSpec?: boolean]
     ret: AiLaunchResult
   }
   // 外部 AI 桥接 P1（v0.2.2）：任务文件 / 规范文件写盘收口在 main。
@@ -171,9 +177,18 @@ export interface IpcInvokeChannels {
     ret: AiWriteTaskResult
   }
   'mt::ai::generate-spec': {
-    args: [dir: string]
+    args: [dir: string, upgrade?: boolean]
     ret: AiSpecResult
   }
+  // 工程模型（project-model.md v1.0）：身份标记、课程工程登记与教学 Tab 发现。
+  'project::get-info': { args: [dir: string]; ret: ProjectInfo }
+  'project::list-registered': { args: []; ret: RegisteredProject[] }
+  'project::init-course': {
+    args: [dir: string, options?: InitCourseOptions]
+    ret: ProjectActionResult
+  }
+  'project::deinit-course': { args: [dir: string]; ret: ProjectActionResult }
+  'project::open-root': { args: [root: string]; ret: string }
   // md2slides 幻灯片视图（slides/present）的本地 deck 服务：渲染进程沙箱里起不了
   // 服务，由 main 托管（vendored md2slides 资产包里的 server.js）。
   'mt::md2slides::server': {

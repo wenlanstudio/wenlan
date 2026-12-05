@@ -259,7 +259,9 @@ const COMMAND_KEY_MAP: Record<string, string> = {
   'teaching.quiz': 'teaching.commandQuiz',
   'teaching.openWindow': 'account.openTeaching',
   'ai.openExternal': 'ai.openExternal',
-  'ai.generateSpec': 'ai.generateSpec'
+  'ai.generateSpec': 'ai.generateSpec',
+  'project.initCourse': 'commands.project.initCourse',
+  'project.deinitCourse': 'commands.project.deinitCourse'
 }
 
 /**

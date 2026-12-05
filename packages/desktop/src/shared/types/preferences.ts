@@ -26,6 +26,8 @@ export interface IUserPreferences {
   startUpAction?: string
   defaultDirectoryToOpen?: string
   projectsRoot?: string
+  /** 首次 AI 对话自动生成 AGENTS.md / CLAUDE.md，不再逐次确认。 */
+  aiAutoSpec?: boolean
   language?: string
   editorFontFamily?: string
   fontSize?: number

@@ -152,6 +152,31 @@
         </div>
       </div>
     </template>
+
+    <!-- 本地课程工程（registry）：服务端树之外的一期接法；不替代发布/下发。 -->
+    <div
+      v-if="loggedIn && visibleLocalProjects.length"
+      class="local-projects"
+    >
+      <div class="group-row">
+        {{ t('project.localProjects') }}
+      </div>
+      <div
+        v-for="item in visibleLocalProjects"
+        :key="item.id"
+        class="material-row"
+        :title="item.root"
+        @click="openLocalProject(item.root)"
+      >
+        {{ item.name }}
+        <span
+          v-if="!item.courseCode && !item.courseId"
+          class="local-unbound"
+        >
+          · {{ t('project.unbound') }}
+        </span>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -169,6 +194,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import type { StudentRelease } from '@shared/types/auth'
+import type { RegisteredProject } from '@shared/types/project'
 import { t } from '@/i18n'
 import { useAuthStore } from '@/store/auth'
 import { useTeachingStore } from '@/store/teaching'
@@ -231,6 +257,41 @@ const releases = ref<StudentRelease[]>([])
 const expanded = reactive<Record<number, boolean>>({})
 const loading = ref(false)
 const error = ref('')
+const localProjects = ref<RegisteredProject[]>([])
+
+/** 学生只看已参加课程（按 courseId / courseCode 对齐 server 发布）；教师看全部。 */
+const visibleLocalProjects = computed(() => {
+  if (!isStudent.value) return localProjects.value
+  const ids = new Set(releases.value.map(r => r.courseId))
+  const codes = new Set(
+    releases.value.map(r => r.courseCode).filter((c): c is string => Boolean(c))
+  )
+  return localProjects.value.filter(
+    p =>
+      (p.courseId != null && ids.has(p.courseId)) ||
+      (p.courseCode != null && codes.has(p.courseCode))
+  )
+})
+
+const loadLocalProjects = async (): Promise<void> => {
+  if (!window.project) return
+  try {
+    localProjects.value = [...(await window.project.listRegistered())].sort((a, b) =>
+      naturalCompare(a.name, b.name)
+    )
+  } catch {
+    localProjects.value = []
+  }
+}
+
+const openLocalProject = async (root: string): Promise<void> => {
+  if (!window.project) return
+  try {
+    await window.project.openRoot(root)
+  } catch (e) {
+    error.value = (e as Error).message
+  }
+}
 
 const studentGroups = computed<StudentGroup[]>(() => {
   const groups = new Map<number, StudentGroup>()
@@ -279,6 +340,7 @@ const loadAll = async (): Promise<void> => {
   loading.value = true
   error.value = ''
   try {
+    await loadLocalProjects()
     if (isStudent.value) await loadStudent()
     else await loadTeacher()
   } catch (e) {
@@ -322,6 +384,7 @@ watch([loggedIn, isStudent], ([value]) => {
   else {
     courses.value = []
     releases.value = []
+    localProjects.value = []
     error.value = ''
   }
 })
@@ -403,6 +466,17 @@ onMounted(() => {
   background: #faeeda;
   color: #854f0b;
   border-radius: 4px;
+}
+
+.local-projects {
+  margin-top: 8px;
+  border-top: 1px solid var(--wenlan-border, #d4d4d4);
+  padding-top: 4px;
+}
+
+.local-unbound {
+  color: #b26a00;
+  font-size: 11px;
 }
 
 /* ADR-24 此刻有课卡 */

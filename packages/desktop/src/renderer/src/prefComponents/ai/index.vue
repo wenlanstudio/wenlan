@@ -40,6 +40,23 @@
       </template>
     </compound>
 
+    <compound :notes="t('aiPref.autoSpecHint')">
+      <template #head>
+        <h6 class="title">
+          {{ t('aiPref.autoSpec') }}
+        </h6>
+      </template>
+      <template #children>
+        <div class="pref-ai-row">
+          <el-switch
+            :model-value="Boolean(preferences.aiAutoSpec)"
+            size="small"
+            @change="onAutoSpecChange"
+          />
+        </div>
+      </template>
+    </compound>
+
     <compound :notes="t('aiPref.listHint')">
       <template #head>
         <h6 class="title">
@@ -162,6 +179,10 @@ const persistAgents = (): void => {
 
 const onDefaultChange = (id: string): void => {
   preferences.SET_SINGLE_PREFERENCE({ type: 'defaultAgentId', value: id })
+}
+
+const onAutoSpecChange = (value: boolean): void => {
+  preferences.SET_SINGLE_PREFERENCE({ type: 'aiAutoSpec', value })
 }
 
 const onArgsChange = (agent: ExternalAgent, value: string): void => {

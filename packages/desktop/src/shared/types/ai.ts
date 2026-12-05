@@ -48,6 +48,8 @@ export interface AiWriteTaskPayload {
   source: string
   /** 自定义意图时用户填写的原话。 */
   customText?: string
+  /** 是否允许自动生成 AI 规范；直接打开的 md 传 false。默认 true。 */
+  ensureSpec?: boolean
 }
 
 export interface AiWriteTaskResult {
@@ -60,11 +62,14 @@ export interface AiWriteTaskResult {
 /** 规范文件生成结果（§4.3，AGENTS.md 与 CLAUDE.md 两份）。 */
 export interface AiSpecResult {
   ok: boolean
-  /** 实际写入的工程根；子目录调用会向上归到唯一根。 */
+  /** 实际写入的工程根；课程工程内部目录上移到课程锚。 */
   root: string
   written: string[]
   skipped: string[]
   /** 工程根以下仍存在的旧 AGENTS.md / CLAUDE.md，只提示、不删除。 */
   duplicates: string[]
+  /** 当前模板版本；manifest.specTemplate 落后时为 true（只提示、不覆盖）。 */
+  specVersion: number
+  outdated: boolean
   message?: string
 }
