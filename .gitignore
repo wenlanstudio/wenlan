@@ -10,6 +10,12 @@ packages/*/dist
 .trae/
 .cursor/
 doc/
+# 样例讲义目录是交付物（上面的 doc/ 是通用忽略规则）
+!samples/06-mrjob/4-project-wordcount/doc/
+!samples/06-mrjob/4-project-wordcount/doc/*.md
+# 样例运行产物：.mdjob 沙箱 / trace 账本不进库
+samples/**/*.mdjob/
+samples/**/*.trace
 # Ignore temp artifacts
 temp/
 logs/

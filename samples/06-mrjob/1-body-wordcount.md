@@ -1,6 +1,7 @@
 ---
 title: 词频统计 WordCount（只写方法体）
-mr-job:
+mr:
+  scaffold: body
   name: WordCount
   types:
     in: LongWritable, Text
@@ -23,7 +24,7 @@ mr-job:
 
 # 词频统计 WordCount
 
-一份**可执行的** MapReduce 讲义。front-matter 里的 `mr-job:` 段声明作业骨架（类名、各阶段泛型、Combiner 策略、输入输出路径），正文只写各阶段的**方法体片段**。类名、泛型、import 清单、驱动 `main` 全部由引擎织入生成，正文不写它们。
+一份**可执行的** MapReduce 讲义。front-matter 里的 `mr:` 段声明作业骨架（`scaffold: body` 方法体档、类名、各阶段泛型、Combiner 策略、输入输出路径），正文只写各阶段的**方法体片段**。类名、泛型、import 清单、驱动 `main` 全部由引擎织入生成，正文不写它们。
 
 ## 一、要解决什么
 
@@ -36,7 +37,7 @@ mr-job:
  行偏移, 一行文本              单词, 计数 1                         同词的全部计数                   单词, 总次数
 ```
 
-`LongWritable` 是 TextInputFormat 规定的行偏移占位，本作业用不到它。三个泛型槽位由 `mr-job.types` 按固定顺序声明；map 的输出类型同时就是 reduce 的输入类型，一致性由织入器保证，学生不必手写。
+`LongWritable` 是 TextInputFormat 规定的行偏移占位，本作业用不到它。三个泛型槽位由 `types` 按固定顺序声明；map 的输出类型同时就是 reduce 的输入类型，一致性由织入器保证，学生不必手写。
 
 ## 三、Mapper
 
@@ -86,7 +87,7 @@ front-matter 写了 `combine: reduce`，织入器会在驱动里生成 `setCombi
 
 ## 六、输入数据
 
-数据块会在运行前物化进作业工作目录；`mr-job.input` 的相对路径以工作目录为基准：
+数据块会在运行前物化进作业工作目录；`input` 的相对路径以工作目录为基准：
 
 ```file=data/bigdata.txt
 hadoop mapreduce

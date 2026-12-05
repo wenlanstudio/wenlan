@@ -418,7 +418,7 @@ main 维护 pending 授权队列
 | B 单交互面                    | 只加一个「AI」tab；侧栏多 tab 方案已否决（与 12 语言及 B 冲突）                                                                                                                       |
 | **v0.3.0 范围裁决**           | 不建设学生侧模型端点与教学云侧网关；AI 不进课堂会话、不进判分链；不再有学生工具集与角色裁剪                                                                                           |
 | 三类教学模型（路线 1/2 并存） | 小实验 = body/method/class，md 内作答 + 锁区；章节综合实践 = project + IDEA 写 `code/`。教师创作档的 `document.patch` 须按体裁分策略；`StudentRelease` 缺粒度字段，服务端发布时需快照 |
-| 课程布局 `{课程}/{doc,code}`  | `mr-job.projectDir` 从 `doc/` 指 `../code`；工具不得跨出课程目录                                                                                                                      |
+| 课程布局 `{课程}/{doc,code}`  | 作业段（`lab:`/`mr:`）的 `projectDir` 从 `doc/` 指 `../code`；工具不得跨出课程目录                                                                                                    |
 | 双源分离 A                    | 教师 trace 只读定序、学生事实 `localRuns()`；AI 不进 `setTeacherTrace()`，不落 sidecar                                                                                                |
 | E4（未完成）                  | 学生侧不接 AI ⇒ E4 不再是 AI 的前置依赖；但编辑器内文档仍需 `docPath` 身份                                                                                                            |
 

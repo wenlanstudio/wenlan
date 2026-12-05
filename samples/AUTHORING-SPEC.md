@@ -1,4 +1,4 @@
-spec-version: 1
+spec-version: 2
 
 # 教学文档配置总表
 
@@ -92,20 +92,22 @@ theme: lecture
 
 全部写在 `code-exec:` 段里，按语言分组。**密码不能写在这里。**
 
-| 键                             | 取值                      | 说明                                                       |
-| ------------------------------ | ------------------------- | ---------------------------------------------------------- |
-| `code-exec.java.JAVA_HOME`     | JDK 根目录或其 `bin` 目录 | 编译、运行 Java 用哪个 JDK                                 |
-| `code-exec.java.class-path`    | 分号分隔的路径串          | `dir/*` 表示该目录下全部 jar；相对路径以讲义所在目录为基准 |
-| `code-exec.python.PYTHON_PATH` | 解释器路径                | 用哪个 Python                                              |
-| `code-exec.mysql.HOST`         | 主机名                    | 数据库地址                                                 |
-| `code-exec.mysql.PORT`         | 端口号                    | 数据库端口                                                 |
-| `code-exec.mysql.USER`         | 用户名                    | 数据库用户                                                 |
-| `code-exec.mysql.DATABASE`     | 库名                      | 连接哪个库                                                 |
-| `code-exec.hive.HOST`          | 主机名                    | Hive Server 地址                                           |
-| `code-exec.hive.PORT`          | 端口号                    | Hive Server 端口                                           |
-| `code-exec.hive.DATABASE`      | 库名                      | 连接哪个库                                                 |
-| `code-exec.hive.USER`          | 用户名                    | Hive 用户                                                  |
-| `code-exec.hive.JDBC_URL`      | JDBC 地址                 | 直接指定连接串                                             |
+| 键                             | 取值                      | 说明                                                             |
+| ------------------------------ | ------------------------- | ---------------------------------------------------------------- |
+| `code-exec.java.JAVA_HOME`     | JDK 根目录或其 `bin` 目录 | 编译、运行 Java 用哪个 JDK                                       |
+| `code-exec.java.class-path`    | 分号分隔的路径串          | `dir/*` 表示该目录下全部 jar；相对路径以讲义所在目录为基准       |
+| `code-exec.python.PYTHON_PATH` | 解释器路径                | 用哪个 Python                                                    |
+| `code-exec.mysql.HOST`         | 主机名                    | 数据库地址                                                       |
+| `code-exec.mysql.PORT`         | 端口号                    | 数据库端口                                                       |
+| `code-exec.mysql.USER`         | 用户名                    | 数据库用户                                                       |
+| `code-exec.mysql.DATABASE`     | 库名                      | 连接哪个库                                                       |
+| `code-exec.hive.HOST`          | 主机名                    | Hive Server 地址                                                 |
+| `code-exec.hive.PORT`          | 端口号                    | Hive Server 端口                                                 |
+| `code-exec.hive.DATABASE`      | 库名                      | 连接哪个库                                                       |
+| `code-exec.hive.USER`          | 用户名                    | Hive 用户                                                        |
+| `code-exec.hive.JDBC_URL`      | JDBC 地址                 | 直接指定连接串                                                   |
+| `code-exec.shell.SESSION`      | `false`                   | 关闭 shell 块会话（默认开）：每块一次性执行，从讲义目录起跑      |
+| `code-exec.powershell.SESSION` | `false`                   | 关闭 PowerShell 块会话（默认开）：每块一次性执行，从讲义目录起跑 |
 
 下面五个是更早的写法，写在 front-matter 顶层，仍然有效，但优先级低于 `code-exec:` 段：
 
@@ -117,48 +119,75 @@ theme: lecture
 | `JAVA_HOME`  | Java 的旧写法                                            |
 | `class-path` | Java 类路径的旧写法                                      |
 
-### 1.4 `mr-job:` 段（作业规格）
+### 1.4 `lab:` 段（实验规格）
 
-讲义顶部写了 `mr-job:` 段，这一篇就按「一份 MapReduce 作业」整体运行。段内的键是平铺的，不再套一层 `job:`。
+讲义顶部写了 `lab:` 段，这一篇就是一份**可判分实验**：把工程物化（或指向外置工程）→
+构建 → 跑入口 → 断言核对。段内的键是平铺的。`lab:` 是基础词汇，MapReduce 见 §1.5 `mr:`。
 
-| 键               | 取值                                    | 默认                 | 说明                                                                 |
-| ---------------- | --------------------------------------- | -------------------- | -------------------------------------------------------------------- |
-| `scaffold`       | `body` / `method` / `class` / `project` | `body`               | 学生交的代码粒度：方法体 / 完整方法 / 完整类 / 整个工程              |
-| `mode`           | `unit` / `local` / `yarn`               | `local`              | 运行方式                                                             |
-| `name`           | 文本                                    | 必填                 | 作业名，同时决定作业标识和默认 jar 名                                |
-| `types.in`       | 类型列表                                | `LongWritable, Text` | 输入的键值类型                                                       |
-| `types.map-out`  | 类型列表                                | 必填                 | Map 输出的键值类型                                                   |
-| `types.out`      | 类型列表                                | 必填                 | 最终输出的键值类型                                                   |
-| `combine`        | `reduce` 或不写                         | 不写                 | 复用 Reducer 作 Combiner                                             |
-| `input`          | 相对路径                                | 必填                 | 输入数据                                                             |
-| `output`         | 相对路径                                | 必填                 | 输出目录                                                             |
-| `jar`            | 文件名                                  | 作业名小写加 `.jar`  | 打出的 jar 名；`project` 档默认 `job.jar`                            |
-| `imports`        | 字符串列表                              | 空                   | 织入代码时要补的 import                                              |
-| `classpath`      | 文本                                    | 空                   | 额外类路径                                                           |
-| `mainClass`      | 类名                                    | 自动探测主类         | 仅 `project` 档可写                                                  |
-| `projectDir`     | 相对路径                                | `project` 档必填     | 学生工程目录；工程与讲义同级时写 `../code`                           |
-| `golden.path`    | 相对路径                                | —                    | 标准答案文件的位置                                                   |
-| `golden.content` | 文本                                    | —                    | 标准答案内容                                                         |
-| `golden.compare` | `exact` / `sorted-lines`                | `exact`              | 与标准答案比对的方式                                                 |
-| `asserts`        | 列表，每项一行 `kind=…`                 | 空                   | 判分断言，写法见下                                                   |
-| `requires`       | 字符串列表                              | 空                   | `project` 档的前置检查，每项写 `class=类名` 或 `file=工程内相对路径` |
+| 键               | 取值                     | 默认         | 说明                                                                        |
+| ---------------- | ------------------------ | ------------ | --------------------------------------------------------------------------- |
+| `lang`           | `java`（`python` 预留）  | 必填         | 语言绑定；构建枚举、工具链、运行命令都由它决定                              |
+| `name`           | 文本                     | 讲义文件名   | 作业标识                                                                    |
+| `build`          | `javac` / `maven`        | `javac`      | 构建方式；`maven` 时工程由讲义 `file=` 围栏物化                             |
+| `entry`          | 类名                     | 自动探测主类 | 跑哪个入口；java = 全限定类名或简名                                         |
+| `projectDir`     | 相对路径                 | —            | 外置学生工程目录；`build: javac` 时必填，工程与讲义同级时写 `../code`       |
+| `input`          | 相对路径                 | 必填         | 输入数据，作为运行参数 `args[0]`                                            |
+| `output`         | 相对路径                 | 必填         | 输出目录，作为运行参数 `args[1]`                                            |
+| `golden.path`    | 相对路径                 | —            | 标准答案文件的位置                                                          |
+| `golden.content` | 文本                     | —            | 标准答案内容                                                                |
+| `golden.compare` | `exact` / `sorted-lines` | `exact`      | 与标准答案比对的方式                                                        |
+| `asserts`        | 列表，每项一行 `kind=…`  | 空           | 判分断言，写法见下                                                          |
+| `requires`       | 字符串列表               | 空           | 前置检查，每项写 `class=类名` 或 `file=工程内相对路径`（仅 `build: javac`） |
+
+说明：
+
+- `build: maven` 走讲义物化：用 `file=pom.xml` 与 `file=src/main/java/…` 围栏写工程，
+  不能同时写 `projectDir` / `requires`。Maven 路径取偏好设置「代码执行」的
+  `MAVEN_HOME`，留空则回落系统 `MAVEN_HOME` / `PATH`。引擎只跑
+  `mvn -B -DskipTests package dependency:build-classpath` 这组固定 goal。Maven 仍会按
+  生命周期执行 pom 中绑定的插件，故 `build: maven` 只对可信讲义开启。
+  物化目录固定为 `.mdjob/<讲义文件名去扩展名>`：重复运行复用同一目录（只清内容、
+  保留 `target/`），讲义里的本地 shell/powershell 块可以 `cd .mdjob/<名>` 手动
+  build/run，例子见 `07-maven/hello-world.md` 的「手动构建与运行」。
+- 不需要 Hadoop，也不加 Hadoop 客户端 jar；输入输出作为 `args[0]` / `args[1]` 传入。
+  典型例子见 `07-maven/hello-world.md`。
+- `lang` 当前只实现 `java`；写其他值会在运行时报「语言绑定未实现」。
 
 `asserts` 每一项的写法：
 
 | `kind`         | 其它键                                 | 含义                                      |
 | -------------- | -------------------------------------- | ----------------------------------------- |
 | `match-output` | `path`、`content`                      | 输出文件存在且内容一致                    |
-| `counter`      | `name`，外加 `gte`、`lte`、`eq` 三选一 | 作业计数器满足阈值                        |
+| `counter`      | `name`，外加 `gte`、`lte`、`eq` 三选一 | 作业计数器满足阈值；**仅 `mr:` 段**       |
 | `check-file`   | `path`，可选 `mode`                    | 文件存在（`present`）或不存在（`absent`） |
 | `static-rule`  | `rule`、可选 `pattern`                 | 源码静态规则，如禁用某个 API              |
 
+### 1.5 `mr:` 段（MapReduce 实验规格）
+
+`mr:` = `lab:` 的全部字段（`lang` 除外——MR 固定 Java）+ 下表的扩展键。MapReduce
+讲义顶部写 `mr:` 段，整篇按一份 MR 作业运行。
+
+| 键              | 取值                        | 默认                 | 说明                                                         |
+| --------------- | --------------------------- | -------------------- | ------------------------------------------------------------ |
+| `scaffold`      | `body` / `method` / `class` | 不写 = 整个工程      | 学生交的代码粒度：方法体 / 完整方法 / 完整类；不写即整工程档 |
+| `mode`          | `unit` / `local` / `yarn`   | `local`              | 运行方式：引擎 stub 直调 / 本机 Hadoop / 集群（未实现）      |
+| `name`          | 文本                        | 片段档必填           | 作业名，决定骨架类名契约（`{name}Mapper` 等）和默认 jar 名   |
+| `types.in`      | 类型列表                    | `LongWritable, Text` | 输入的键值类型                                               |
+| `types.map-out` | 类型列表                    | 片段档必填           | Map 输出的键值类型                                           |
+| `types.out`     | 类型列表                    | 片段档必填           | 最终输出的键值类型                                           |
+| `combine`       | `reduce` 或不写             | 不写                 | 复用 Reducer 作 Combiner                                     |
+| `jar`           | 文件名                      | 作业名小写加 `.jar`  | 打出的 jar 名；整工程档默认 `job.jar`                        |
+| `imports`       | 字符串列表                  | 空                   | 织入代码时要补的 import                                      |
+| `classpath`     | 文本                        | 空                   | 额外类路径                                                   |
+
 说明：
 
-- `types`、`combine`、`imports`、`classpath` 在 `project` 档不能写，写了会报错。
-- `projectDir`、`mainClass` 只能在 `project` 档写。
-- `requires` 只能在 `project` 档写，路径以工程目录为基准，不能有 `..`。
+- 整工程档（省略 `scaffold`）不能写 `types`、`combine`、`imports`、`classpath`、
+  `scaffold`、`mode`，写了会报错；`entry` 可省（自动探测主类）。
+- 片段档不能写 `build`、`projectDir`、`entry`。
+- `counter` 断言仅 `mr:` 段可用。
 
-### 1.5 归属
+### 1.6 归属
 
 | 键              | 取值               | 说明                                                          |
 | --------------- | ------------------ | ------------------------------------------------------------- |
@@ -166,7 +195,7 @@ theme: lecture
 | `chapter`       | 整数               | 章号。不写则归到课程级「未分章」                              |
 | `material_type` | `lecture` / `bank` | 讲义 / 题库类讲义，默认 `lecture`。设计已定，平台表结构待实施 |
 
-### 1.6 讲义里常见、但代码不读的键
+### 1.7 讲义里常见、但代码不读的键
 
 这些键写了没有效果，仅为提醒，新讲义不必写。
 
@@ -225,7 +254,7 @@ theme: lecture
 
 ### 2.3 作业阶段片段
 
-带 `mr-job:` 段的讲义里，用下面的写法标明一个块是作业的哪个阶段。开栏行是 `java` 加阶段名。
+带 `mr:` 段且是片段档（写了 `scaffold`）的讲义里，用下面的写法标明一个块是作业的哪个阶段。开栏行是 `java` 加阶段名。
 
 | 开栏行                | 说明         |
 | --------------------- | ------------ |
@@ -357,5 +386,6 @@ JSON 字段：
 | 分页、分栏、纸型、放映怎么控制   | `samples/04-layout/`  |
 | 怎么用断言核对运行结果           | `samples/05-assert/`  |
 | MapReduce 整篇讲义怎么组织       | `samples/06-mrjob/`   |
+| 用 Maven 跑普通 Java 工程        | `samples/07-maven/`   |
 
 样例只是示例，不是规范。样例和本文件冲突时，以本文件为准，并提示用户修正样例。

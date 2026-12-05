@@ -193,7 +193,7 @@ flowchart LR
 
 - **doc 只读锁**：学生侧 `doc/` 文件挂只读（对齐 N3 只读引擎），杜绝「编辑器里改讲义回传污染教师模板」（N2 隔离诉求的落点）。
 
-- **`code/` 即章工作目录**：TEACHING-SPEC §3.2 的 `check-file` / `check-code` / `match-output` 的 `path=` 全部相对 `code/` 解析；mdcode2run 训练模式（M3）消费 `code/` 目录。`requires: [file=…]` 的基准同样是工程目录（写 `file=pom.xml` 而非 `file=code/pom.xml`）；而 `mr-job.projectDir` 的基准是**讲义所在 `doc/`**，两者别混。
+- **`code/` 即章工作目录**：TEACHING-SPEC §3.2 的 `check-file` / `check-code` / `match-output` 的 `path=` 全部相对 `code/` 解析；mdcode2run 训练模式（M3）消费 `code/` 目录。`requires: [file=…]` 的基准同样是工程目录（写 `file=pom.xml` 而非 `file=code/pom.xml`）；而作业段（`lab:`/`mr:`）的 `projectDir` 基准是**讲义所在 `doc/`**，两者别混。
 
 - **不涉判分细节**：判分规则在 `TEACHING-SPEC.md` / `QUESTION-BANK.md`，作答证据回收在 `edu-client-design.md` E3/E4。本文只定义目录骨架与同步语义。
 

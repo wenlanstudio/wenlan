@@ -1,6 +1,6 @@
 ---
 title: 词频统计 WordCount（完整类档）
-mr-job:
+mr:
   name: WordCount
   scaffold: class
   mode: unit

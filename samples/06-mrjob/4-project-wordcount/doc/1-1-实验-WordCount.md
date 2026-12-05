@@ -1,11 +1,9 @@
 ---
 title: 词频统计 WordCount（Maven 工程 · 姓名包名）
-mr-job:
+mr:
   name: WordCount
-  scaffold: project
-  mode: local
   projectDir: ../code
-  mainClass: WordCountMain
+  entry: WordCountMain
   input: data/bigdata.txt
   output: out/wordcount
   golden:
@@ -22,7 +20,7 @@ mr-job:
 学生工程就是课程目录下那一个 `code/`（Maven 结构，`pom.xml` / `src/main/java/…`
 直接在下），包名用自己的姓名拼音 `com.zhangsan.hadoop`。本讲义在 `doc/`，故写
 `projectDir: ../code`——基准是**讲义所在目录**，解析到同级 `code/`。讲义写
-`mainClass: WordCountMain`（**简名，不带包**）——包名人人不同，写全名就只对一个人
+`entry: WordCountMain`（**简名，不带包**）——包名人人不同，写全名就只对一个人
 成立；引擎按类名匹配并补上包名。同机残留多个包时会报「入口歧义」点名，不静默挑一个。
 
 ```text demo
@@ -45,7 +43,7 @@ mr-job:
 
 1. **包名 = `com.{姓名拼音}.{技术}`**：全班类名可以相同（`WordCountMapper`），
    包名区分人；学期累加时不会互相覆盖。
-2. **讲义写简名 `mainClass: WordCountMain`**：包名因人而异；简名按类名匹配、自动补包名，同机残留多个包时点名歧义。
+2. **讲义写简名 `entry: WordCountMain`**：包名因人而异；简名按类名匹配、自动补包名，同机残留多个包时点名歧义。
 3. **只收 `.java`**：`pom.xml` 给 IDE 用，引擎用自己的 classpath 白名单编译提交。
 4. **输入输出走 argv**：引擎提交时把 `input` / `output` 作为 `args[0]` / `args[1]`。
 
