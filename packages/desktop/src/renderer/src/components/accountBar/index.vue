@@ -6,7 +6,6 @@
     <button
       v-if="!auth.state.loggedIn"
       class="account-entry"
-      :class="{ 'icon-only': compactSide }"
       :title="t('account.login')"
       @click="showLogin = true"
     >
@@ -28,10 +27,7 @@
           r="4"
         />
       </svg>
-      <span
-        v-if="!compactSide"
-        class="entry-label"
-      >{{ t('account.login') }}</span>
+      <span class="entry-label">{{ t('account.login') }}</span>
     </button>
 
     <el-dropdown
@@ -124,15 +120,8 @@ import UpdateBadge from '@/components/updatePrompt/UpdateBadge.vue'
 
 const auth = useAuthStore()
 const { state } = storeToRefs(auth)
-const layoutStore = useLayoutStore()
 const autoUpdates = useAutoUpdatesStore()
 const { stage } = storeToRefs(autoUpdates)
-
-// 窄侧栏（<240）下登录入口图标化（只省文案；用户名称按用户裁决恒显示）。
-const compactSide = computed(() => {
-  const width = layoutStore.effectiveSideBarWidth
-  return width > 0 && width < 240
-})
 
 const updateVisible = computed(() => stage.value !== 'idle')
 
@@ -201,12 +190,6 @@ function onCommand(command: string): void {
   font-size: 13px;
   white-space: nowrap;
   overflow: hidden;
-}
-
-.account-entry.icon-only {
-  width: 28px;
-  padding: 0;
-  justify-content: center;
 }
 
 .account-entry:hover {
