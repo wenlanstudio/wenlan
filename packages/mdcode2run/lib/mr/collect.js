@@ -1,10 +1,10 @@
 "use strict"
 /**
- * collect——mr-job 文档的读取与收集（MR-EXECUTOR §3）：md → {fm, blocks} → JobSpec。
+ * collect——作业文档（lab:/mr:）的读取与收集（MR-EXECUTOR §3）：md → {fm, kind, blocks} → JobSpec。
  *
  * 职责边界：只读文档事实——fm 的 YAML 子集**结构**、围栏块的角色/阶段/问题；
  * 词汇封闭校验（未知键、types 形状）归 lib/mr/spec.js，片段语义校验归 scaffolds。
- * 与主引擎 lib/fences.js 刻意分开：mr-job 是独立文档体裁（`java map` 片段块、
+ * 与主引擎 lib/fences.js 刻意分开：lab:/mr: 是独立文档体裁（`java map` 片段块、
  * 无语言标注的 file= 块），stage 词汇不进通用围栏词表；M5 接 runDocument 时再议汇合。
  */
 const fs = require("fs")
@@ -49,13 +49,13 @@ const parseFences = md => {
 }
 
 /**
- * front-matter 里的 `mr-job:` 段读取（缩进映射子集 + 一层列表）。
- * 只管结构：键的封闭校验归 spec.js（KNOWN_JOB / KNOWN_TYPES）。
- * @returns {{fm: object, problems: string[]}}   problems 仅结构问题（子键与列表并存、行无法解析）
+ * front-matter 里的 `lab:` / `mr:` 段读取（缩进映射子集 + 一层列表）。
+ * 只管结构：键的封闭校验归 spec.js（按 kind 分键集）。
+ * @returns {{fm: object, kind: "lab"|"mr"|null, problems: string[]}}   problems 仅结构问题（子键与列表并存、行无法解析）
  */
-const readMrJobFm = md => {
+const readJobFm = md => {
   const lines = String(md ?? "").split(/\r?\n/)
-  const empty = { fm: {}, problems: [] }
+  const empty = { fm: {}, kind: null, problems: [] }
   if ((lines[0] ?? "").trim() !== "---") return empty
   let end = -1
   for (let i = 1; i < lines.length; i++) {
@@ -63,8 +63,10 @@ const readMrJobFm = md => {
   }
   if (end < 0) return empty
   let start = -1
+  let kind = null
   for (let i = 1; i < end; i++) {
-    if (/^mr-job:[ \t]*$/.test(lines[i])) { start = i; break }
+    const m = /^(lab|mr):[ \t]*$/.exec(lines[i])
+    if (m) { start = i; kind = m[1]; break }
   }
   if (start < 0) return empty
   const fm = {}
@@ -77,13 +79,13 @@ const readMrJobFm = md => {
     const kv = /^([ \t]*)([A-Za-z][\w-]*):(?:[ \t]*(.*))?$/.exec(text)
     if (kv) {
       const indent = kv[1].replace(/\t/g, "  ").length
-      if (indent === 0) break                          // 离开了 mr-job 段
+      if (indent === 0) break                          // 离开了作业段
       const key = kv[2]
       const raw = (kv[3] ?? "").trim()
       while (stack.length > 1 && indent <= stack[stack.length - 1].indent) stack.pop()
       const parent = stack[stack.length - 1].obj
       if (pending && pending.obj === parent && indent > pending.indent) {
-        if (Object.keys(pending.obj).length) problems.push(`mr-job 键 “${pending.key}” 同时有子键和列表，只支持其一`)
+        if (Object.keys(pending.obj).length) problems.push(`作业段键 “${pending.key}” 同时有子键和列表，只支持其一`)
       }
       if (raw === "") {
         parent[key] = {}
@@ -97,24 +99,24 @@ const readMrJobFm = md => {
     }
     const item = /^([ \t]*)-[ \t]*(.*)$/.exec(text)
     if (item) {
-      if (!pending) { problems.push(`mr-job 第 ${i + 1} 行：列表缺少归属键：${text.trim()}`); continue }
+      if (!pending) { problems.push(`作业段第 ${i + 1} 行：列表缺少归属键：${text.trim()}`); continue }
       if (!Array.isArray(pending.parent[pending.key])) pending.parent[pending.key] = []
       pending.parent[pending.key].push(unquote(item[2]))
       continue
     }
-    problems.push(`mr-job 第 ${i + 1} 行无法解析：${text.trim()}`)
+    problems.push(`作业段第 ${i + 1} 行无法解析：${text.trim()}`)
   }
-  return { fm, problems }
+  return { fm, kind, problems }
 }
 
 /**
  * 整篇解析：fm 结构读取 + 块清单。
- * @returns {{fm: object, blocks: object[], problems: string[]}}
+ * @returns {{fm: object, kind: "lab"|"mr"|null, blocks: object[], problems: string[]}}
  *   blocks[i]: { lang, role, stage?, file?, code, line, end, problems }
  *   role ∈ stage | file | job | demo | setup | code
  */
 const parseDoc = md => {
-  const { fm, problems } = readMrJobFm(md)
+  const { fm, kind, problems } = readJobFm(md)
   const blocks = []
   for (const f of parseFences(md)) {
     const tokens = f.info.split(/[ \t]+/).filter(Boolean)
@@ -148,19 +150,19 @@ const parseDoc = md => {
     }
     blocks.push(b)
   }
-  return { fm, blocks, problems }
+  return { fm, kind, blocks, problems }
 }
 
 /**
  * 解析结果 → JobSpec：fm 走 specFromFrontMatter（词汇/必填校验在那），
  * stage 块 → sources、file= 块 → fixtures；同阶段重复在此点名（带行号）。
- * fail-closed 只及于**被消费的块**（stage/file）——mr 文档是混合体，普通 bash/java
+ * fail-closed 只及于**被消费的块**（stage/file）——作业文档是混合体，普通 bash/java
  * 块归主引擎辖区（expect= 等标注在那里生效），它们的问题不拦作业。
  * @returns {{ok, spec?: object, problems: string[], blockProblems: string[]}}
  *   ok=false 时 problems/blockProblems 至少一个非空；spec 在 ok=true 时已注入 sources/fixtures
  */
-const jobSpecOf = (parsed, { id } = {}) => {
-  const spec = specFromFrontMatter(parsed.fm, { id })
+const jobSpecOf = (parsed, { id, docName } = {}) => {
+  const spec = specFromFrontMatter(parsed.fm, { id, kind: parsed.kind, docName })
   const blockProblems = []
   const sources = []
   const fixtures = []
@@ -212,4 +214,4 @@ const collectProjectDir = absDir => {
   return { files, problems }
 }
 
-module.exports = { STAGES, parseFences, parseDoc, readMrJobFm, jobSpecOf, collectProjectDir }
+module.exports = { STAGES, parseFences, parseDoc, readJobFm, jobSpecOf, collectProjectDir }

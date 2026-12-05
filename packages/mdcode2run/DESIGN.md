@@ -233,7 +233,7 @@ JSONL 格式：首行头 `{v:2, doc}`，之后每行一条 `{n, family, line, ha
 
 **双源分离（P1，MR-EXECUTOR §11.4）**：`${docPath}.trace` 只存**学生自己的**执行记录；教师录制 trace 是发布物下发的只读定序序列，走 `setTeacherTrace()` 常驻内存，绝不 merge 进 journal、也不写 sidecar（学生端不按发布物头行的 `doc` 校验归属——教师机路径必然不同）。混用会让 `steps[].executed` 恒真、提前做守卫形态②恒拦。`traceLoad()` 只用于加载自己的执行记录。
 
-**P1 教学接线（2026-11-13）**：整份 mr-job 文档运行（`runDocument`）也记一条（
+**P1 教学接线（2026-11-13）**：整份作业文档运行（`runDocument`，family="job"）也记一条（
 `src=document`、`hash=整篇 md`），与块级 ▶ 共用同一条时间线；`planTrace` 对 document
 标 `skip`——⏮ Replay Trace 不该把整份作业当一块重演，也不该误计 stale。门面
 `traceEntries()`：扁平 `[{n, ...entry}]` 按 n **录制序**（不是墙钟时间线，真时间线按

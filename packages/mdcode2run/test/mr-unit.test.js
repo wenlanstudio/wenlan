@@ -34,8 +34,9 @@ const HAS_JDK = (() => {
 
 const DOC = `---
 title: t
-mr-job:
+mr:
   name: WordCount
+  scaffold: body
   mode: unit
   types:
     in: LongWritable, Text
@@ -82,7 +83,7 @@ context.write(key, new IntWritable(count));
   // 词全变成最后一个——本用例钉死 stub 的序列化语义（clone 后再存）。
   const CLASS_DOC = `---
 title: t
-mr-job:
+mr:
   name: WordCount
   scaffold: class
   mode: unit
@@ -198,7 +199,7 @@ public class WordCountReducer extends Reducer<Text, IntWritable, Text, IntWritab
     })
 
     await t("project 档 + unit → 如实报无 stub 可织", async () => {
-      const md = `---\nmr-job:\n  name: Mini\n  scaffold: project\n  mode: unit\n  projectDir: student-src\n  input: d.txt\n  output: o\n---\n`
+      const md = `---\nmr:\n  name: Mini\n  mode: unit\n  projectDir: student-src\n  input: d.txt\n  output: o\n---\n`
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mrx-unit-"))
       fs.mkdirSync(path.join(dir, "student-src"))
       fs.writeFileSync(path.join(dir, "student-src", "Main.java"), "public class Main { public static void main(String[] a) {} }\n")

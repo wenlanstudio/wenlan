@@ -19,7 +19,7 @@
 
 const fs = require("fs")
 const path = require("path")
-const { parseFences, parseChapters, locateFence, isMrDoc, mrOwns, MR_STAGES } = require("./fences")
+const { parseFences, parseChapters, locateFence, docJobKey, mrOwns, MR_STAGES } = require("./fences")
 const { frontMatterOf } = require("./front-matter")
 const { createRunEvents } = require("./events")
 const { BUILTIN_TECHS, BUILTIN_COURSES, resolveFamily, presetNameOf } = require("./preset")
@@ -170,21 +170,22 @@ const createEngine = ({ config = {}, techs = {}, courses = {}, documentPath = ""
   /**
    * 解析一篇 md 的全部可执行面：块清单（带语言族与角色）、章、front-matter 视图。
    * 消费者拿它建 UI（哪些块出 ▶）、CLI 拿它做 list。
-   * kind = "mr"（front-matter 带 mr-job: 的作业文档，docs/MR-EXECUTOR.md）：stage 片段与
-   * job 提交块 mrOwned（块级 ▶ 收起，入口收敛到 runDocument）；普通 bash/java/tunnel 块
-   * runnable 照旧——体裁是加法不是减法，Hadoop 讲义本来就是混合体。
+   * kind = "lab"/"mr"（front-matter 带 lab:/mr: 的作业文档，docs/MR-EXECUTOR.md）：stage
+   * 片段与 job 提交块 mrOwned（块级 ▶ 收起，入口收敛到 runDocument）；普通 bash/java/
+   * tunnel 块 runnable 照旧——体裁是加法不是减法，Hadoop 讲义本来就是混合体。
    */
   const parse = md => {
     const fences = parseFences(md)
     const chapters = parseChapters(md, fences)
     const fm = frontMatterOf(md)
-    const isMr = isMrDoc(md)
+    const jobKey = docJobKey(md)
+    const isJob = jobKey !== null
     const blocks = fences.map((f, index) => {
       const family = familyOf(f.lang)
-      const stage = isMr
+      const stage = isJob
         ? (f.info.split(/[ \t]+/).slice(1).map(w => w.toLowerCase()).find(w => MR_STAGES.has(w)) ?? null)
         : null
-      const mrOwned = isMr && (stage !== null || !!f.meta.job)
+      const mrOwned = isJob && (stage !== null || !!f.meta.job)
       const isFile = f.meta.role === "file"
       return {
         index, lang: f.lang, family: isFile ? FILE_FAMILY : family, supported: isFile || !!family,
@@ -197,12 +198,12 @@ const createEngine = ({ config = {}, techs = {}, courses = {}, documentPath = ""
         remote: f.meta.remote ?? null,
         expect: f.meta.expect,
         todo: f.meta.todo ?? null,
-        fillable: isMr && f.meta.role === "todo" && f.meta.problems.length === 0,
+        fillable: isJob && f.meta.role === "todo" && f.meta.problems.length === 0,
         stage, mrOwned,
         problems: f.meta.problems,
       }
     })
-    return { blocks, chapters, fm, fences, kind: isMr ? "mr" : "generic" }
+    return { blocks, chapters, fm, fences, kind: jobKey ?? "generic" }
   }
 
   /**
@@ -223,8 +224,8 @@ const createEngine = ({ config = {}, techs = {}, courses = {}, documentPath = ""
       fence = idx >= 0 ? fences[idx] : null
     }
     if (!fence) return null
-    // mr 体裁：管线自营块（stage 片段/job 提交）不进块级执行——入口收敛到 runDocument
-    const mrOwned = isMrDoc(md) && mrOwns(fence)
+    // 作业体裁：管线自营块（stage 片段/job 提交）不进块级执行——入口收敛到 runDocument
+    const mrOwned = docJobKey(md) !== null && mrOwns(fence)
     if (!anyRole && (mrOwned || !RUNNABLE_ROLES.has(fence.meta.role) || fence.meta.problems.length)) return null
     const isFile = fence.meta.role === "file"
     const family = isFile ? FILE_FAMILY : familyOf(fence.lang)
@@ -365,21 +366,22 @@ const createEngine = ({ config = {}, techs = {}, courses = {}, documentPath = ""
   const replay = (ctx, opts = {}) => run(ctx, { ...opts, replay: true })
 
   /**
-   * 📦 运行整份 mr-job 文档（docs/MR-EXECUTOR.md）：织入 → validate → unit/local 后端
-   * → asserts → RunReport。与 run() 平行的**文档级**入口——mr 文档的普通块级执行归各块
+   * 📦 运行整份作业文档（lab:/mr:，docs/MR-EXECUTOR.md）：物化 → validate → 构建后端
+   * → asserts → RunReport。与 run() 平行的**文档级**入口——作业文档的普通块级执行归各块
    * 自己的 family（bash/java 照旧走 run()），作业管线只消费 stage/file 块。
    * RunReport 原样返回（宿主直接渲染 diagnostics/asserts/job），事件流照发（started/
-   * chunk/done，family="hadoop"）。
+   * chunk/done，family="job"）。
    * P1：每次运行落一条 journal/trace（src="document"，章键 -1），与章级块 ▶ 共用同一条
    * 时间线——这是**学生自己的执行事实**（「做过且做对」凭据 / 提前做守卫形态②的来源）。
    * 教师录制 trace 是另一路只读序列，只定步序、不写 journal（§11 双源分离）。
    * 失败（含 spec 门禁、内部异常）同样记一条：「跑过」是事实，与成败无关。
    * @param {string} md 讲义全文
-   * @param {object} [opts] { docDir?, workdir?, compileOnly?, jdkHome?, hadoopHome?,
-   *                          timeoutMs?, id?, onChunk? }——docDir 缺省引擎的 documentDir
+   * @param {object} [opts] { docDir?, workdir?, docPath?, compileOnly?, jdkHome?, mavenHome?,
+   *                          hadoopHome?, timeoutMs?, id?, onChunk? }——docDir 缺省引擎的 documentDir；
+   *                          docPath 缺省引擎的 documentPath，供固定运行目录 .mdjob/<讲义名> 派生
    */
   const runDocument = async (md, opts = {}) => {
-    const detail = { family: "hadoop", line: -1, surface: "api" }
+    const detail = { family: "job", line: -1, surface: "api" }
     const started = Date.now()
     events.emit("started", detail)
     const forwardChunk = info => {
@@ -391,7 +393,9 @@ const createEngine = ({ config = {}, techs = {}, courses = {}, documentPath = ""
       report = await mrRunDoc(md, {
         docDir: opts.docDir ?? documentDir ?? (documentPath ? path.dirname(documentPath) : ""),
         timeoutMs: opts.timeoutMs, compileOnly: opts.compileOnly,
-        jdkHome: opts.jdkHome, hadoopHome: opts.hadoopHome, workdir: opts.workdir, id: opts.id,
+        jdkHome: opts.jdkHome, mavenHome: opts.mavenHome, hadoopHome: opts.hadoopHome,
+        workdir: opts.workdir, id: opts.id,
+        docPath: opts.docPath ?? documentPath ?? undefined,
         onChunk: opts.onChunk ? forwardChunk : undefined,
       })
       attachSteps(md, report, opts)
@@ -421,7 +425,7 @@ const createEngine = ({ config = {}, techs = {}, courses = {}, documentPath = ""
    */
   const recordDocumentRun = (md, report, started) => {
     const entry = {
-      family: "hadoop", line: -1, hash: fnv1a(md),
+      family: "job", line: -1, hash: fnv1a(md),
       ok: !!report?.ok, ts: started, src: "document",
     }
     const seq = journal.record(entry)

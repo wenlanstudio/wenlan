@@ -47,15 +47,15 @@ const weaveClass = spec => {
     else stage[s.role] = s
   }
   const name = String(job.name ?? "").trim()
-  if (!IDENT.test(name)) problems.push(`mr-job.name 须为大写字母开头的类名：“${name || "(缺)"}”`)
+  if (!IDENT.test(name)) problems.push(`name 须为大写字母开头的类名：“${name || "(缺)"}”`)
   const combine = job.combine || ""
-  if (stage.combine && combine) problems.push("java combine 片段与 mr-job.combine: reduce 冲突——独立 combiner 与复用二选一")
+  if (stage.combine && combine) problems.push("java combine 片段与 combine: reduce 冲突——独立 combiner 与复用二选一")
   if (problems.length) return { ok: false, problems }
 
   // types：在场用声明（map-out 须两槽）；缺位回读（交叉核对在 extract 后做）
   let types = job.types ?? null
   if (types && (!Array.isArray(types["map-out"]) || types["map-out"].length !== 2)) {
-    return { ok: false, problems: ["mr-job.types.map-out 须为“两个 Writable 类型，逗号分隔”"] }
+    return { ok: false, problems: ["types.map-out 须为“两个 Writable 类型，逗号分隔”"] }
   }
 
   const cls = {

@@ -27,10 +27,9 @@ const t = (name, fn) => {
 
 const LAB = `---
 title: t
-mr-job:
-  scaffold: project
+mr:
   name: WordCount
-  mainClass: WordCountMain
+  entry: WordCountMain
   projectDir: code
   input: data/a.txt
   output: out/wc
@@ -57,7 +56,7 @@ const lineOf = needle => LAB.split("\n").findIndex(l => l.includes(needle)) - 1
 const L1 = lineOf("hdfs dfs -mkdir")
 const L2 = lineOf("hdfs dfs -put")
 const L3 = lineOf("hdfs dfs -ls")
-const BAD = LAB.replace("  scaffold: project", "  scaffold: projec")  // spec 门禁即停，零编译
+const BAD = LAB.replace("mr:", "mrx:")  // 体裁键拼错 → 无作业段，spec 门禁即停，零编译
 
 const ent = (line, n, ok = true, over = {}) => ({ n, family: "shell", line, hash: "h", ok, ts: n, src: "run", ...over })
 /** 教师录制序列：乱序可重复（s2 → s1 → s3 → s2），每条都 ok。 */

@@ -17,8 +17,9 @@ const REPORT_STAGES = ["spec", "collect", "scaffold", "validate", "build", "subm
 /** 空 report：ok:true + stage:"done"（没有坏消息就是好消息）。 */
 const emptyReport = spec => ({
   specVersion: spec?.specVersion ?? 1,
+  kind: spec?.kind ?? null,
   id: spec?.id ?? "",
-  scaffold: spec?.scaffold ?? "body",
+  scaffold: spec?.scaffold ?? "project",
   mode: spec?.mode ?? "local",
   ok: true,
   stage: "done",

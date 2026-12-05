@@ -12,7 +12,7 @@
  *
  * **v2（2026-11-23）**：journal 改为全文档单桶，n 全文档递增，条目不再带 `ch`。
  * src 区分执行来源：run（块级 ▶）/ replay（⏩ 重放）/ trace（⏮ 重演）/ document
- * （📦 整份 mr-job 文档运行，P1）。document 是**文档级**事实，不是某一块的 ▶：
+ * （📦 整份作业文档运行，P1）。document 是**文档级**事实，不是某一块的 ▶：
  * 它进同一条时间线供教学层读「做过没有」，但 planTrace 标 skip——⏮ Replay Trace
  * 不应把整份作业当成一块去重演，也不该把它误计成 stale。
  *

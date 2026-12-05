@@ -87,7 +87,7 @@ info-string 的权威规则见 [`FENCE.md`](./FENCE.md)（语法、冲突矩阵�
 （`session=`/`dialect=`/`workdir=` 已按 DESIGN §12 删除——六门课零需求。
 写它们记 `未知标注` problem、块降级展示；SQL 方言用直标围栏 ` ```hive ` 等。）
 
-> **mr-job 体裁**（front-matter 带 `mr-job:` 段的 MapReduce 作业文档）：`kind:"mr"`，
+> **作业体裁**（front-matter 带 `lab:` / `mr:` 段的可判分实验文档）：`kind:"lab"|"mr"`，
 > stage 片段（`java map` 等）与 `bash job` 提交块由文档级 `runDocument()` 管辖（块级 ▶ 收起），
 > 普通 bash/java/tunnel 块照旧可执行——见 `docs/MR-EXECUTOR.md`。
 > P1 教学接线（引擎侧已落地）：`runDocument()` 落 trace、`report.steps` 按教师录制 trace

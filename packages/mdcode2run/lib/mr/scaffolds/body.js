@@ -65,15 +65,15 @@ const weaveBody = spec => {
 
   // ── 骨架消费的形状校验（spec 层只管词汇与在场，Java 形状在这里成立）──
   const name = String(job.name ?? "").trim()
-  if (!IDENT.test(name)) problems.push(`mr-job.name 须为大写字母开头的类名：“${name || "(缺)"}”`)
+  if (!IDENT.test(name)) problems.push(`name 须为大写字母开头的类名：“${name || "(缺)"}”`)
   const types = {}
   for (const [key, what] of [["in", "map 输入"], ["map-out", "map 输出"], ["out", "最终输出"]]) {
     const t = job.types?.[key]
     if (Array.isArray(t) && t.length === 2 && t.every(x => IDENT.test(x))) types[key] = t
-    else problems.push(`mr-job.types.${key}（${what}）须为“两个 Writable 类型，逗号分隔”`)
+    else problems.push(`types.${key}（${what}）须为“两个 Writable 类型，逗号分隔”`)
   }
   const combine = job.combine || ""
-  if (stage.combine && combine) problems.push("java combine 片段与 mr-job.combine: reduce 冲突——独立 combiner 与复用二选一")
+  if (stage.combine && combine) problems.push("java combine 片段与 combine: reduce 冲突——独立 combiner 与复用二选一")
 
   if (problems.length || !types.in || !types["map-out"] || !types.out) {
     return { ok: false, problems }

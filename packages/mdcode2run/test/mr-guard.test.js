@@ -26,10 +26,9 @@ const t = (name, fn) => {
 
 const LAB = `---
 title: t
-mr-job:
-  scaffold: project
+mr:
   name: WordCount
-  mainClass: WordCountMain
+  entry: WordCountMain
   projectDir: code
   input: data/a.txt
   output: out/wc

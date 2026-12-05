@@ -25,7 +25,7 @@ const t = (name, fn) => {
 
 const LAB = `---
 title: t
-mr-job:
+mr:
   name: WordCount
   mode: unit
   types:
@@ -104,7 +104,7 @@ t("stepsFromTrace：按 trace 序输出（乱序可重复），与文档序不�
     entry(L2, true, 1),      // s2 先做
     entry(L1, false, 2),     // 再回 s1，但失败
     entry(L2, true, 3),      // s2 重复
-    { n: 1, family: "hadoop", line: -1, hash: "h", ok: true, ts: 9, src: "document" },
+    { n: 1, family: "job", line: -1, hash: "h", ok: true, ts: 9, src: "document" },
   ]
   const { steps, problems } = stepsFromTrace(LAB, entries)
   assert.deepStrictEqual(problems, [])

@@ -24,10 +24,9 @@ const t = (name, fn) => {
 
 const docOf = requires => `---
 title: t
-mr-job:
-  scaffold: project
+mr:
   name: WordCount
-  mainClass: WordCountMain
+  entry: WordCountMain
   projectDir: code
   input: data/a.txt
   output: out/wc
@@ -60,21 +59,21 @@ t("词汇封闭：未知动词 / 空值 / 路径逃逸 → problems", () => {
   const bad = specFromFrontMatter({
     scaffold: "project", name: "W", projectDir: "code", input: "a", output: "b",
     requires: ["method=reduce", "class=", "file=../outside.xml"],
-  })
+  }, { kind: "mr" })
   assert.strictEqual(bad.ok, false)
   assert.ok(bad.problems.some(p => p.includes("class=… 或 file=…")))
   assert.ok(bad.problems.some(p => p.includes("值为空")))
   assert.ok(bad.problems.some(p => p.includes("相对路径")))
 })
 
-t("档位限制：requires 仅 project 档可写", () => {
+t("档位限制：requires 仅整工程档可写（片段档点名）", () => {
   const bad = specFromFrontMatter({
-    name: "W", input: "a", output: "b",
+    scaffold: "body", name: "W", input: "a", output: "b",
     types: { in: "LongWritable, Text", "map-out": "Text, IntWritable", out: "Text, IntWritable" },
     requires: ["class=WordCountMapper"],
-  })
+  }, { kind: "mr" })
   assert.strictEqual(bad.ok, false)
-  assert.ok(bad.problems.some(p => p.includes("仅 project 档")))
+  assert.ok(bad.problems.some(p => p.includes("仅整工程档")))
 })
 
 t("hasClass：姓名包名无关；只认类型声明不认引用", () => {

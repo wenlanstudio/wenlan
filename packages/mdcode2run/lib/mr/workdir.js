@@ -39,9 +39,19 @@ const killTree = pid => {
   else try { process.kill(-pid, "SIGKILL") } catch { try { process.kill(pid, "SIGKILL") } catch {} }
 }
 
-const runProc = (cmd, args, { cwd, env, timeoutMs = 120000, onChunk, verbatim = false } = {}) =>
+// Windows 上 .cmd/.bat（mvn.cmd）必须经 shell 启动；shell 模式不会替我们给单个参数
+// 加引号，故 quoteArgs 让含空格的 -Dkey=value 与路径参数自己带引号（值都来自本机配置
+// 与作业沙箱，不拼用户输入进 shell 元字符）。
+const shellQuote = arg => `"${String(arg).replace(/"/g, '\\"')}"`
+
+const runProc = (cmd, args, { cwd, env, timeoutMs = 120000, onChunk, verbatim = false, shell = false, quoteArgs = false } = {}) =>
   new Promise(resolve => {
-    const child = spawn(cmd, args, { cwd, env: env ?? process.env, windowsHide: true, windowsVerbatimArguments: verbatim })
+    // shell:true 且已自己逐个加引号时，把整条命令行交给 shell（args 为空），
+    // 避开 Node DEP0190「shell + args 只拼接不转义」的弃用告警。
+    const shellCommand = shell && quoteArgs
+    const target = shellCommand ? [shellQuote(cmd), ...args.map(shellQuote)].join(" ") : cmd
+    const argv = shellCommand ? [] : (quoteArgs ? args.map(shellQuote) : args)
+    const child = spawn(target, argv, { cwd, env: env ?? process.env, windowsHide: true, windowsVerbatimArguments: verbatim, shell })
     let stdout = ""
     let stderr = ""
     const sink = (stream, chunk) => {
@@ -65,6 +75,26 @@ const runDirOf = base => {
   const ts = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14)
   const rand = Math.random().toString(36).slice(2, 6)
   return path.join(base, `r-${ts}-${rand}`)
+}
+
+/** 讲义为真源的**固定**运行目录：.mdjob/<讲义文件名去扩展名>。名字由讲义决定，
+ *  讲义里的本地 shell/powershell 块可以 cd 进去手动 build/run。配套 clearDirChildren：
+ *  目录本身永不删（绕开上面 delete-pending 陷阱——炸的从来是"删了再建同名"），
+ *  每次运行只清内容；被锁的子项尽力而为，删不掉就留给下次。 */
+const stableRunDirOf = (base, docPath) => {
+  const name = path.basename(String(docPath)).replace(/\.[^.]*$/, "").replace(/[/\\:*?"<>|]/g, "_")
+  return path.join(base, name || "doc")
+}
+
+/** 清空目录的**子项**（目录本身保留、从不删）。固定运行目录复用时靠它刷新内容：
+ *  maven 会编译 src/main/java 下所有残留源文件，陈旧 fixture/源码必须清；
+ *  被占用的子项清不掉就带着旧物上阵（显式清单的编译链路本就容忍）。 */
+const clearDirChildren = dir => {
+  let names = []
+  try { names = fs.readdirSync(dir) } catch { return }
+  for (const n of names) {
+    try { rmRf(path.join(dir, n), 2) } catch { /* 被锁的旧物留给下次 */ }
+  }
 }
 
 /** 回收旧运行目录（best-effort：删不掉就留着，绝不挡本次运行）。keeep=本次目录名。 */
@@ -108,4 +138,4 @@ const materializeFiles = (fixtures, workdir) => {
   }
 }
 
-module.exports = { WIN, sleep, rmRf, killTree, runProc, runDirOf, pruneRuns, prepareWorkdir, materializeFiles }
+module.exports = { WIN, sleep, rmRf, killTree, runProc, runDirOf, stableRunDirOf, clearDirChildren, pruneRuns, prepareWorkdir, materializeFiles }

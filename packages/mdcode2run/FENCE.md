@@ -104,7 +104,7 @@ python train.py --epochs 50
 | `file=<相对路径>` | 按工程内相对路径定位（与 `class=` 二选一） |
 | `method=<方法名>` | 可选：方法级括号配对抽取，探针失败回退整文件 |
 
-- **仅 `scaffold: project` 档开放**：只有它有「md 之外的学生工程」这个回填源。
+- **仅整工程档开放**（`mr:` 段省略 `scaffold`，或 `lab:` 段）：只有它有「md 之外的学生工程」这个回填源。
   body / method / class 三档的片段块、以及 mr 文档里的普通块，学生**直接在块内填写、
   块内 ▶ 执行**（`expect=` 核对），零新语法。
 - ▶ 不是执行：引擎只读工程、替换块内容；工程文件变更由 `sourceHash` 比对标 stale。
@@ -139,6 +139,11 @@ date,amount
   学生改动会被下一次点 ▶ 覆盖，别在上面做持久作答。
 - 语言标记随意（`csv` / `text` 都行）——`file=` 一旦出现，块角色就是 `file`，不看语言；
   未注册语言（text/xml/csv）同样有 ▶，因为执行的是写盘而不是解释该语言。
+- MR `project` 档 `build: maven` 直接用这些围栏当工程：`file=pom.xml`、
+  `file=src/main/java/...java` 会一起物化进作业沙箱，再由 `mvn package` 构建；
+  该模式下不读外部 `projectDir`。物化目录固定为 `.mdjob/<讲义文件名去扩展名>`
+  （复用同一目录，只清内容、不删目录），讲义里的本地 shell/powershell 块可以
+  `cd .mdjob/<名>` 手动 build/run。见 `docs/MR-EXECUTOR.md` §7。
 
 #### `file=user@host:/abs/path` —— 远程物化
 

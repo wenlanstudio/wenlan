@@ -27,7 +27,7 @@ const t = (name, fn) => {
 /** 合法骨架 + 一个拼错的 fm 键：spec 门禁即拦，不碰编译。 */
 const DOC = `---
 title: t
-mr-job:
+mr:
   name: WordCount
   mode: unit
   types:
@@ -61,7 +61,7 @@ t("runDocument：失败路径也记一条文档级 journal（src=document）", a
   assert.strictEqual(entries.length, 1)
   const e = entries[0]
   assert.strictEqual(e.n, 1)
-  assert.strictEqual(e.family, "hadoop")
+  assert.strictEqual(e.family, "job")
   assert.strictEqual(e.line, -1)
   assert.strictEqual(e.src, "document")
   assert.strictEqual(e.ok, false, "『跑过』是事实，ok 跟着 report 走")
@@ -83,7 +83,7 @@ t("traceEntries：全文档扁平，按 n 升序；文档级与块级混排", as
   // v2 sidecar：文档级（n=1）+ 块级 shell（n=2），加载到空引擎。
   const jsonl = [
     JSON.stringify({ v: 2, doc: documentPath }),
-    JSON.stringify({ n: 1, family: "hadoop", line: -1, hash: "h", ok: true, ts: 0, src: "document" }),
+    JSON.stringify({ n: 1, family: "job", line: -1, hash: "h", ok: true, ts: 0, src: "document" }),
     JSON.stringify({ n: 2, family: "shell", line: 20, hash: "h", ok: true, ts: 1, src: "run" }),
   ].join("\n")
   const loaded = engine.traceLoad(jsonl)

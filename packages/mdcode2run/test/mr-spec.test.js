@@ -4,7 +4,7 @@
  * 纯函数用例，同步全跑；校验规则以 lib/mr/spec.js 头注与草案 §4.1/§5 为准。
  */
 const assert = require("assert")
-const { normalizeJobSpec, specFromFrontMatter, SCAFFOLDS, MODES, SOURCE_ROLES } = require("../lib/mr/spec")
+const { normalizeJobSpec, specFromFrontMatter, DOC_SCAFFOLDS, DOC_MODES, SOURCE_ROLES } = require("../lib/mr/spec")
 
 let passed = 0
 const failures = []
@@ -12,9 +12,10 @@ const t = (name, fn) => {
   try { fn(); passed += 1 } catch (e) { failures.push(`${name}\n    ${e.message}`) }
 }
 
-/** 最小合法 body 档 spec，各用例在其上变异。 */
+/** 最小合法 body 档 spec（内部契约：档位显式声明），各用例在其上变异。 */
 const BODY = () => ({
   id: "wordcount-basic",
+  scaffold: "body",
   job: {
     name: "WordCount",
     types: { in: "LongWritable, Text", "map-out": "Text, IntWritable", out: "Text, IntWritable" },
@@ -55,7 +56,7 @@ t("无歧义原则：未知顶层键 / job 键 / types 键 / limits 键各记 pr
   const cases = [
     [ { ...BODY(), extra: 1 }, "未知键" ],
     [ { ...BODY(), job: { ...BODY().job, driver: "x" } }, "未知 job 键" ],
-    [ { ...BODY(), job: { ...BODY().job, types: { ...BODY().job.types, middle: "X" } } }, "未知 job.types 键" ],
+    [ { ...BODY(), job: { ...BODY().job, types: { ...BODY().job.types, middle: "X" } } }, "未知 types 键" ],
     [ { ...BODY(), limits: { timeoutMs: 1, other: 2 } }, "未知 limits 键" ],
   ]
   for (const [input, msg] of cases) {
@@ -70,8 +71,8 @@ t("scaffold / mode 非法值 → problem；导出的枚举表与校验一致", (
   assert.equal(ok, false)
   assert.ok(problems.some(p => p.includes("scaffold")))
   assert.ok(problems.some(p => p.includes("mode")))
-  assert.deepEqual(SCAFFOLDS, ["body", "method", "class", "project"])
-  assert.deepEqual(MODES, ["unit", "local", "yarn"])
+  assert.deepEqual(DOC_SCAFFOLDS, ["body", "method", "class"])   // 整工程 = 省略 scaffold，不再显式
+  assert.deepEqual(DOC_MODES, ["unit", "local", "yarn"])         // plain 退役（lab: 即原 plain）
   assert.deepEqual(SOURCE_ROLES, ["map", "combine", "partition", "reduce", "driver"])
 })
 
@@ -93,7 +94,7 @@ t("project 档：projectDir 必填、mainClass 可省（探测）；骨架词汇
     sources: [{ role: "map", code: "x" }],
   })
   assert.equal(bad.ok, false)
-  for (const word of ["job.types", "job.combine", "job.imports", "job.classpath", "spec.sources 须为空", "projectDir"]) {
+  for (const word of ["零织入，types", "零织入，combine", "零织入，imports", "零织入，classpath", "spec.sources 须为空", "projectDir"]) {
     assert.ok(bad.problems.some(p => p.includes(word)), `${word}: ${JSON.stringify(bad.problems)}`)
   }
   const good = normalizeJobSpec({
@@ -125,20 +126,20 @@ t("project 档：projectDir 必填、mainClass 可省（探测）；骨架词汇
   })
   assert.ok(!badReq.ok && badReq.problems.some(p => p.includes("工程内相对路径")))
   const stray = normalizeJobSpec({ ...BODY(), job: { ...BODY().job, projectDir: "s" } })
-  assert.ok(!stray.ok && stray.problems.some(p => p.includes("projectDir 仅 project 档")))
+  assert.ok(!stray.ok && stray.problems.some(p => p.includes("projectDir 仅整工程档")))
 })
 
-t("非 project 档写 mainClass → problem", () => {
+t("片段档写 entry → problem（入口由骨架生成）", () => {
   const { ok, problems } = normalizeJobSpec({ ...BODY(), job: { ...BODY().job, mainClass: "W" } })
   assert.equal(ok, false)
-  assert.ok(problems.some(p => p.includes("mainClass")))
+  assert.ok(problems.some(p => p.includes("entry 仅整工程档可写")))
 })
 
 t("input/output 全档必填且须为章工作目录内相对路径", () => {
   const abs = normalizeJobSpec({ ...BODY(), job: { ...BODY().job, input: "D:/x/in.txt" } })
-  assert.ok(!abs.ok && abs.problems.some(p => p.includes("job.input")))
+  assert.ok(!abs.ok && abs.problems.some(p => p.includes("input 须为")))
   const noOut = normalizeJobSpec({ ...BODY(), job: { name: "W", types: BODY().job.types, input: "d.txt" } })
-  assert.ok(!noOut.ok && noOut.problems.some(p => p.includes("job.output")))
+  assert.ok(!noOut.ok && noOut.problems.some(p => p.includes("output 必填")))
 })
 
 t("sources 形状：role 枚举、code 必填、file 相对路径", () => {
@@ -193,8 +194,9 @@ t("id 必填；limits 非正数 → problem", () => {
   assert.ok(!badLimit.ok && badLimit.problems.some(p => p.includes("正数")))
 })
 
-t("specFromFrontMatter：老 wordcount fm 归一——id 派生、types 字符串转数组、sources 留空", () => {
+t("specFromFrontMatter：mr 片段 fm 归一——id 派生、types 字符串转数组、sources 留空", () => {
   const fm = {
+    scaffold: "body",
     name: "WordCount",
     types: { in: "LongWritable, Text", "map-out": "Text, IntWritable", out: "Text, IntWritable" },
     combine: "reduce",
@@ -203,27 +205,64 @@ t("specFromFrontMatter：老 wordcount fm 归一——id 派生、types 字符�
     jar: "wc.jar",
     imports: ["java.util.StringTokenizer"],
   }
-  const { ok, spec, problems } = specFromFrontMatter(fm)
+  const { ok, spec, problems } = specFromFrontMatter(fm, { kind: "mr" })
   assert.ok(ok, JSON.stringify(problems))
   assert.equal(spec.id, "wordcount")
+  assert.equal(spec.kind, "mr")
   assert.equal(spec.scaffold, "body")
   assert.equal(spec.mode, "local")
   assert.equal(spec.job.jar, "wc.jar")
   assert.deepEqual(spec.job.imports, ["java.util.StringTokenizer"])
   assert.deepEqual(spec.sources, [])
-  const explicit = specFromFrontMatter({ name: "W", types: { "map-out": "T, I", out: "T, I" }, input: "d", output: "o" }, { id: "custom-id" })
+  const explicit = specFromFrontMatter({ scaffold: "body", name: "W", types: { "map-out": "T, I", out: "T, I" }, input: "d", output: "o" }, { id: "custom-id", kind: "mr" })
   assert.ok(explicit.ok && explicit.spec.id === "custom-id", JSON.stringify(explicit.problems))
-  const noMapOut = specFromFrontMatter({ name: "W", types: { out: "T, I" }, input: "d", output: "o" })
+  const noMapOut = specFromFrontMatter({ scaffold: "body", name: "W", types: { out: "T, I" }, input: "d", output: "o" }, { kind: "mr" })
   assert.ok(!noMapOut.ok && noMapOut.problems.some(p => p.includes("map-out")))
 })
 
+t("specFromFrontMatter：mr 省略 scaffold = 整工程；显式 project / mode=plain 拒绝", () => {
+  const proj = specFromFrontMatter({ name: "W", build: "maven", entry: "com.x.Main", input: "d", output: "o" }, { kind: "mr" })
+  assert.ok(proj.ok, JSON.stringify(proj.problems))
+  assert.equal(proj.spec.scaffold, "project")
+  assert.equal(proj.spec.job.mainClass, "com.x.Main")
+  const explicitProject = specFromFrontMatter({ scaffold: "project", name: "W", build: "maven", input: "d", output: "o" }, { kind: "mr" })
+  assert.ok(!explicitProject.ok && explicitProject.problems.some(p => p.includes("scaffold 省略即整工程")))
+  const plain = specFromFrontMatter({ scaffold: "body", name: "W", mode: "plain", types: { "map-out": "T, I", out: "T, I" }, input: "d", output: "o" }, { kind: "mr" })
+  assert.ok(!plain.ok && plain.problems.some(p => p.includes("mode=plain 已退役")))
+  const mrLang = specFromFrontMatter({ scaffold: "body", name: "W", lang: "java", types: { "map-out": "T, I", out: "T, I" }, input: "d", output: "o" }, { kind: "mr" })
+  assert.ok(!mrLang.ok && mrLang.problems.some(p => p.includes("lang 仅 lab: 段可写")))
+})
+
+t("specFromFrontMatter：lab 派生 project/plain、id 取讲义名、键集封闭", () => {
+  const lab = specFromFrontMatter(
+    { lang: "java", build: "maven", entry: "Hello", input: "d", output: "o" },
+    { kind: "lab", docName: "hello-world" },
+  )
+  assert.ok(lab.ok, JSON.stringify(lab.problems))
+  assert.equal(lab.spec.kind, "lab")
+  assert.equal(lab.spec.id, "hello-world")
+  assert.equal(lab.spec.scaffold, "project")
+  assert.equal(lab.spec.mode, "plain")
+  assert.equal(lab.spec.job.mainClass, "Hello")
+  const badKey = specFromFrontMatter({ lang: "java", build: "maven", types: { out: "T, I" }, input: "d", output: "o" }, { kind: "lab" })
+  assert.ok(!badKey.ok && badKey.problems.some(p => p.includes("仅 mr: 段可写")))
+  const counter = specFromFrontMatter({ lang: "java", build: "maven", input: "d", output: "o", asserts: ["kind=counter name=M gte=1"] }, { kind: "lab" })
+  assert.ok(!counter.ok && counter.problems.some(p => p.includes("counter 断言仅 mr: 段可写")))
+  const py = specFromFrontMatter({ lang: "python", build: "pip", input: "d", output: "o" }, { kind: "lab" })
+  assert.ok(!py.ok && py.problems.some(p => p.includes("语言绑定未实现：python")))
+  const javacNoDir = specFromFrontMatter({ lang: "java", build: "javac", entry: "Main", input: "d", output: "o" }, { kind: "lab" })
+  assert.ok(!javacNoDir.ok && javacNoDir.problems.some(p => p.includes("projectDir 必填")))
+  const noKind = specFromFrontMatter({ name: "W", input: "d", output: "o" })
+  assert.ok(!noKind.ok && noKind.problems.some(p => p.includes("作业段缺失")))
+})
+
 t("fm 顶层 scaffold/mode 直通档位与后端（M2）", () => {
-  const klass = specFromFrontMatter({ name: "W", scaffold: "class", mode: "local", types: { "map-out": "T, I", out: "T, I" }, input: "d", output: "o" })
+  const klass = specFromFrontMatter({ name: "W", scaffold: "class", mode: "local", types: { "map-out": "T, I", out: "T, I" }, input: "d", output: "o" }, { kind: "mr" })
   assert.ok(klass.ok, JSON.stringify(klass.problems))
   assert.equal(klass.spec.scaffold, "class")
   assert.equal(klass.spec.mode, "local")
   assert.equal(klass.spec.job.scaffold, undefined, "scaffold 不得漏进 job")
-  const badMode = specFromFrontMatter({ name: "W", scaffold: "body", mode: "cluster", types: { "map-out": "T, I", out: "T, I" }, input: "d", output: "o" })
+  const badMode = specFromFrontMatter({ name: "W", scaffold: "body", mode: "cluster", types: { "map-out": "T, I", out: "T, I" }, input: "d", output: "o" }, { kind: "mr" })
   assert.ok(!badMode.ok && badMode.problems.some(p => p.includes("mode")))
 })
 

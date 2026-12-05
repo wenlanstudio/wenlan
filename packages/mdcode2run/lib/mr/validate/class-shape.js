@@ -47,7 +47,7 @@ const classShapeCheck = spec => {
       const m = new RegExp(`extends ${base}\\s*<\\s*([^>]+?)\\s*>`).exec(norm(s.code))
       if (!m) diagnostics.push({ kind: "shape", message: `${s.role} 类缺 extends ${base}<…> 泛型声明` })
       else if (m[1].split(",").map(x => x.trim()).join(", ") !== generics) {
-        diagnostics.push({ kind: "shape", message: `${s.role} 类泛型应为 <${generics}>（来自 mr-job.types），收到 <${m[1].trim()}>` })
+        diagnostics.push({ kind: "shape", message: `${s.role} 类泛型应为 <${generics}>（来自作业段 types），收到 <${m[1].trim()}>` })
       }
     }
   }
@@ -86,14 +86,14 @@ const projectCheck = (spec, w) => {
     } else if (hits.length > 1) {
       diagnostics.push({
         kind: "shape",
-        message: `入口歧义：${declared} 匹配到多个类（${hits.map(x => x.full).join("、")}）——删掉多余包，或把 mr-job.mainClass 写成全名`,
+        message: `入口歧义：${declared} 匹配到多个类（${hits.map(x => x.full).join("、")}）——删掉多余包，或把 entry 写成全类名`,
       })
     } else {
       w.mainClass = hits[0].full
     }
   } else {
-    if (!withMain.length) diagnostics.push({ kind: "shape", message: "没找到主类：工程里没有 public static void main（或在 mr-job.mainClass 显式声明）" })
-    else if (withMain.length > 1) diagnostics.push({ kind: "shape", message: `入口歧义：多个类带 main（${withMain.join("、")}）——在 mr-job.mainClass 显式声明一个` })
+    if (!withMain.length) diagnostics.push({ kind: "shape", message: "没找到主类：工程里没有 public static void main（或在作业段 entry 显式声明）" })
+    else if (withMain.length > 1) diagnostics.push({ kind: "shape", message: `入口歧义：多个类带 main（${withMain.join("、")}）——在作业段 entry 显式声明一个` })
     else w.mainClass = at(withMain[0]).full
   }
   return diagnostics

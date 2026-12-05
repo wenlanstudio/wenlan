@@ -14,17 +14,18 @@ const t = (name, fn) => {
 }
 
 const SPEC = normalizeJobSpec({
-  id: "wc", job: { name: "WordCount", types: { "map-out": "Text, IntWritable", out: "Text, IntWritable" }, input: "d.txt", output: "out/" },
+  id: "wc", scaffold: "body", job: { name: "WordCount", types: { "map-out": "Text, IntWritable", out: "Text, IntWritable" }, input: "d.txt", output: "out/" },
   sources: [{ role: "map", code: "x" }],
 })
 
 t("emptyReport：键集合精确（§4.3），ok:true + stage done，无计分位", () => {
   const r = emptyReport(SPEC.spec)
-  assert.deepEqual(Object.keys(r), ["specVersion", "id", "scaffold", "mode", "ok", "stage", "diagnostics", "asserts", "job", "artifacts"])
+  assert.deepEqual(Object.keys(r), ["specVersion", "kind", "id", "scaffold", "mode", "ok", "stage", "diagnostics", "asserts", "job", "artifacts"])
   assert.equal(r.ok, true)
   assert.equal(r.stage, "done")
   assert.equal(r.id, "wc")
   assert.equal(r.scaffold, "body")
+  assert.equal(r.kind, null)   // 内部契约直调（normalizeJobSpec）无 kind → null；FM 路径由 specFromFrontMatter 注入
   assert.equal(r.job, null)
   assert.ok(!("score" in r))
   assert.ok(!JSON.stringify(r).includes("score"))

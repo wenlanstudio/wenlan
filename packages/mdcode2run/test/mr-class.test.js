@@ -43,7 +43,7 @@ const HAS_JDK = (() => {
 
 const FM = (extra = "") => `---
 title: t
-mr-job:
+mr:
   name: WordCount
   scaffold: class
 ${extra}  types:
@@ -119,7 +119,7 @@ ${reduceCls}
     assert.ok(r.diagnostics.some(d => d.message.includes("禁 package")), JSON.stringify(r.diagnostics))
   })
 
-  t("L3 泛型四元组：与 mr-job.types 不符 → validate 拦", async () => {
+  t("L3 泛型四元组：与 types 不符 → validate 拦", async () => {
     const r = await runDoc(docOf(CLASS_MAP.replace("Mapper<LongWritable, Text, Text, IntWritable>", "Mapper<Text, Text, Text, IntWritable>"), CLASS_REDUCE))
     assert.strictEqual(r.stage, "validate")
     assert.ok(r.diagnostics.some(d => d.message.includes("泛型应为")), JSON.stringify(r.diagnostics))

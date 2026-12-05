@@ -4,7 +4,7 @@
  *
  * 职责边界：收拢原型 run.js 已验证的全部 Windows 适配——JDK/Hadoop 环境解析
  * （单基线：JDK 17 + Hadoop 3.1.3，winutils 就在这份发行版的 bin 里）、
- * classpath 展开、hermetic core-site.xml。解析顺序与存在性探针是保真点，勿调整。
+ * Maven 启动脚本、classpath 展开、hermetic core-site.xml。解析顺序与存在性探针是保真点，勿调整。
  *
  * 单一目录模型（2026-11-19）：面板只让填 JDK 与 Python，Hadoop 路径走系统
  * HADOOP_HOME（学习场景无多版本需求），winutils 的 bin 由用户合并进 Hadoop 的
@@ -26,6 +26,35 @@ const jdkOf = override => {
   const bin = /[\\/]bin$/.test(home) ? home : path.join(home, "bin")
   const exe = name => path.join(bin, WIN ? `${name}.exe` : name)
   return fs.existsSync(exe("javac")) ? { bin, javac: exe("javac"), jar: exe("jar"), home } : null
+}
+
+// Maven：override（面板注入）→ MDX_MAVEN_HOME（本机测试逃生口）→ MAVEN_HOME → PATH。
+// 值可写 Maven 根目录，也可写 bin 目录；Windows 优先 mvn.cmd，兼容 mvn.bat。
+// 显式给的候选如果路径下没有启动脚本就判失败，不静默回落到别的候选——与 jdkOf 一致。
+const mavenExec = bin => {
+  const names = WIN ? ["mvn.cmd", "mvn.bat"] : ["mvn"]
+  for (const name of names) {
+    const exe = path.join(bin, name)
+    if (fs.existsSync(exe)) return exe
+  }
+  return null
+}
+
+const mavenOf = override => {
+  for (const candidate of [override, process.env.MDX_MAVEN_HOME, process.env.MAVEN_HOME]) {
+    const home = String(candidate ?? "").trim()
+    if (!home) continue
+    const bin = /[\\/]bin$/.test(home) ? home : path.join(home, "bin")
+    const mvn = mavenExec(bin)
+    if (!mvn) return null
+    return { bin, mvn, home: /[\\/]bin$/.test(home) ? path.dirname(home) : home }
+  }
+  for (const dir of (process.env.PATH ?? "").split(path.delimiter)) {
+    if (!dir) continue
+    const mvn = mavenExec(dir)
+    if (mvn) return { bin: dir, mvn, home: path.dirname(dir) }
+  }
+  return null
 }
 
 // hadoop：override（引擎 API 兼容，面板不传）→ MDX_HADOOP_HOME（本机测试逃生口）
@@ -87,4 +116,4 @@ const hermeticConf = workdir => {
 `, "utf8")
 }
 
-module.exports = { WIN, CP_SEP, jdkOf, hadoopHomeOf, expandCpEntry, classPathOf, hermeticConf }
+module.exports = { WIN, CP_SEP, jdkOf, mavenOf, hadoopHomeOf, expandCpEntry, classPathOf, hermeticConf }

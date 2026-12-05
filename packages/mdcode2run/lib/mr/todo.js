@@ -80,7 +80,7 @@ const projectFilesOf = (md, opts = {}) => {
   const job = jobSpecOf(parsed)
   if (!job.spec) return { files: [], problems: job.problems, dir: "" }
   if (job.spec.scaffold !== "project") {
-    return { files: [], problems: [`todo 回填仅 project 档开放（当前 scaffold=${job.spec.scaffold}）：其余档直接在块内填写、块内 ▶ 执行`], dir: "" }
+    return { files: [], problems: [`todo 回填仅整工程档开放（当前 scaffold=${job.spec.scaffold}）：片段档直接在块内填写、块内 ▶ 执行`], dir: "" }
   }
   if (Array.isArray(opts.projectFiles)) return { files: opts.projectFiles, problems: [], dir: "" }
   const dir = path.resolve(opts.docDir ?? process.cwd(), job.spec.job.projectDir ?? ".")

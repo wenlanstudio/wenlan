@@ -1,6 +1,6 @@
 "use strict"
 /**
- * P1 第四刀：todo 角色（仅 project 档）+ 回填 + 实验报告（TEACHING-SPEC §3.5）。
+ * P1 第四刀：todo 角色（仅整工程档）+ 回填 + 实验报告（TEACHING-SPEC §3.5）。
  *
  * 全离线：files 直接喂给纯函数，零 JDK / 零 Hadoop；门面段用 projectFiles 注入。
  * 测试壳铁律：异步用例必须 await。
@@ -23,10 +23,9 @@ const t = (name, fn) => {
 
 const PROJECT = `---
 title: t
-mr-job:
-  scaffold: project
+mr:
   name: WordCount
-  mainClass: WordCountMain
+  entry: WordCountMain
   projectDir: code
   input: data/a.txt
   output: out/wc
@@ -139,7 +138,7 @@ t("fillTodoBlocks：previous 比对 sourceHash → 工程变更标 stale", () =>
   assert.strictEqual(next.fills[1].stale, false, "只标动过的那个文件")
 })
 
-t("fillTodos / buildLabReport：仅 project 档；报告把 TODO 围栏改成普通代码块", () => {
+t("fillTodos / buildLabReport：仅整工程档；报告把 TODO 围栏改成普通代码块", () => {
   const r = fillTodos(PROJECT, { projectFiles: filesOf() })
   assert.deepStrictEqual(r.problems, [])
   assert.strictEqual(r.fills.length, 3)
@@ -148,10 +147,10 @@ t("fillTodos / buildLabReport：仅 project 档；报告把 TODO 围栏改成普
   assert.ok(!report.md.includes("todo class="), "info 改写成普通代码块")
   assert.ok(report.md.includes("```java") && report.md.includes("public class WordCountMapper"))
   assert.ok(report.md.includes("<!--step id=s1-->"), "讲义原文保留")
-  const body = PROJECT.replace("  scaffold: project\n", "")
+  const body = PROJECT.replace("mr:", "mr:\n  scaffold: body")
     .replace("  projectDir: code\n", "")
   const nonProject = fillTodos(body, { projectFiles: filesOf() })
-  assert.ok(nonProject.problems.some(p => p.includes("仅 project 档")))
+  assert.ok(nonProject.problems.some(p => p.includes("仅整工程档")))
   assert.strictEqual(nonProject.md, body, "拒绝时原样不动")
 })
 

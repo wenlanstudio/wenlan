@@ -2,7 +2,7 @@
 /**
  * project 档适配器（L4：学生交完整工程，**目录外置**——2026-11-13 裁决）。
  *
- * 工程不进 md：mr-job.projectDir 指向文档旁的学生工程目录，collect.collectProjectDir
+ * 工程不进 md：projectDir 指向文档旁的学生工程目录，collect.collectProjectDir
  * 收 .java 文件经 opts.projectFiles 进来。零织入：文件按相对路径原样落 src/（lineMap
  * 无——javac 诊断本身就是学生行号，不经 remap）；Driver 由学生自带，主类显式声明
  * 或探测（validate/class-shape.js L4）。类型一致性等语义全由 javac 与真实输出裁决。

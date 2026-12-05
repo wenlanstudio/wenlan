@@ -38,8 +38,9 @@ const DOC = process.env.MDX_JDK_HOME || process.env.JAVA_HOME ? "" : ""
 /** 混合体标本：hdfs bash + jshell 基础 + 片段 + 提交块 + 数据块。 */
 const MIXED = `---
 title: t
-mr-job:
+mr:
   name: WordCount
+  scaffold: body
   mode: unit
   types:
     in: LongWritable, Text
@@ -107,7 +108,7 @@ const engine = createEngine({ documentDir: os.tmpdir(), documentPath: path.join(
     assert.ok(fileBlock && !fileBlock.runnable && !fileBlock.supported, "file= 块在清单且不执行")
   })
 
-  t("parse：无 mr-job: 的文档 kind=generic，`java map` 行为不变（现状保留）", () => {
+  t("parse：无 mr: 的文档 kind=generic，`java map` 行为不变（现状保留）", () => {
     const parsed = engine.parse("# 章\n```java map\nx\n```\n```bash\necho hi\n```")
     assert.strictEqual(parsed.kind, "generic")
     assert.strictEqual(parsed.blocks[0].stage, null)
@@ -132,7 +133,7 @@ const engine = createEngine({ documentDir: os.tmpdir(), documentPath: path.join(
     const r = await engine.runDocument(bad)
     assert.strictEqual(r.stage, "spec")
     assert.strictEqual(r.ok, false)
-    assert.deepStrictEqual(events[0], ["started", "hadoop"])
+    assert.deepStrictEqual(events[0], ["started", "job"])
     assert.strictEqual(events[events.length - 1][0], "done")
     assert.strictEqual(events[events.length - 1][1], false)
   })

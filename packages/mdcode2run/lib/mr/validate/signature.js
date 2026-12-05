@@ -46,7 +46,7 @@ const signatureCheck = spec => {
     if (!code.includes(norm(expect.signature))) {
       diagnostics.push({
         kind: "signature",
-        message: `${s.role} 方法签名应为 \`${expect.signature}\`——形参类型须与 mr-job.types 一致`,
+        message: `${s.role} 方法签名应为 \`${expect.signature}\`——形参类型须与作业段 types 一致`,
       })
     }
   }

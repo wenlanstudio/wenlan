@@ -15,8 +15,10 @@
 
 | 轴 | 取值 | 由谁分派 | 产物 |
 |---|---|---|---|
-| A · 代码粒度 `scaffold` | `body` / `method` / `class` / `project` | `scaffolds/index.js` | 一组完整 `.java` |
-| B · 执行后端 `mode` | `unit` / `local` / `yarn` | `backend/index.js` | 一次运行的观测数据 |
+| A · 代码粒度 `scaffold` | `body` / `method` / `class` / `project`（内部轴；文档词汇只暴露前三个，`project` = 省略 `scaffold`） | `scaffolds/index.js` | 一组完整 `.java` |
+| B · 执行后端 `mode` | `unit` / `local` / `plain` / `yarn`（内部轴；文档词汇只暴露 unit/local/yarn，`plain` = `lab:` 派生） | `backend/index.js` | 一次运行的观测数据 |
+
+**文档词汇（2026-12-05 裁决，`mr-job:` 退役）**：基础键 `lab:`（可判分实验：lang/entry/build/input/output/golden/asserts）+ 扩展键 `mr:`（= lab 字段 + 片段织入/类型契约/Hadoop 运行时/counter）。`lab:` 内部派生 `scaffold:project + mode:plain`，复用同一管线。
 
 **两轴必须独立分派，绝不写成 4×3 = 12 个分支**。`execute()` 只做一次线性编排：
 `spec → 收源码 → scaffolds[spec.scaffold] → validate → workdir → build → backend[spec.mode] → observe → asserts → RunReport`。
@@ -42,16 +44,16 @@ preset 六层配置、以及 `kind:"job"` 的异步长作业契约。MapReduce �
 
 1. ~~`LANGUAGES.hadoop = require("./languages/hadoop")`~~ —— **M5 修订（2026-11-13）：体裁检测取代
    lang 路由**。mr 文档的块 lang 仍是 `java`（`java map` 片段），按 lang 认族必撞 jshell——
-   改为 front-matter 体裁检测：`parse()` 见 `mr-job:` 段即 `kind: "mr"`；**体裁是加法不是减法**，
+   改为 front-matter 体裁检测：`parse()` 见 `lab:` / `mr:` 段即 `kind: "lab" / "mr"`；**体裁是加法不是减法**，
    只有管线自营块（stage 片段 + job 提交块，`mrOwned`）收口到 runDocument，普通
    bash/java/tunnel 块照旧可执行——Hadoop 讲义本来就是混合体（hdfs 命令走 bash、java 基础
    走 jshell、片段归作业）。`jobSpecOf` 的 fail-closed 同步收窄到被消费块（stage/file）：
    普通块的问题（含主引擎的 `expect=`）不拦作业，各管各的辖区。
 2. **门面 `runDocument(md, opts)`** —— 解决粒度错配。引擎现状是「一个围栏块 = 一次 `run(ctx)`」，
-   而 mrjob 是「一篇文档 = 一个作业」。识别到 front-matter 的 `mr-job:` 段时，宿主把 ▶
+   而 mrjob 是「一篇文档 = 一个作业」。识别到 front-matter 的 `lab:` / `mr:` 段时，宿主把 ▶
    渲染成「运行整份作业」并调 `runDocument()`；块级 `run(ctx)` 仍保留给普通 jshell 块和
    未来的单块逻辑档。`runDocument` 委托 `lib/mr` 的 `runDoc`（薄门面），RunReport 原样过墙
-   （宿主直接渲染 diagnostics/asserts/job），started/chunk/done 事件照发（family="hadoop"）。
+   （宿主直接渲染 diagnostics/asserts/job），started/chunk/done 事件照发（family="job"）。
 
 `lib/mr/` 是 hadoop 族的**内部子系统**，引擎其它部分不直接引用它。
 
@@ -78,7 +80,7 @@ mdcode2run/
 │  │  └─ hadoop.js               # 新增：块级入口 → mr.execute()
 │  └─ mr/                        # 新增：执行器核心
 │     ├─ index.js                # execute(spec, ctx)：唯一的阶段编排入口
-│     ├─ spec.js                 # JobSpec 解析 / 校验 / 默认值 / 兼容旧 mr-job:
+│     ├─ spec.js                 # JobSpec 解析 / 校验 / 默认值（lab:/mr: 双层词汇归一）
 │     ├─ collect.js              # 从 md 围栏或目录收集学生源码与 fixtures
 │     ├─ scaffolds/
 │     │  ├─ index.js             # 注册表 + 按 scaffold 分派
@@ -133,7 +135,9 @@ mdcode2run/
 {
   specVersion: 1,
   id: "wordcount-basic",
-  scaffold: "body",              // body | method | class | project；缺省 body（旧讲义零迁移）
+  kind: "lab" | "mr",            // 作业体裁（FM 路径由 specFromFrontMatter 注入）
+  scaffold: "project",           // 内部轴 body | method | class | project；文档词汇省略 = project
+  mode: "plain",                 // 内部轴 unit | local | plain | yarn；lab 派生 plain，mr 缺省 local
   mode: "local",                 // unit | local | yarn；缺省 local
   job: {                         // scaffold !== project 时骨架所需
     name: "WordCount",
@@ -151,7 +155,7 @@ mdcode2run/
 }
 ```
 
-`spec.js` 负责把旧的 `mr-job:` front-matter 与 TEACHING-SPEC 的载荷围栏**归一成同一份 JobSpec**；
+`spec.js` 负责把 `lab:` / `mr:` front-matter 与 TEACHING-SPEC 的载荷围栏**归一成同一份 JobSpec**；
 未知键一律报 problem，不静默忽略（沿用 mrjob 的无歧义原则）。fm 顶层的 `scaffold:` / `mode:`
 直通档位与后端（缺省 body/local——旧讲义零迁移）；`job.projectDir` 声明学生工程目录
 （project 档目录外置，2026-11-13 裁决：工程不进 md）。**基准是讲义所在目录 `docDir`**：
@@ -238,7 +242,7 @@ mdcode2run/
 
 ```
 md / 目录
-  → spec.js        解析 + 默认值 + 兼容旧 mr-job:
+  → spec.js        解析 + 默认值（lab:/mr: 双层词汇）
   → collect.js     收学生源码与 fixtures
   → scaffolds[]    按 scaffold 归一成 WovenSources
   → validate[]     按 scaffold 静态校验（失败早退，RunReport.stage=validate）
@@ -274,27 +278,46 @@ md / 目录
   必须写 `core-site.xml` 前置进 classpath（`-D` 对 Hadoop 配置键无效）。
 - **提交方式**：绕开 `hadoop.cmd`，用 `java -cp conf;classes;jars <MainClass> in out`；
   `java.library.path` 指向原生 bin。
-- **进程回收**：超时用 `taskkill /T /F` 杀整棵树；**每次运行开全新沙箱目录**
-  `.mdjob/r-<时间戳>-<随机>/`（旧运行目录 best-effort 回收，保留最近 3 个）——Windows 上
-  被删目录遇未释放句柄会进入 delete-pending（杀软/资源管理器/索引器读过即可能），
-  只能重启恢复，「删旧建新」对重跑不成立（M5c 真机验收发现的缺陷）。
-- **不让学生交 pom**：`project` 档的依赖仍由引擎白名单给，只收 `.java`（否则等于交了任意命令执行入口）。
+- **进程回收**：超时用 `taskkill /T /F` 杀整棵树。运行目录三档：显式 `opts.workdir`（测试钉死）
+  **> docPath 派生的固定目录 `.mdjob/<讲义名去扩展名>`**（讲义为真源：名字可预知，讲义里的
+  本地 shell/powershell 块可以 `cd` 进去手动 build/run；重复运行复用同一目录，每次只清
+  `src/classes/conf/data` 的**内容**，`target/` 保留给 maven 增量，目录本身永不删）
+  **> 随机沙箱 `.mdjob/r-<时间戳>-<随机>/`**（无 docPath 的旧调用方；旧运行目录 best-effort
+  回收，保留最近 3 个）。固定目录也不能「删了再建同名」：Windows 上被删目录遇未释放句柄会
+  进入 delete-pending（杀软/资源管理器/索引器读过即可能），只能重启恢复（M5c 真机验收发现的
+  缺陷）——固定名路线靠「只清内容、不删目录」绕开它。已知边界：同文档并发两次 runDocument
+  共用同一固定目录（面板按钮置灰挡住常规路径）。
+- **默认不解析 pom**：`project` 档默认 `job.build: javac`，只收 `.java`，依赖由引擎白名单给——
+  绝不因为讲义里出现 `pom.xml` 就自动构建。`build: maven` 是**显式 opt-in**：一旦开启，
+  Maven 会按自身生命周期执行 pom 中绑定到这些阶段的插件（含 exec 类插件），所以只对自己
+  信任的讲义开启。工程必须由讲义里的 `file=pom.xml` / `file=src/main/java/…` 围栏物化进
+  沙箱（不读外部 `projectDir`、不收 `requires`），宿主把面板 `maven.MAVEN_HOME` 经
+  `opts.mavenHome` 注入；引擎只调用固定 goal
+  `mvn -B -DskipTests package dependency:build-classpath`，再用产出的 `target/classes` +
+  Maven 依赖 classpath + Hadoop 客户端 jar 走同一个 local 后端。**`lab:`（原 `mode: plain`）**
+  是这条链的轻量分支：不牵 Hadoop 原生层与客户端 jar，直接用
+  `java -cp target/classes:<maven deps> <entry> in out` 跑普通 Java main——教学样例
+  `samples/07-maven/hello-world.md` 就不需要 Hadoop。
 
 配置优先级沿用引擎六层 `tech < course < doc(front-matter) < chapter < block < engine`；
-文档层用 `code-exec.hadoop.*` 或 `mr-job:` 段，秘密只在 engine 层。
+文档层用 `code-exec.hadoop.*` 或作业段（`lab:` / `mr:`），秘密只在 engine 层。
 
 ---
 
 ## 8. 与文览 / 文枢的接线
 
-- 讲义带 `mr-job:` 段 → 体裁 `kind:"mr"`（fences.js 检测）：块级 ▶ 只对管线自营块收口，
+- 讲义带 `lab:` / `mr:` 段 → 体裁 `kind:"lab" / "mr"`（fences.js 检测）：块级 ▶ 只对管线自营块收口，
   整份作业走 `runDocument()`；普通 bash/java 块照旧走块级 `run()`（M5 修订，见 §2）。
-- 运行沙箱 = 讲义目录 `.mdjob/r-<时间戳>-<随机>/`（每次运行全新，§7）；学生工程是
+- 运行沙箱 = 讲义目录 `.mdjob/<讲义名去扩展名>/`（固定命名，重复运行复用同一目录、
+  只清内容，§7；无 docPath 的调用方回退 `r-<时间戳>-<随机>`）；学生工程是
   `{projectsRoot}/{course}/code/` 这**一个** Maven 工程（`code/` 下直接放 `pom.xml` /
   `src/main/java/…`，不再按工程名分目录；D12 2026-11-13 修订，见
   `course-workspace-design.md`）。讲义在 `{course}/doc/`，故 `projectDir: ../code`
   相对讲义目录解析——教学层零改动。单一工程才能让实验 1 建的骨架在实验 2+ 被
-  `requires` 精确检查到。2026-11-14 评估过 `docs/{用途}/` 分子目录布局并否决：
+  `requires` 精确检查到。`build: maven` 是另一条显式路径：讲义自身用 `file=` 围栏把
+  `pom.xml` 与 `src/main/java/…` 物化进沙箱，不走 `projectDir` / `requires`；运行前
+  `runDocument` 把宿主 `maven.MAVEN_HOME` 透传给引擎。两条路径共用 validate 与主类探测。
+  2026-11-14 评估过 `docs/{用途}/` 分子目录布局并否决：
   `badProjectDir` 的单层 `../` 是防越界安全边界（两层 `../../code` 实测被拒，
   lab/pdir-verify 沙箱），目录维持平铺（course-workspace-design D14）。
 - `judge=local`（实验 / 实训，purpose 2/6）→ 按 `t_step_record` 申报；服务端只收 RunReport 摘要与

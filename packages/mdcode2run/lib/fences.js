@@ -34,23 +34,27 @@ const META_FLAGS = { demo: "demo", setup: "setup" }
 const META_KEYS = new Set(["file", "expect", "timeout"])
 const META_TOKEN = /([A-Za-z][\w-]*)[ \t]*=[ \t]*(?:"([^"]*)"|'([^']*)'|([^\s]*))|(\S+)/g
 
-// ── mr-job 体裁（docs/MR-EXECUTOR.md）：front-matter 带 mr-job: 段 = MapReduce 作业文档 ──
-// 体裁是加法不是减法：kind="mr" 只加文档级 runDocument 入口；块级只有管线自营角色
-// （stage 片段 + job 提交块）收口，普通 bash/java/tunnel 块照旧可执行——Hadoop 讲义
-// 本来就是混合体（hdfs 命令走 bash、java 基础走 jshell、片段归作业）。
+// ── 作业体裁（docs/MR-EXECUTOR.md）：front-matter 带 lab:/mr: 段 = 可判分实验文档 ──
+// lab 是基础（可判分实验：物化/外置工程 → 构建 → 跑 entry → 断言），mr 是扩展（= lab
+// 全部字段 + 片段织入/类型契约/Hadoop 运行时）。体裁是加法不是减法：kind 只加文档级
+// runDocument 入口；块级只有管线自营角色（stage 片段 + job 提交块）收口，普通
+// bash/java/tunnel 块照旧可执行——Hadoop 讲义本来就是混合体（hdfs 命令走 bash、
+// java 基础走 jshell、片段归作业）。
 const MR_STAGES = new Set(["map", "combine", "partition", "reduce", "driver"])
 
-const isMrDoc = md => {
+/** front-matter 作业段判别：命中 `lab:` 或 `mr:` 即返回对应 kind，否则 null。 */
+const docJobKey = md => {
   const lines = String(md ?? "").split(/\r?\n/)
-  if ((lines[0] ?? "").trim() !== "---") return false
+  if ((lines[0] ?? "").trim() !== "---") return null
   for (let i = 1; i < lines.length; i++) {
-    if (/^(---|\.\.\.)[ \t]*$/.test(lines[i])) return false
-    if (/^mr-job:[ \t]*$/.test(lines[i])) return true
+    if (/^(---|\.\.\.)[ \t]*$/.test(lines[i])) return null
+    const m = /^(lab|mr):[ \t]*$/.exec(lines[i])
+    if (m) return m[1]
   }
-  return false
+  return null
 }
 
-/** mr 文档里管线自营的块：info 裸词命中阶段词（java map…）或 job 提交块。 */
+/** 作业文档里管线自营的块：info 裸词命中阶段词（java map…）或 job 提交块。 */
 const mrOwns = fence => {
   const stage = String(fence.info ?? "").split(/[ \t]+/).slice(1).find(w => MR_STAGES.has(w.toLowerCase()))
   return stage !== undefined || !!fence.meta.job
@@ -404,4 +408,4 @@ const locateFence = (fences, lang, code) => {
   return anyLang
 }
 
-module.exports = { parseFences, parseFenceInfo, parseTodoInfo, parseChapters, parseCodeExecFrontMatter, locateFence, sourceFences, fullFenceCode, badRelPath, parseRemoteFileSpec, isMrDoc, mrOwns, MR_STAGES, TODO_WORD, metaTimeoutMs }
+module.exports = { parseFences, parseFenceInfo, parseTodoInfo, parseChapters, parseCodeExecFrontMatter, locateFence, sourceFences, fullFenceCode, badRelPath, parseRemoteFileSpec, docJobKey, mrOwns, MR_STAGES, TODO_WORD, metaTimeoutMs }

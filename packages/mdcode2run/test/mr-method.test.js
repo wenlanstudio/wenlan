@@ -43,7 +43,7 @@ const HAS_JDK = (() => {
 
 const FM = scaffold => `---
 title: t
-mr-job:
+mr:
   name: WordCount
   scaffold: ${scaffold}
   types:
