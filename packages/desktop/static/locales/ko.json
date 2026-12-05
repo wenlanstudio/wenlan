@@ -1429,6 +1429,8 @@
     "specConfirmRemember": "Create automatically next time",
     "specCreate": "Create spec files",
     "specSkip": "Skip for now",
-    "workspaceRequired": "Open a folder as a project first"
+    "workspaceRequired": "Open a folder as a project first",
+    "becameProject": "프로젝트로 등록되었습니다",
+    "becomeFailed": "프로젝트 등록 실패"
   }
 }

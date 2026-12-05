@@ -1,11 +1,12 @@
 <template>
   <div class="status-bar">
-    <!-- 工程身份徽标：打开文件夹即有工程；课程工程与规范版本从 manifest 派生。 -->
+    <!-- 工程身份徽标：打开文件夹即有工程；课程工程与规范版本从 manifest 派生。
+         未建档（无 manifest）时点击=就地成为工程并按 §5 确认规范；已有身份点击=刷新。 -->
     <button
       v-if="projectBadge && !isWindowFullScreen && !presentExclusive"
       class="status-project"
       :title="projectBadgeTitle"
-      @click="refreshProjectInfo"
+      @click="onProjectBadgeClick"
     >
       {{ projectBadge }}
     </button>
@@ -203,6 +204,21 @@ const { projectInfo } = storeToRefs(projectStore)
 
 const refreshProjectInfo = (): void => {
   void projectStore.REFRESH_PROJECT_INFO()
+}
+// 徽标点击：未建档的普通工程就地建档（打开即工程，身份文件懒生成；§6）。
+// 已有身份（generic/course）只刷新——教学窗由 main 拒并以 message 提示。
+const onProjectBadgeClick = async(): Promise<void> => {
+  const dir = projectStore.GET_ROOT_DIRECTORY()
+  if (projectInfo.value && !projectInfo.value.manifest && dir && window.project) {
+    try {
+      const res = await window.project.becomeProject(dir)
+      if (res.message) ElMessage.warning(res.message)
+      else ElMessage.success(t('project.becameProject'))
+    } catch {
+      ElMessage.warning(t('project.becomeFailed'))
+    }
+  }
+  refreshProjectInfo()
 }
 const projectBadge = computed(() => {
   const info = projectInfo.value

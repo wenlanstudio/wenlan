@@ -8,6 +8,7 @@ import os from 'os'
 import path from 'path'
 import {
   deinitCourseProject,
+  ensureProjectIdentity,
   getProjectInfo,
   initCourseProject,
   isForbiddenSpecRoot,
@@ -91,5 +92,28 @@ describe('project model v2', () => {
     expect(isForbiddenSpecRoot(path.join(os.tmpdir(), 'node_modules'), userData)).toBe(true)
     expect(isForbiddenSpecRoot(userData, userData)).toBe(true)
     expect(isForbiddenSpecRoot(temp('pm-ok-'), userData)).toBe(false)
+  })
+
+  it('status-bar become-project writes identity once and never downgrades course', () => {
+    const root = temp('pm-become-')
+    fs.mkdirSync(path.join(root, 'doc'), { recursive: true })
+
+    // 普通工程：就地建档 generic；已有身份幂等（id 不变）。
+    const first = ensureProjectIdentity(root, userData)
+    expect(first.ok).toBe(true)
+    expect(readProjectManifest(root)).toMatchObject({ version: 2, kind: 'generic' })
+    const id = readProjectManifest(root)!.id
+    expect(ensureProjectIdentity(root, userData)).toMatchObject({ ok: true, root })
+    expect(readProjectManifest(root)!.id).toBe(id)
+
+    // 课程工程：become 不得把 kind 拉低成 generic。
+    writeProjectManifest(root, { kind: 'course', specTemplate: 1, course: { code: 'bigdata' } })
+    expect(ensureProjectIdentity(root, userData)).toMatchObject({ ok: true, root })
+    expect(readProjectManifest(root)!.kind).toBe('course')
+
+    // 禁写根拒绝。
+    const refused = ensureProjectIdentity(path.join(os.tmpdir(), 'node_modules', 'x'), userData)
+    expect(refused.ok).toBe(false)
+    expect(refused.message).toContain('not allowed')
   })
 })

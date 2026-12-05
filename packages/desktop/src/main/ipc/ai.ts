@@ -342,8 +342,9 @@ const generateSpecFiles = (requestedDir: string, upgrade = false): AiSpecResult 
  * 首次 AI 对话的一次性确认（project-model.md §5）：写任务文件 / 启动外部 AI 前，
  * 若工程尚无规范或版本落后，弹原生确认框；勾选后写偏好 aiAutoSpec，之后不再问。
  * 无 dialog 的单测环境静默跳过，不阻塞任务文件写入。
+ * project::become-project 也复用它（工程菜单「更新 AI 规范」之外的第二生成口）。
  */
-const ensureSpecForAi = async(requestedDir: string): Promise<void> => {
+export const ensureSpecForAi = async(requestedDir: string): Promise<void> => {
   if (!requestedDir || typeof dialog.showMessageBox !== 'function') return
   const root = resolveRootForAi(requestedDir)
   if (isForbiddenSpecRoot(root, app.getPath('userData'))) return

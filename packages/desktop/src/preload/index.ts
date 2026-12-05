@@ -107,6 +107,7 @@ const aiAPI = {
 // 工程模型 v1.0：课程工程初始化/解除、registry 查询与打开已登记工程。
 const projectAPI = {
   getInfo: (dir: string) => invoke('project::get-info', dir),
+  becomeProject: (dir: string) => invoke('project::become-project', dir),
   listRegistered: () => invoke('project::list-registered'),
   initCourse: (dir: string, options?: InitCourseOptions) =>
     invoke('project::init-course', dir, options),

@@ -1429,6 +1429,8 @@
     "specConfirmRemember": "Create automatically next time",
     "specCreate": "Create spec files",
     "specSkip": "Skip for now",
-    "workspaceRequired": "Open a folder as a project first"
+    "workspaceRequired": "Open a folder as a project first",
+    "becameProject": "Als Projekt registriert",
+    "becomeFailed": "Projektregistrierung fehlgeschlagen"
   }
 }

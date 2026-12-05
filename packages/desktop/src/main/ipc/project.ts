@@ -8,11 +8,13 @@ import log from 'electron-log'
 import { WindowType } from '../windows/base'
 import {
   deinitCourseProject,
+  ensureProjectIdentity,
   getProjectInfo,
   initCourseProject,
   listRegisteredProjects,
   resolveRootForAi
 } from '../project'
+import { ensureSpecForAi } from './ai'
 import type {
   InitCourseOptions,
   ProjectActionResult,
@@ -35,6 +37,26 @@ const refuse = (root: string): ProjectActionResult => ({
 
 export const registerProjectHandlers = (): void => {
   ipcMain.handle('project::get-info', (_e, dir: string): ProjectInfo => getProjectInfo(dir || ''))
+
+  // 状态栏徽标显式建档（project-model.md §6）：普通工程懒身份的提前生成口；
+  // 建档后按 §5 一次性确认生成规范（跳过只保留身份，不再追问）。
+  ipcMain.handle(
+    'project::become-project',
+    async(e, dir: string): Promise<ProjectInfo> => {
+      const root = resolveRootForAi(dir || '')
+      if (isTeachingWindow(e)) {
+        return { ...getProjectInfo(root), message: 'Not available in teaching window.' }
+      }
+      try {
+        const result = ensureProjectIdentity(root, app.getPath('userData'))
+        if (result.ok) await ensureSpecForAi(root)
+        return { ...getProjectInfo(root), message: result.message }
+      } catch (error) {
+        log.error('[project] become project failed:', error)
+        return { ...getProjectInfo(root), message: String(error instanceof Error ? error.message : error) }
+      }
+    }
+  )
 
   ipcMain.handle('project::list-registered', (): RegisteredProject[] =>
     listRegisteredProjects(homeDir())

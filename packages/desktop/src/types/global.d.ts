@@ -321,6 +321,7 @@ declare global {
 
   interface ProjectAPI {
     getInfo(dir: string): Promise<ProjectInfo>
+    becomeProject(dir: string): Promise<ProjectInfo>
     listRegistered(): Promise<RegisteredProject[]>
     initCourse(dir: string, options?: InitCourseOptions): Promise<ProjectActionResult>
     deinitCourse(dir: string): Promise<ProjectActionResult>

@@ -61,6 +61,8 @@ export interface ProjectInfo {
   specOutdated: boolean
   hasSpecFiles: boolean
   isCourse: boolean
+  /** 写操作被拒/失败时的说明（只读操作恒缺省）。 */
+  message?: string
 }
 
 export interface InitCourseOptions {

@@ -289,3 +289,25 @@ export const getProjectInfo = (requestedDir: string): ProjectInfo => {
     isCourse: manifest?.kind === 'course'
   }
 }
+
+/**
+ * 状态栏徽标显式建档（project-model.md §6）：打开文件夹即工程，身份文件懒生成；
+ * 本入口把生成时机提前到用户点击。已有身份原样返回；禁写根拒绝。
+ * 规范文件的生成与否由调用方按 §5 的一次性确认另行处理。
+ */
+export const ensureProjectIdentity = (
+  requestedDir: string,
+  userDataPath: string
+): ProjectActionResult => {
+  const root = resolveRootForAi(requestedDir)
+  if (isForbiddenSpecRoot(root, userDataPath)) {
+    return fail(root, 'Spec files are not allowed in this directory.')
+  }
+  if (readProjectManifest(root)) return { ok: true, root }
+  try {
+    writeProjectManifest(root, { kind: 'generic', specTemplate: SPEC_TEMPLATE_VERSION })
+  } catch (error) {
+    return fail(root, String(error instanceof Error ? error.message : error))
+  }
+  return { ok: true, root }
+}

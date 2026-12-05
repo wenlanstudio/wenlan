@@ -1429,6 +1429,8 @@
     "specConfirmRemember": "以后自动创建，不再询问",
     "specCreate": "创建规范文件",
     "specSkip": "暂时跳过",
-    "workspaceRequired": "请先打开文件夹作为工程"
+    "workspaceRequired": "请先打开文件夹作为工程",
+    "becameProject": "已成為工程",
+    "becomeFailed": "工程建檔失敗"
   }
 }

@@ -182,6 +182,8 @@ export interface IpcInvokeChannels {
   }
   // 工程模型（project-model.md v1.0）：身份标记、课程工程登记与教学 Tab 发现。
   'project::get-info': { args: [dir: string]; ret: ProjectInfo }
+  // 状态栏徽标显式建档：普通工程懒身份提前生成 + §5 一次性确认规范。
+  'project::become-project': { args: [dir: string]; ret: ProjectInfo }
   'project::list-registered': { args: []; ret: RegisteredProject[] }
   'project::init-course': {
     args: [dir: string, options?: InitCourseOptions]
