@@ -1351,6 +1351,9 @@
       "jdkHome": "Directorio JDK",
       "jdkHomeNotes": "Déjalo vacío para usar el JAVA_HOME del sistema.",
       "jdkHomePlaceholder": "p. ej. D:/Program Files/Java/jdk-17.0.20.1",
+      "mavenHome": "Directorio de Maven",
+      "mavenHomeNotes": "Déjalo vacío para usar MAVEN_HOME del sistema o mvn de PATH.",
+      "mavenHomePlaceholder": "p. ej. D:/Program Files/apache-maven-3.9.9",
       "pythonPath": "Intérprete de Python",
       "pythonPathNotes": "Déjalo vacío para usar python del PATH del sistema.",
       "pythonPathPlaceholder": "vacío = detectar automáticamente"
@@ -1359,6 +1362,7 @@
       "title": "Entorno detectado (solo lectura)",
       "notes": "Se detecta automáticamente de las variables de entorno / PATH; cambia las variables del sistema para actualizar.",
       "hadoopHome": "Directorio Hadoop (HADOOP_HOME)",
+      "mavenHome": "Directorio de Maven (MAVEN_HOME)",
       "dotPath": "Graphviz dot",
       "plantumlServer": "Servidor PlantUML",
       "unset": "No detectado"

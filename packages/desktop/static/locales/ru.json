@@ -1351,6 +1351,9 @@
       "jdkHome": "Каталог JDK",
       "jdkHomeNotes": "Оставьте пустым, чтобы использовать системный JAVA_HOME.",
       "jdkHomePlaceholder": "напр. D:/Program Files/Java/jdk-17.0.20.1",
+      "mavenHome": "Каталог Maven",
+      "mavenHomeNotes": "Оставьте пустым, чтобы использовать системный MAVEN_HOME или mvn из PATH.",
+      "mavenHomePlaceholder": "напр. D:/Program Files/apache-maven-3.9.9",
       "pythonPath": "Интерпретатор Python",
       "pythonPathNotes": "Оставьте пустым, чтобы использовать python из системного PATH.",
       "pythonPathPlaceholder": "пусто = определить автоматически"
@@ -1359,6 +1362,7 @@
       "title": "Обнаруженное окружение (только чтение)",
       "notes": "Определяется автоматически из переменных окружения / PATH; измените системные переменные для обновления.",
       "hadoopHome": "Каталог Hadoop (HADOOP_HOME)",
+      "mavenHome": "Каталог Maven (MAVEN_HOME)",
       "dotPath": "Graphviz dot",
       "plantumlServer": "Сервер PlantUML",
       "unset": "Не обнаружено"

@@ -18,6 +18,7 @@ import type {
 /** 各族会被语言模块 / runner 消费的全部键。secrets 例外：任意占位符名都合法。 */
 export const ENGINE_CONFIG_SCHEMA: Record<string, readonly string[]> = {
   java: ['JAVA_HOME', 'CLASS_PATH', 'LANGS', 'TIMEOUT'],
+  maven: ['MAVEN_HOME'],
   python: ['PYTHON_PATH', 'LANGS', 'DPI', 'TIMEOUT'],
   shell: [
     'MODE', 'RUNTIME', 'HOST', 'PORT', 'USER', 'PASSWORD', 'LOCAL_SHELL', 'WSL_EXE',
@@ -41,7 +42,7 @@ export const DEPRECATED_FAMILIES: readonly string[] = ['mr']
 
 /** 回显顺序（与面板分组一致，未被面板管理的族也列出来让用户看得见）。 */
 export const CONFIG_FAMILY_ORDER: readonly string[] = [
-  'java', 'python', 'shell', 'hive', 'mysql', 'powershell', 'secrets'
+  'java', 'maven', 'python', 'shell', 'hive', 'mysql', 'powershell', 'secrets'
 ]
 
 /**
@@ -117,6 +118,19 @@ export const PANEL_FIELD_GROUPS: readonly ConfigFieldGroup[] = [
         key: 'JAVA_HOME',
         notesKey: 'codeExec.runtime.jdkHomeNotes',
         placeholderKey: 'codeExec.runtime.jdkHomePlaceholder'
+      }
+    ]
+  },
+  {
+    family: 'maven',
+    section: 'runtime',
+    titleKey: 'codeExec.runtime.title',
+    notesKey: 'codeExec.notes',
+    fields: [
+      {
+        key: 'MAVEN_HOME',
+        notesKey: 'codeExec.runtime.mavenHomeNotes',
+        placeholderKey: 'codeExec.runtime.mavenHomePlaceholder'
       }
     ]
   },

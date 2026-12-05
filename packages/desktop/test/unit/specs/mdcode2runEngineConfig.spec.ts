@@ -7,6 +7,7 @@ import {
   engineConfigPath,
   loadEngineProfile,
   mrJdkHome,
+  mrMavenHome,
   reloadEngineConfigs,
   resolveEngineConfig,
   saveEngineProfile
@@ -109,6 +110,21 @@ describe('mdcode2run 引擎配置文件', () => {
     expect(mrJdkHome()).toBeUndefined()
     vi.stubEnv('MD2R_CONFIG_FILE', writeConfig(JSON.stringify({ hive: {} })))
     expect(mrJdkHome()).toBeUndefined()
+  })
+
+  it('mr Maven 路径从 maven.MAVEN_HOME 读，空串/非字符串按缺省回落引擎', () => {
+    vi.stubEnv(
+      'MD2R_CONFIG_FILE',
+      writeConfig(JSON.stringify({ maven: { MAVEN_HOME: 'D:/apache-maven-3.9.9' } }))
+    )
+    expect(mrMavenHome()).toBe('D:/apache-maven-3.9.9')
+    vi.stubEnv(
+      'MD2R_CONFIG_FILE',
+      writeConfig(JSON.stringify({ maven: { MAVEN_HOME: '   ' } }))
+    )
+    expect(mrMavenHome()).toBeUndefined()
+    vi.stubEnv('MD2R_CONFIG_FILE', writeConfig(JSON.stringify({ java: {} })))
+    expect(mrMavenHome()).toBeUndefined()
   })
 
   // B1：面板清空输入框 / 黄条「删除该段」靠 null 删除语义，旧版 merge 做不到。

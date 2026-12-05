@@ -74,6 +74,12 @@
             </dd>
           </div>
           <div class="detected-row">
+            <dt>{{ t('codeExec.detected.mavenHome') }}</dt>
+            <dd :class="{ unset: !detected.mavenHome }">
+              {{ detected.mavenHome || t('codeExec.detected.unset') }}
+            </dd>
+          </div>
+          <div class="detected-row">
             <dt>{{ t('codeExec.detected.dotPath') }}</dt>
             <dd :class="{ unset: !detected.dotPath }">
               {{ detected.dotPath || t('codeExec.detected.unset') }}
@@ -162,6 +168,7 @@ const saved = ref<Md2rEngineConfig>({})
 const summary = ref<Md2rConfigSummary>({ loaded: [], issues: [] })
 const detected = reactive<Md2rDetectedEnv>({
   hadoopHome: '',
+  mavenHome: '',
   dotPath: '',
   plantumlServer: ''
 })

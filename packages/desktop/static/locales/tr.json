@@ -1351,6 +1351,9 @@
       "jdkHome": "JDK dizini",
       "jdkHomeNotes": "Sistem JAVA_HOME’unu kullanmak için boş bırakın.",
       "jdkHomePlaceholder": "örn. D:/Program Files/Java/jdk-17.0.20.1",
+      "mavenHome": "Maven dizini",
+      "mavenHomeNotes": "Boş bırakırsanız sistem MAVEN_HOME veya PATH içindeki mvn kullanılır.",
+      "mavenHomePlaceholder": "örn. D:/Program Files/apache-maven-3.9.9",
       "pythonPath": "Python yorumlayıcı",
       "pythonPathNotes": "Sistem PATH’indeki python’u kullanmak için boş bırakın.",
       "pythonPathPlaceholder": "boş = otomatik algıla"
@@ -1359,6 +1362,7 @@
       "title": "Algılanan ortam (salt okunur)",
       "notes": "Ortam değişkenlerinden / PATH’den otomatik algılanır; güncellemek için sistem değişkenlerini değiştirin.",
       "hadoopHome": "Hadoop dizini (HADOOP_HOME)",
+      "mavenHome": "Maven dizini (MAVEN_HOME)",
       "dotPath": "Graphviz dot",
       "plantumlServer": "PlantUML sunucusu",
       "unset": "Algılanmadı"

@@ -1351,6 +1351,9 @@
       "jdkHome": "JDK home",
       "jdkHomeNotes": "Leave empty to use the system JAVA_HOME.",
       "jdkHomePlaceholder": "e.g. D:/Program Files/Java/jdk-17.0.20.1",
+      "mavenHome": "Maven home",
+      "mavenHomeNotes": "Leave empty to use the system MAVEN_HOME or mvn from PATH.",
+      "mavenHomePlaceholder": "e.g. D:/Program Files/apache-maven-3.9.9",
       "pythonPath": "Python interpreter",
       "pythonPathNotes": "Leave empty to use python from the system PATH.",
       "pythonPathPlaceholder": "auto-detected if empty"
@@ -1359,6 +1362,7 @@
       "title": "Detected environment (read-only)",
       "notes": "Detected automatically from environment variables / PATH; change the system variables to update.",
       "hadoopHome": "Hadoop home (HADOOP_HOME)",
+      "mavenHome": "Maven home (MAVEN_HOME)",
       "dotPath": "Graphviz dot",
       "plantumlServer": "PlantUML server",
       "unset": "Not detected"

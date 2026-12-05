@@ -1351,6 +1351,9 @@
       "jdkHome": "JDK-map",
       "jdkHomeNotes": "Leeg laten om de systeem-JAVA_HOME te gebruiken.",
       "jdkHomePlaceholder": "bijv. D:/Program Files/Java/jdk-17.0.20.1",
+      "mavenHome": "Maven-map",
+      "mavenHomeNotes": "Laat leeg om systeem-MAVEN_HOME of mvn uit PATH te gebruiken.",
+      "mavenHomePlaceholder": "bijv. D:/Program Files/apache-maven-3.9.9",
       "pythonPath": "Python-interpreter",
       "pythonPathNotes": "Leeg laten om python uit het systeem-PATH te gebruiken.",
       "pythonPathPlaceholder": "leeg = automatisch detecteren"
@@ -1359,6 +1362,7 @@
       "title": "Gedetecteerde omgeving (alleen lezen)",
       "notes": "Automatisch gedetecteerd uit omgevingsvariabelen / PATH; wijzig systeemvariabelen om bij te werken.",
       "hadoopHome": "Hadoop-map (HADOOP_HOME)",
+      "mavenHome": "Maven-map (MAVEN_HOME)",
       "dotPath": "Graphviz dot",
       "plantumlServer": "PlantUML-server",
       "unset": "Niet gedetecteerd"

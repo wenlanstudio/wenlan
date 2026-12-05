@@ -363,6 +363,7 @@ const mdcode2runAPI = {
     md: string
     timeoutMs?: number
     compileOnly?: boolean
+    mavenHome?: string
   }) => invoke('mt::mdcode2run::run-document', opts),
   resetSession: (opts: { docPath: string; md: string; line: number }) =>
     invoke('mt::mdcode2run::reset-session', opts),

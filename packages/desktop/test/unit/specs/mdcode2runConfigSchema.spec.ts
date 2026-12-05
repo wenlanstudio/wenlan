@@ -53,6 +53,7 @@ describe('mdcode2run 配置摘要', () => {
 
   it('键表覆盖引擎会读的关键参数，面板字段全在键表里', () => {
     expect(ENGINE_CONFIG_SCHEMA.hive).toContain('SSH_BIN')
+    expect(ENGINE_CONFIG_SCHEMA.maven).toContain('MAVEN_HOME')
     expect(ENGINE_CONFIG_SCHEMA.shell).toContain('MODE')
     expect(ENGINE_CONFIG_SCHEMA.mysql).toContain('CLIENT')
     expect(ENGINE_CONFIG_SCHEMA.shell).not.toContain('SSH_BIN')

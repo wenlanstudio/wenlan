@@ -1351,6 +1351,9 @@
       "jdkHome": "JDK-Verzeichnis",
       "jdkHomeNotes": "Leer lassen, um die System-JAVA_HOME zu verwenden.",
       "jdkHomePlaceholder": "z. B. D:/Program Files/Java/jdk-17.0.20.1",
+      "mavenHome": "Maven-Verzeichnis",
+      "mavenHomeNotes": "Leer lassen, um MAVEN_HOME des Systems oder mvn aus PATH zu verwenden.",
+      "mavenHomePlaceholder": "z. B. D:/Program Files/apache-maven-3.9.9",
       "pythonPath": "Python-Interpreter",
       "pythonPathNotes": "Leer lassen, um python aus dem System-PATH zu verwenden.",
       "pythonPathPlaceholder": "leer = automatisch erkennen"
@@ -1359,6 +1362,7 @@
       "title": "Erkannte Umgebung (schreibgeschützt)",
       "notes": "Automatisch aus Umgebungsvariablen / PATH erkannt; zum Aktualisieren Systemvariablen ändern.",
       "hadoopHome": "Hadoop-Verzeichnis (HADOOP_HOME)",
+      "mavenHome": "Maven-Verzeichnis (MAVEN_HOME)",
       "dotPath": "Graphviz dot",
       "plantumlServer": "PlantUML-Server",
       "unset": "Nicht erkannt"

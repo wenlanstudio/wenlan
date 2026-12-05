@@ -215,6 +215,16 @@ export const mrJdkHome = (): string | undefined => {
   return typeof v === 'string' && v.trim() ? v.trim() : undefined
 }
 
+/**
+ * mr 执行器（build=maven）的 Maven 路径：面板 `maven.MAVEN_HOME` 覆盖系统，
+ * 没配时引擎侧回落 MAVEN_HOME → PATH 自动探测。与 JDK 一样不做路径存在性校验，
+ * 由引擎的 mavenOf 统一判定，诊断落在 RunReport 里。
+ */
+export const mrMavenHome = (): string | undefined => {
+  const v = loadEngineProfile().maven?.MAVEN_HOME
+  return typeof v === 'string' && v.trim() ? v.trim() : undefined
+}
+
 const wireEvents = (entry: EngineEntry): void => {
   if (entry.wired) return
   entry.wired = true

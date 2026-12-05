@@ -213,8 +213,8 @@ export interface IpcInvokeChannels {
     args: [opts: { docPath: string; md: string; line: number }]
     ret: boolean
   }
-  // 运行整份 mr-job 文档（体裁 kind="mr"）：织入 → 校验 → unit/local 后端 → asserts
-  // → RunReport。流式日志走 mt::mdcode2run::event（family="hadoop"），终值以 invoke 为准。
+  // 运行整份作业文档（lab:/mr:）：物化 → 校验 → 构建后端 → asserts
+  // → RunReport。流式日志走 mt::mdcode2run::event（family="job"），终值以 invoke 为准。
   'mt::mdcode2run::run-document': {
     args: [opts: Md2rRunDocumentOpts]
     ret: Md2rRunReport

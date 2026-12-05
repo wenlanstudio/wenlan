@@ -1351,6 +1351,9 @@
       "jdkHome": "JDK 目錄",
       "jdkHomeNotes": "留空則使用系統 JAVA_HOME。",
       "jdkHomePlaceholder": "例：D:/Program Files/Java/jdk-17.0.20.1",
+      "mavenHome": "Maven 目錄",
+      "mavenHomeNotes": "留空則使用系統 MAVEN_HOME 或 PATH 中的 mvn。",
+      "mavenHomePlaceholder": "例：D:/Program Files/apache-maven-3.9.9",
       "pythonPath": "Python 直譯器",
       "pythonPathNotes": "留空則使用系統 PATH 中的 Python。",
       "pythonPathPlaceholder": "留空自動偵測"
@@ -1359,6 +1362,7 @@
       "title": "環境偵測（唯讀）",
       "notes": "由系統環境變數 / PATH 自動偵測，修改系統變數後生效。",
       "hadoopHome": "Hadoop 目錄（HADOOP_HOME）",
+      "mavenHome": "Maven 目錄（MAVEN_HOME）",
       "dotPath": "Graphviz dot",
       "plantumlServer": "PlantUML 服務",
       "unset": "未偵測到"

@@ -100,13 +100,13 @@ describe('mdcode2run 引擎模块形状（git 依赖契约）', () => {
 
   // mr 体裁（docs/MR-EXECUTOR.md）：kind 与块字段是渲染端建「运行整份作业」入口的依据；
   // runDocument 的 RunReport 形状是 execPanel 结果卡的消费契约。
-  it('parse：普通文档 kind=generic；mr-job 文档 kind=mr 且管线自营块收口', () => {
+  it('parse：普通文档 kind=generic；mr:/lab: 文档 kind=mr/lab 且管线自营块收口', () => {
     const engine = createEngine({ documentPath: docPath(), documentDir: tmpdir() })
     expect(engine.parse(MD).kind).toBe('generic')
 
     const MR = [
       '---',
-      'mr-job:',
+      'mr:',
       '  name: T',
       '  mode: unit',
       '  types:',
@@ -126,7 +126,19 @@ describe('mdcode2run 引擎模块形状（git 依赖契约）', () => {
       '```'
     ].join('\n')
     const parsed = engine.parse(MR)
-    expect(parsed.kind).toBe('mr')
+    // lab 词汇：同收口语义，kind=lab
+    const LAB = [
+      '---',
+      'lab:',
+      '  lang: java',
+      '  build: maven',
+      '  entry: Hello',
+      '  input: d.txt',
+      '  output: out/',
+      '---',
+      ''
+    ].join('\n')
+    expect(engine.parse(LAB).kind).toBe('lab')
     const blocks = parsed.blocks as Array<Record<string, unknown>>
     const bash = blocks.find(b => b['lang'] === 'bash')!
     const map = blocks.find(b => b['stage'] === 'map')!
@@ -141,7 +153,7 @@ describe('mdcode2run 引擎模块形状（git 依赖契约）', () => {
       documentPath: docPath(),
       documentDir: tmpdir()
     })
-    const bad = ['---', 'mr-job:', '  nam: T', '---', ''].join('\n')
+    const bad = ['---', 'mr:', '  nam: T', '---', ''].join('\n')
     const report = await engine.runDocument(bad)
     expect(report.ok).toBe(false)
     expect(report.stage).toBe('spec')

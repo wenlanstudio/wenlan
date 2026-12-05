@@ -63,7 +63,7 @@ export interface Md2rParseResult {
   chapters: Md2rChapterInfo[]
   fm: Md2rFrontMatter
   /** 文档体裁：mr = front-matter 带 mr-job: 段的 MapReduce 作业文档（docs/MR-EXECUTOR.md）。 */
-  kind: 'mr' | 'generic'
+  kind: 'mr' | 'lab' | 'generic'
 }
 
 /**
@@ -146,6 +146,8 @@ export interface Md2rAssertRecord {
 export interface Md2rRunReport {
   ok: boolean
   stage: string
+  /** 作业体裁：lab（基础实验）/ mr（MR 扩展）；失败早于 spec 归一时为 null */
+  kind: 'mr' | 'lab' | null
   id: string
   scaffold: string
   mode: string
@@ -170,12 +172,14 @@ export interface Md2rRunReport {
   steps?: Md2rStepRecord[]
 }
 
-/** runDocument 的 invoke 参数（事件流走既有 mt::mdcode2run::event，family="hadoop"）。 */
+/** runDocument 的 invoke 参数（事件流走既有 mt::mdcode2run::event，family="job"）。 */
 export interface Md2rRunDocumentOpts {
   docPath: string
   md: string
   timeoutMs?: number
   compileOnly?: boolean
+  /** build=maven 的实际路径由宿主注入；未配则由引擎回落 MAVEN_HOME / PATH。 */
+  mavenHome?: string
 }
 
 /**
@@ -419,6 +423,8 @@ export interface Md2rConfigSummary {
 export interface Md2rDetectedEnv {
   /** 系统 HADOOP_HOME（未设为空串）；原生层 bin 固定与之同目录。 */
   hadoopHome: string
+  /** 系统 MAVEN_HOME（未设为空串）；面板 maven.MAVEN_HOME 优先于它。 */
+  mavenHome: string
   /** 自动探测到的 Graphviz dot 可执行文件（未找到为空串）。 */
   dotPath: string
   /** PlantUML 渲染服务地址（内置默认）。 */

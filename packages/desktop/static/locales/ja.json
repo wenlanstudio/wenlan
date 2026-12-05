@@ -1351,6 +1351,9 @@
       "jdkHome": "JDK ディレクトリ",
       "jdkHomeNotes": "空の場合はシステムの JAVA_HOME を使用します。",
       "jdkHomePlaceholder": "例：D:/Program Files/Java/jdk-17.0.20.1",
+      "mavenHome": "Maven ディレクトリ",
+      "mavenHomeNotes": "空欄ならシステムの MAVEN_HOME または PATH の mvn を使用します。",
+      "mavenHomePlaceholder": "例：D:/Program Files/apache-maven-3.9.9",
       "pythonPath": "Python インタプリタ",
       "pythonPathNotes": "空の場合はシステム PATH の python を使用します。",
       "pythonPathPlaceholder": "空なら自動検出"
@@ -1359,6 +1362,7 @@
       "title": "環境検出（読み取り専用）",
       "notes": "環境変数 / PATH から自動検出されます。変更するにはシステム変数を更新してください。",
       "hadoopHome": "Hadoop ディレクトリ（HADOOP_HOME）",
+      "mavenHome": "Maven ディレクトリ（MAVEN_HOME）",
       "dotPath": "Graphviz dot",
       "plantumlServer": "PlantUML サーバー",
       "unset": "検出されず"

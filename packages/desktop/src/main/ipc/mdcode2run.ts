@@ -54,6 +54,7 @@ import {
   engineConfigPath,
   loadEngineProfile,
   mrJdkHome,
+  mrMavenHome,
   reloadEngineConfigs,
   resolveEngineConfig,
   saveEngineProfile,
@@ -69,7 +70,7 @@ import { describeEngineConfig } from '@shared/mdcode2runConfig'
 
 /** parse 结果的序列化投影：剥离 fences（含 code 正文）、章只留围栏行号，体裁透传。 */
 const serializeParse = (parsed: {
-  kind: 'mr' | 'generic'
+  kind: 'mr' | 'lab' | 'generic'
   blocks: unknown[]
   chapters: Array<{ title: string; line: number; fences: Array<{ line: number }> }>
   fm: { codeExec: Record<string, unknown>; top: Record<string, string> }
@@ -138,8 +139,8 @@ const runHandler = async(
 }
 
 /**
- * 运行整份 mr-job 文档（体裁 kind="mr"）：织入 → 校验 → unit/local 后端 → asserts
- * → RunReport。流式日志走既有事件推送（family="hadoop"，registry wireEvents 原样转发），
+ * 运行整份作业文档（lab:/mr:）：物化 → 校验 → 构建后端 → asserts
+ * → RunReport。流式日志走既有事件推送（family="job"，registry wireEvents 原样转发），
  * 终值以 invoke 返回的 RunReport 为准。机器三路径从配置文件 `mr` 键读（空则引擎回落
  * 环境变量）；docDir 不传——引擎实例已锚定文档目录，教学窗 projectsRoot 落位天然成立。
  */
@@ -151,11 +152,13 @@ const runDocumentHandler = async(
     throw new Error('Invalid mdcode2run run-document request')
   }
   const { entry } = watchEngine(opts.docPath, e.sender.id)
-  // JDK 只有一个来源：面板 java.JAVA_HOME（覆盖系统）；Hadoop 走引擎侧 HADOOP_HOME。
+  // JDK / Maven 各只有一个面板来源（java.JAVA_HOME / maven.MAVEN_HOME），覆盖系统；
+  // Hadoop 走引擎侧 HADOOP_HOME。
   return entry.engine.runDocument(opts.md, {
     timeoutMs: opts.timeoutMs,
     compileOnly: opts.compileOnly,
-    jdkHome: mrJdkHome()
+    jdkHome: mrJdkHome(),
+    mavenHome: mrMavenHome()
   })
 }
 
@@ -322,6 +325,7 @@ const getEngineConfigHandler = async(
     // 只读探测区：Hadoop 走系统变量、dot 走 PATH/安装目录自动探测、PlantUML 内置默认。
     detected: {
       hadoopHome: (process.env.HADOOP_HOME ?? '').trim(),
+      mavenHome: (process.env.MAVEN_HOME ?? '').trim(),
       dotPath: (await resolveDotBinary('')) ?? '',
       plantumlServer: DEFAULT_PLANTUML_SERVER
     },

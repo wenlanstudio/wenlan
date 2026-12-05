@@ -57,10 +57,10 @@
       <template v-else>
         <!-- 左栏：mr 文档的整份作业入口 + 块清单（JetBrains 式两栏：左块表、右输出） -->
         <div class="left-col">
-          <!-- mr 体裁（kind="mr"）：文档级「运行整份作业」入口。体裁是加法不是减法——
+          <!-- 作业体裁（lab:/mr:）：文档级「运行整份作业」入口。体裁是加法不是减法——
                普通块 ▶ 照旧，这里只是多一条作业管线入口（docs/MR-EXECUTOR.md §2）。 -->
           <div
-            v-if="docKind === 'mr'"
+            v-if="docKind !== 'generic'"
             class="job-bar"
           >
             <button
@@ -306,7 +306,7 @@
           </div>
           <!-- mr 整份作业的 RunReport 卡：流式日志 + 诊断（学生行号）/ 断言 / 运行观测 / 产物 -->
           <div
-            v-if="docKind === 'mr' && (mrRunning || mrReport)"
+            v-if="docKind !== 'generic' && (mrRunning || mrReport)"
             class="mr-report"
           >
             <div
@@ -466,10 +466,10 @@ const ranCode = ref<Record<number, string>>({})
 /** jobId → 块行号（job-done 事件找回头）。 */
 const jobLine = new Map<string, number>()
 
-// —— mr 体裁（kind="mr"）：文档级整份作业运行（docs/MR-EXECUTOR.md）——
-const docKind = ref<'mr' | 'generic'>('generic')
+// —— 作业体裁（lab:/mr:）：文档级整份作业运行（docs/MR-EXECUTOR.md）——
+const docKind = ref<'mr' | 'lab' | 'generic'>('generic')
 const mrRunning = ref(false)
-/** 整份作业的流式日志（family="hadoop" 的 chunk，独立于块级 outputs 表）。 */
+/** 整份作业的流式日志（family="job" 的 chunk，独立于块级 outputs 表）。 */
 const mrOutput = ref('')
 /** RunReport 终值（runDocument invoke 返回；事件 done 只负责熄运行灯）。 */
 const mrReport = ref<Md2rRunReport | null>(null)
@@ -581,8 +581,8 @@ const appendChunk = (line: number, text: string): void => {
 
 const handleEvent = (event: Md2rEvent): void => {
   if (event.docPath !== docPath.value) return
-  // mr 整份作业事件（family="hadoop"，line=-1）：走独立通道，不进块级输出表
-  if (event.type !== 'job-done' && event.family === 'hadoop') {
+  // 整份作业事件（family="job"，line=-1）：走独立通道，不进块级输出表
+  if (event.type !== 'job-done' && event.family === 'job') {
     if (event.type === 'started') {
       mrRunning.value = true
       mrOutput.value = ''
@@ -746,6 +746,7 @@ const runWholeJob = async (): Promise<void> => {
     mrReport.value = {
       ok: false,
       stage: 'spec',
+      kind: null,
       id: '',
       scaffold: '',
       mode: '',

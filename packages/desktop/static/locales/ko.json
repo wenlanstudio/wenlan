@@ -1351,6 +1351,9 @@
       "jdkHome": "JDK 디렉터리",
       "jdkHomeNotes": "비우면 시스템 JAVA_HOME을 사용합니다.",
       "jdkHomePlaceholder": "예: D:/Program Files/Java/jdk-17.0.20.1",
+      "mavenHome": "Maven 디렉터리",
+      "mavenHomeNotes": "비워 두면 시스템 MAVEN_HOME 또는 PATH의 mvn을 사용합니다.",
+      "mavenHomePlaceholder": "예: D:/Program Files/apache-maven-3.9.9",
       "pythonPath": "Python 인터프리터",
       "pythonPathNotes": "비우면 시스템 PATH의 python을 사용합니다.",
       "pythonPathPlaceholder": "비우면 자동 감지"
@@ -1359,6 +1362,7 @@
       "title": "환경 감지 (읽기 전용)",
       "notes": "환경 변수 / PATH에서 자동으로 감지됩니다. 시스템 변수를 변경하면 업데이트됩니다.",
       "hadoopHome": "Hadoop 디렉터리 (HADOOP_HOME)",
+      "mavenHome": "Maven 디렉터리(MAVEN_HOME)",
       "dotPath": "Graphviz dot",
       "plantumlServer": "PlantUML 서버",
       "unset": "감지되지 않음"
