@@ -59,9 +59,9 @@ const projectStore = useProjectStore()
 const sideBar = ref<HTMLDivElement | null>(null)
 const dragBar = ref<HTMLDivElement | null>(null)
 
-const sideBarViewWidth = ref(280)
-
-const { sidebarTab, showSideBar, sideBarWidth } = storeToRefs(layoutStore)
+// 拖拽中的实时宽度提升到 layout store（sideBarWidthLive）：跟随侧栏宽度的浮层
+// （更新卡片、标题栏 CSS var）才能逐帧跟手，而不是等 mouseUp 提交后才跳变。
+const { sidebarTab, showSideBar, sideBarWidth, sideBarWidthLive } = storeToRefs(layoutStore)
 
 const { projectTree } = storeToRefs(projectStore)
 const { titleBarStyle, interfaceMode } = storeToRefs(preferencesStore)
@@ -104,7 +104,8 @@ watch(
 
 const finalSideBarWidth = computed<number>(() => {
   if (!showSideBar.value || props.hidden) return 0
-  return sideBarViewWidth.value < 220 ? 220 : sideBarViewWidth.value
+  const width = sideBarWidthLive.value ?? +sideBarWidth.value
+  return width < 220 ? 220 : width
 })
 
 onMounted(() => {
@@ -115,8 +116,6 @@ onMounted(() => {
     let currentSideBarWidth = +sideBarWidth.value
     let startWidth = currentSideBarWidth
 
-    sideBarViewWidth.value = currentSideBarWidth
-
     const mouseUpHandler = (): void => {
       document.removeEventListener('mousemove', mouseMoveHandler, false)
       document.removeEventListener('mouseup', mouseUpHandler, false)
@@ -126,7 +125,7 @@ onMounted(() => {
     const mouseMoveHandler = (event: MouseEvent): void => {
       const offset = event.clientX - startX
       currentSideBarWidth = startWidth + offset
-      sideBarViewWidth.value = currentSideBarWidth
+      sideBarWidthLive.value = currentSideBarWidth
     }
 
     const mouseDownHandler = (event: MouseEvent): void => {

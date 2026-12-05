@@ -55,11 +55,17 @@ export const useLayoutStore = defineStore('layout', () => {
   const showSideBar = ref(false)
   const sideBarWidth = ref<number>(initialSideBarWidth)
 
+  // 拖拽侧栏时的逐帧实时宽度；null=未在拖拽。`sideBarWidth` 只在 mouseUp 提交，
+  // 拖拽期间若不暴露实时值，浮层/标题栏等跟随者会僵在旧宽、松手才跳变。
+  const sideBarWidthLive = ref<number | null>(null)
+
   // Actual rendered sidebar width. `sideBarWidth` is the user-chosen width
   // (clamped to ≥220 by `normalizeSideBarWidth`). Consumers that need to
   // subtract the sidebar from viewport space must use this, not the raw ref.
   const effectiveSideBarWidth = computed<number>(() => {
     if (!showSideBar.value) return 0
+    const live = sideBarWidthLive.value
+    if (live != null) return live < 220 ? 220 : live
     return Number(sideBarWidth.value)
   })
 
@@ -131,6 +137,8 @@ export const useLayoutStore = defineStore('layout', () => {
     const normalizedWidth = normalizeSideBarWidth(width)
     localStorage.setItem('side-bar-width', String(normalizedWidth))
     sideBarWidth.value = normalizedWidth
+    // 提交即收敛实时值：拖拽结束/程序化改宽后跟随者与落盘值严格一致。
+    sideBarWidthLive.value = normalizedWidth
     if (scheduleBufferUpdate) {
       debouncedSendBufferedState()
     }
@@ -176,6 +184,7 @@ export const useLayoutStore = defineStore('layout', () => {
     sidebarTab,
     showSideBar,
     sideBarWidth,
+    sideBarWidthLive,
     effectiveSideBarWidth,
     SET_LAYOUT,
     CREATE_BUFFERED_STATE,
