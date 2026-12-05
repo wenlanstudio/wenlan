@@ -52,10 +52,7 @@
           v-else
           class="avatar"
         >{{ avatarText }}</span>
-        <span
-          v-if="!compactSide"
-          class="nickname"
-        >{{ displayName }}</span>
+        <span class="nickname">{{ displayName }}</span>
       </div>
       <template #dropdown>
         <el-dropdown-menu>
@@ -78,39 +75,38 @@
       </template>
     </el-dropdown>
 
-    <!-- 中：更新入口圆标（ZCode/workbuddy 式侧栏底部）。永远纯图标——下载/检查中
-         显示百分数（busy 主题色），其余态箭头；点击开更新卡片（原始浮层设计）。
-         有更新态才出现，无更新时该位空缺，剩余两项仍均匀分布。 -->
-    <UpdateBadge
-      v-if="updateVisible"
-      class="middle-badge"
-      @click="autoUpdates.openCard()"
-    />
-
-    <!-- 右：设置齿轮。常驻、永远纯图标（ZCode 式）。 -->
-    <button
-      class="gear-entry"
-      :title="t('preferences.general.window.interfaceMode.geekGear')"
-      @click="openPreferences"
-    >
-      <svg
-        width="16"
-        height="16"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.8"
-        stroke-linecap="round"
-        stroke-linejoin="round"
+    <!-- 右组：更新图标 + 设置图标，成组靠右；永远纯图标。
+         更新圆标有更新态才出现（下载/检查=百分数 busy 主题色，其余态箭头），
+         点击开更新卡片（原始浮层设计）。 -->
+    <div class="bar-right">
+      <UpdateBadge
+        v-if="updateVisible"
+        @click="autoUpdates.openCard()"
+      />
+      <button
+        class="gear-entry"
+        :title="t('preferences.general.window.interfaceMode.geekGear')"
+        @click="openPreferences"
       >
-        <circle
-          cx="12"
-          cy="12"
-          r="3"
-        />
-        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-      </svg>
-    </button>
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <circle
+            cx="12"
+            cy="12"
+            r="3"
+          />
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+        </svg>
+      </button>
+    </div>
   </div>
 </template>
 
@@ -132,7 +128,7 @@ const layoutStore = useLayoutStore()
 const autoUpdates = useAutoUpdatesStore()
 const { stage } = storeToRefs(autoUpdates)
 
-// 窄侧栏（<240）下头像区图标化：昵称/文案藏进 tooltip，空间让给文件树。
+// 窄侧栏（<240）下登录入口图标化（只省文案；用户名称按用户裁决恒显示）。
 const compactSide = computed(() => {
   const width = layoutStore.effectiveSideBarWidth
   return width > 0 && width < 240
@@ -173,7 +169,7 @@ function onCommand(command: string): void {
 </script>
 
 <style scoped>
-/* 三件套（头像区/更新圆标/齿轮）均匀分布——与 zcode/workbuddy 侧栏底部同范式；
+/* 两组布局（用户裁决）：左=用户头像(名称，恒显示)；右=更新图标+设置图标成组。
    更新与设置永不显示文字，宽度语义恒定。 */
 .account-bar {
   display: flex;
@@ -182,6 +178,13 @@ function onCommand(command: string): void {
   gap: 4px;
   padding: 6px 8px;
   border-top: 1px solid var(--sideBarBorderColor, #e4e4e4);
+}
+
+.bar-right {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
 }
 
 .account-entry {
@@ -244,7 +247,9 @@ function onCommand(command: string): void {
   border-radius: 6px;
   cursor: pointer;
   overflow: hidden;
+  /* 让位右组（更新+齿轮）：空间不足时整组收缩，昵称省略但恒显示。 */
   min-width: 0;
+  flex-shrink: 1;
 }
 
 .account-user:hover {
@@ -274,6 +279,8 @@ function onCommand(command: string): void {
 }
 
 .nickname {
+  flex: 0 1 auto;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
