@@ -7,7 +7,6 @@
       <div
         v-if="cardOpen"
         class="update-card"
-        :class="{ compact }"
         :style="cardStyle"
       >
         <div class="card-head">
@@ -45,10 +44,7 @@
           </button>
         </div>
 
-        <div
-          v-if="!compact"
-          class="card-sub"
-        >
+        <div class="card-sub">
           {{ subtitle }}
         </div>
 
@@ -109,8 +105,9 @@ import { useLayoutStore } from '@/store/layout'
 /**
  * 自动更新卡片 + 账号栏徽标（2026-12-03）。
  *
- * 卡片浮在侧栏底部账号栏上方，宽度跟随 --sideBarWidth；侧栏被拖窄时
- * 收掉副文案，侧栏整个隐藏时降级成右下角定宽浮层 + 右下徽标，
+ * 卡片浮在侧栏底部账号栏上方，宽度跟随 --sideBarWidth；结构在任何宽度下
+ * 一致（副文案恒显示，超长文本靠单行省略兜底——用户裁决：速度行短文本
+ * 不该按栏宽藏），侧栏整个隐藏时降级成右下角定宽浮层 + 右下徽标，
  * 保证「已下载待安装」的入口在任何布局下都不会消失。
  * 一个组件通过 Teleport 同时承载两处 UI，不侵入 accountBar / statusBar。
  */
@@ -122,7 +119,6 @@ const layoutStore = useLayoutStore()
 const visible = computed(() => stage.value !== 'idle')
 const sidebarWidth = computed(() => layoutStore.effectiveSideBarWidth)
 const collapsed = computed(() => sidebarWidth.value <= 0)
-const compact = computed(() => !collapsed.value && sidebarWidth.value < 300)
 
 const cardStyle = computed(() =>
   collapsed.value
@@ -224,11 +220,6 @@ function onAction(): void {
   line-height: 1.5;
 }
 
-.update-card.compact {
-  padding: 10px;
-  font-size: 12px;
-}
-
 .card-head {
   display: flex;
   align-items: center;
@@ -256,10 +247,6 @@ function onAction(): void {
   font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.update-card.compact .card-title {
-  font-size: 13px;
 }
 
 .card-close {
@@ -339,11 +326,6 @@ function onAction(): void {
 
 .card-action.secondary {
   background: var(--themeColor);
-}
-
-.update-card.compact .card-action {
-  height: 30px;
-  font-size: 13px;
 }
 
 .update-badge {
