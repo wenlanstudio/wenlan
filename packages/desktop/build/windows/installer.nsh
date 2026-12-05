@@ -135,6 +135,24 @@ FunctionEnd
   WriteRegStr SHELL_CONTEXT "Software\Classes\Markdown\shell\open\command" \
     "" '"$INSTDIR\wenlan.exe" "%1"'
 
+  ; 目录右键菜单：把文件夹作为文览工程打开。命令只传目录位置参数，应用对
+  ; 目录参数走 openFolder（open-directory mode=workspace），即「打开即工程」；
+  ; 已在运行的实例经 second-instance 转发到现有窗口体系。per-user 键，
+  ; 卸载整键删除（见 customUnInstall）。
+  WriteRegStr SHELL_CONTEXT "Software\Classes\Directory\shell\OpenAsWenlanProject" \
+    "" "Open as WenLan Project"
+  WriteRegStr SHELL_CONTEXT "Software\Classes\Directory\shell\OpenAsWenlanProject" \
+    "Icon" "$INSTDIR\wenlan.exe"
+  WriteRegStr SHELL_CONTEXT "Software\Classes\Directory\shell\OpenAsWenlanProject\command" \
+    "" '"$INSTDIR\wenlan.exe" "%1"'
+  ; 文件夹内空白处右键：打开当前所在文件夹（%V = 背景目录）。
+  WriteRegStr SHELL_CONTEXT "Software\Classes\Directory\Background\shell\OpenAsWenlanProject" \
+    "" "Open as WenLan Project"
+  WriteRegStr SHELL_CONTEXT "Software\Classes\Directory\Background\shell\OpenAsWenlanProject" \
+    "Icon" "$INSTDIR\wenlan.exe"
+  WriteRegStr SHELL_CONTEXT "Software\Classes\Directory\Background\shell\OpenAsWenlanProject\command" \
+    "" '"$INSTDIR\wenlan.exe" "%V"'
+
   ; Explorer serves file types from a cache that a fresh install otherwise
   ; keeps until the next sign-in.
   System::Call 'shell32::SHChangeNotify(i, i, i, i) v (0x08000000, 0, 0, 0)'
@@ -155,6 +173,10 @@ FunctionEnd
 ;======================================================================
 ; customUnInstall macro cleans up on uninstall
 !macro customUnInstall
+  ; 目录右键菜单两键无条件清（升级流旧卸载器删、新安装立即重写，Icon 不留旧路径）。
+  DeleteRegKey SHELL_CONTEXT "Software\Classes\Directory\shell\OpenAsWenlanProject"
+  DeleteRegKey SHELL_CONTEXT "Software\Classes\Directory\Background\shell\OpenAsWenlanProject"
+
   ; An update reaches here through the old uninstaller, right before the new
   ; version registers the association again.
   ${ifNot} ${isUpdated}
