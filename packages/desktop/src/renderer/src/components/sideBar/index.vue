@@ -105,7 +105,7 @@ watch(
 const finalSideBarWidth = computed<number>(() => {
   if (!showSideBar.value || props.hidden) return 0
   const width = sideBarWidthLive.value ?? +sideBarWidth.value
-  return width < 220 ? 220 : width
+  return Math.min(Math.max(width, 220), 480)
 })
 
 onMounted(() => {
@@ -119,7 +119,8 @@ onMounted(() => {
     const mouseUpHandler = (): void => {
       document.removeEventListener('mousemove', mouseMoveHandler, false)
       document.removeEventListener('mouseup', mouseUpHandler, false)
-      layoutStore.CHANGE_SIDE_BAR_WIDTH(currentSideBarWidth < 220 ? 220 : currentSideBarWidth)
+      const width = Math.min(Math.max(currentSideBarWidth, 220), 480)
+      layoutStore.CHANGE_SIDE_BAR_WIDTH(width)
     }
 
     const mouseMoveHandler = (event: MouseEvent): void => {

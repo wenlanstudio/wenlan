@@ -70,37 +70,24 @@
         </button>
       </div>
 
-      <button
-        class="update-badge"
-        :class="badgeKind"
-        :style="badgeStyle"
-        :title="title"
+      <!-- 侧栏可见时更新入口住在账号栏（accountBar 内联 UpdateBadge）；
+           这里只在侧栏整个隐藏时兜底一枚右下角浮标，入口永不消失。 -->
+      <UpdateBadge
+        v-if="collapsed"
+        fixed
         @click="autoUpdates.openCard()"
-      >
-        <span v-if="stage === 'downloading' || stage === 'checking'">{{ percent }}</span>
-        <svg
-          v-else
-          viewBox="0 0 24 24"
-          width="16"
-          height="16"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2.2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <path d="M12 19V5M5 12l7-7 7 7" />
-        </svg>
-      </button>
+      />
     </div>
   </Teleport>
 </template>
+
 
 <script setup lang="ts">
 import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useAutoUpdatesStore } from '@/store/autoUpdates'
 import { useLayoutStore } from '@/store/layout'
+import UpdateBadge from './UpdateBadge.vue'
 
 /**
  * 自动更新卡片 + 账号栏徽标（2026-12-03）。
@@ -124,12 +111,6 @@ const cardStyle = computed(() =>
   collapsed.value
     ? { left: 'auto', right: '12px', width: '260px' }
     : { left: '8px', width: `${Math.max(204, sidebarWidth.value - 16)}px` }
-)
-
-const badgeStyle = computed(() =>
-  collapsed.value
-    ? { left: 'auto', right: '12px' }
-    : { left: `${Math.max(180, sidebarWidth.value - 38)}px` }
 )
 
 const percent = computed(() => Math.round(progress.value.percent))
@@ -181,12 +162,6 @@ const actionLabel = computed(() => {
   if (stage.value === 'ready') return '开始更新'
   if (actionKind.value === 'cancel') return '取消下载'
   return '重新下载'
-})
-
-const badgeKind = computed(() => {
-  if (stage.value === 'ready') return 'ready'
-  if (stage.value === 'downloading' || stage.value === 'checking') return 'busy'
-  return 'warn'
 })
 
 function onAction(): void {
@@ -326,35 +301,5 @@ function onAction(): void {
 
 .card-action.secondary {
   background: var(--themeColor);
-}
-
-.update-badge {
-  position: fixed;
-  bottom: 10px;
-  z-index: 10120;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: none;
-  border-radius: 50%;
-  background: var(--el-color-success, #67c23a);
-  color: #fff;
-  font-size: 11px;
-  cursor: pointer;
-}
-
-.update-badge.busy {
-  background: var(--themeColor);
-}
-
-.update-badge.warn {
-  background: var(--editorColor50);
-}
-
-.update-badge:hover {
-  opacity: 0.9;
 }
 </style>

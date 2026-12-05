@@ -16,9 +16,14 @@ interface SetLayoutOptions {
   scheduleBufferUpdate?: boolean
 }
 
+// 侧栏宽度域（用户裁决对齐 zcode/workbuddy：有最小也有最大）。
+const SIDEBAR_MIN_WIDTH = 220
+const SIDEBAR_MAX_WIDTH = 480
+
 const normalizeSideBarWidth = (width: unknown): number => {
   const numericWidth = Number(width)
-  return Number.isFinite(numericWidth) ? Math.max(numericWidth, 220) : 280
+  if (!Number.isFinite(numericWidth)) return 280
+  return Math.min(Math.max(numericWidth, SIDEBAR_MIN_WIDTH), SIDEBAR_MAX_WIDTH)
 }
 
 // Legacy buffered states may still carry the pre-rename tab names ('search'
@@ -74,7 +79,7 @@ export const useLayoutStore = defineStore('layout', () => {
   const effectiveSideBarWidth = computed<number>(() => {
     if (!showSideBar.value) return 0
     const live = sideBarWidthLive.value
-    if (live != null) return live < 220 ? 220 : live
+    if (live != null) return Math.min(Math.max(live, SIDEBAR_MIN_WIDTH), SIDEBAR_MAX_WIDTH)
     return Number(sideBarWidth.value)
   })
 
