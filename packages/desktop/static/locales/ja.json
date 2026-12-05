@@ -1138,7 +1138,9 @@
     "pageWidth": "Page Width",
     "cursorPosition": "Cursor Position",
     "readOnlyLocked": "Read-only mode",
-    "readOnlyUnlocked": "Editable mode"
+    "readOnlyUnlocked": "Editable mode",
+    "more": "その他",
+    "wordCount": "文字数"
   },
   "account": {
     "account": "アカウント",

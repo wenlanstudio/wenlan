@@ -1,19 +1,53 @@
 <template>
   <div class="status-bar">
     <!-- 工程身份徽标：打开文件夹即有工程；课程工程与规范版本从 manifest 派生。
-         未建档（无 manifest）时点击=就地成为工程并按 §5 确认规范；已有身份点击=刷新。 -->
+         未建档（无 manifest）时点击=就地成为工程并按 §5 确认规范；已有身份点击=刷新。
+         窄窗缩成图标（课程=书本 / 普通=文件夹 / 未建档=空心），tooltip 带全文。 -->
     <button
       v-if="projectBadge && !isWindowFullScreen && !presentExclusive"
       class="status-project"
-      :title="projectBadgeTitle"
+      :class="{ 'icon-only': narrow }"
+      :title="`${projectBadge} · ${projectBadgeTitle}`"
       @click="onProjectBadgeClick"
     >
-      {{ projectBadge }}
+      <template v-if="narrow">
+        <svg
+          v-if="projectInfo?.isCourse"
+          viewBox="0 0 24 24"
+          width="13"
+          height="13"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+          <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+        </svg>
+        <svg
+          v-else
+          viewBox="0 0 24 24"
+          width="13"
+          height="13"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+        </svg>
+      </template>
+      <template v-else>
+        {{ projectBadge }}
+      </template>
     </button>
     <!-- 教育版叠加指示：发布成功后显示锚定的版本与发布班数，可点开重新发布。
-         未登录不显示（N1）：本地元数据还在，但登出的实例表面不留教学概念。 -->
+         未登录不显示（N1）：本地元数据还在，但登出的实例表面不留教学概念。
+         窄窗收进右侧「⋯」溢出菜单。 -->
     <button
-      v-if="lastPublish && authState.loggedIn && !isStudent && !isWindowFullScreen && !presentExclusive"
+      v-if="lastPublish && authState.loggedIn && !isStudent && !isWindowFullScreen && !presentExclusive && !narrow"
       class="status-teaching"
       :title="t('teaching.publish')"
       @click="teachingStore.openPublish()"
@@ -30,7 +64,7 @@
     >
       <button
         class="status-teaching classroom"
-        :class="{ live: classroomActive }"
+        :class="{ live: classroomActive, compact: narrow && !classroomActive }"
         :title="classroom.error || t('teaching.classroomHint')"
       >
         <template v-if="classroomActive">
@@ -38,6 +72,9 @@
           <template v-if="classroom.online">
             · {{ classroom.online }}
           </template>
+        </template>
+        <template v-else-if="narrow">
+          ▶
         </template>
         <template v-else>
           {{ t('teaching.classroomStart') }} ▾
@@ -109,8 +146,46 @@
       v-if="!isWindowFullScreen && !presentExclusive"
       class="status-right"
     >
+      <el-dropdown
+        v-if="narrow"
+        class="overflow-entry"
+        trigger="click"
+        @command="onOverflowCommand"
+      >
+        <button
+          class="read-only-btn overflow-btn"
+          :title="t('view.more')"
+        >
+          ⋯
+        </button>
+        <template #dropdown>
+          <el-dropdown-menu>
+            <el-dropdown-item command="readonly">
+              {{ isStudent ? t('teaching.readOnlyProjection') : readOnly ? t('view.readOnlyLocked') : t('view.readOnlyUnlocked') }}
+            </el-dropdown-item>
+            <el-dropdown-item
+              disabled
+            >
+              {{ t('view.wordCount') }} {{ wordCount ?? '—' }}
+            </el-dropdown-item>
+            <el-dropdown-item
+              v-if="cursorPositionText"
+              disabled
+            >
+              {{ cursorPositionText }}
+            </el-dropdown-item>
+            <el-dropdown-item
+              v-if="lastPublish && authState.loggedIn && !isStudent"
+              command="republish"
+              divided
+            >
+              {{ t('teaching.publish') }} · v{{ lastPublish.versionNo }} · {{ lastPublish.releaseCount }} {{ t('teaching.statusClass') }}
+            </el-dropdown-item>
+          </el-dropdown-menu>
+        </template>
+      </el-dropdown>
       <div
-        v-if="showCursorPosition && !presentActive"
+        v-if="showCursorPosition && !presentActive && !narrow"
         class="cursor-position"
         :title="t('view.cursorPosition')"
       >
@@ -122,7 +197,7 @@
         class="dock-divider"
       />
       <button
-        v-if="!presentActive"
+        v-if="!presentActive && !narrow"
         class="read-only-btn"
         :class="{ locked: readOnly }"
         :title="isStudent ? t('teaching.readOnlyProjection') : readOnly ? t('view.readOnlyLocked') : t('view.readOnlyUnlocked')"
@@ -160,7 +235,7 @@
         </svg>
       </button>
       <WordCount
-        v-if="!presentActive"
+        v-if="!presentActive && !narrow"
         :word-count="wordCount"
         :selection-word-count="selectionWordCount"
       />
@@ -179,6 +254,7 @@ import { useEditorViewStore } from '@/store/editorView'
 import { useTeachingStore } from '@/store/teaching'
 import { useAuthStore } from '@/store/auth'
 import { useProjectStore } from '@/store/project'
+import { useLayoutStore } from '@/store/layout'
 import ViewSwitcher from '@/components/viewSwitcher/index.vue'
 import WordCount from '@/components/wordCount/index.vue'
 
@@ -189,6 +265,10 @@ import WordCount from '@/components/wordCount/index.vue'
  * 左段原侧栏开关（status-btn）已移除，入口挪进菜单栏汉堡 / View 菜单；右段放
  * 「文档级指示器」：光标位置、视图切换（表/图/码/本）、读写锁、字数——从右往左
  * 逐级细化，右侧三组位置固定。状态栏本身不随工具窗口开合移动。
+ *
+ * 窄窗（<900px）收纳（2026-12-05 用户裁决）：按钮一律 nowrap 杜绝逐字竖排；
+ * 字数/行列号/只读锁/已发布 收进右侧「⋯」溢出菜单，工程徽标与未开课的课堂
+ * 入口缩成图标（tooltip 全文），视图刻度是核心导航永远保留。
  */
 
 const editorStore = useEditorStore()
@@ -201,6 +281,10 @@ const { currentFile, selectionWordCount, readOnly } = storeToRefs(editorStore)
 const { isWindowFullScreen, leafSelection, presentExclusive } = storeToRefs(editorViewStore)
 const projectStore = useProjectStore()
 const { projectInfo } = storeToRefs(projectStore)
+const layoutStore = useLayoutStore()
+
+// 窄窗收纳阈值：低于 900px 次要素进「⋯」溢出菜单（见模板）。
+const narrow = computed(() => layoutStore.windowWidth < 900)
 
 const refreshProjectInfo = (): void => {
   void projectStore.REFRESH_PROJECT_INFO()
@@ -280,6 +364,12 @@ const onClassroomCommand = (command: string): void => {
   })
 }
 
+// 溢出菜单：窄窗时收纳只读锁/重新发布（字数与行列号是只读展示项）。
+const onOverflowCommand = (command: string): void => {
+  if (command === 'readonly') toggleReadOnly()
+  else if (command === 'republish') teachingStore.openPublish()
+}
+
 // 光标位置（line:column）——编辑视图可见时才显示
 const cursorPosition = ref<{ line: number; ch: number } | null>(null)
 const showCursorPosition = computed(
@@ -357,10 +447,42 @@ const followClassroom = (): void => {
   color: #854f0b;
   cursor: pointer;
   font-size: 11px;
+  /* 窄窗绝不逐字竖排：文本恒单行，超长靠省略（窄窗时多数按钮直接图标化）。 */
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.status-teaching.classroom {
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.status-teaching.classroom.compact {
+  width: 24px;
+  padding: 2px 4px;
+  text-align: center;
 }
 
 .status-teaching:hover {
   background: var(--sideBarItemHoverBg, rgba(0, 0, 0, 0.05));
+}
+
+/* 窄窗下工程徽标的纯图标形态。 */
+.status-project.icon-only {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  padding: 2px 4px;
+  max-width: none;
+}
+
+.overflow-btn {
+  font-size: 13px;
+  letter-spacing: 2px;
+  padding-left: 4px;
+  padding-right: 4px;
 }
 
 .status-teaching.readonly {

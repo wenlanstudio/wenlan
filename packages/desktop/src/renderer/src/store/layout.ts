@@ -59,6 +59,15 @@ export const useLayoutStore = defineStore('layout', () => {
   // 拖拽期间若不暴露实时值，浮层/标题栏等跟随者会僵在旧宽、松手才跳变。
   const sideBarWidthLive = ref<number | null>(null)
 
+  // 视口宽度（状态栏/底部 UI 的窄窗收纳阈值用）。store 与窗口同生命周期，
+  // 监听器不摘——渲染进程只有一个 layout store 实例。
+  const windowWidth = ref(typeof window !== 'undefined' ? window.innerWidth : 1280)
+  if (typeof window !== 'undefined') {
+    window.addEventListener('resize', () => {
+      windowWidth.value = window.innerWidth
+    })
+  }
+
   // Actual rendered sidebar width. `sideBarWidth` is the user-chosen width
   // (clamped to ≥220 by `normalizeSideBarWidth`). Consumers that need to
   // subtract the sidebar from viewport space must use this, not the raw ref.
@@ -186,6 +195,7 @@ export const useLayoutStore = defineStore('layout', () => {
     sideBarWidth,
     sideBarWidthLive,
     effectiveSideBarWidth,
+    windowWidth,
     SET_LAYOUT,
     CREATE_BUFFERED_STATE,
     RESTORE_BUFFERED_STATE,

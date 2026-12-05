@@ -31,10 +31,32 @@
     <button
       v-if="!auth.state.loggedIn"
       class="account-entry"
+      :class="{ 'icon-only': compactSide }"
+      :title="t('account.login')"
       @click="showLogin = true"
     >
-      <span class="entry-icon">{{ loginIcon }}</span>
-      <span class="entry-label">{{ t('account.login') }}</span>
+      <svg
+        class="entry-icon"
+        viewBox="0 0 24 24"
+        width="15"
+        height="15"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+        <circle
+          cx="12"
+          cy="7"
+          r="4"
+        />
+      </svg>
+      <span
+        v-if="!compactSide"
+        class="entry-label"
+      >{{ t('account.login') }}</span>
     </button>
 
     <el-dropdown
@@ -42,7 +64,10 @@
       trigger="click"
       @command="onCommand"
     >
-      <div class="account-user">
+      <div
+        class="account-user"
+        :title="displayName"
+      >
         <span
           v-if="avatarUrl"
           class="avatar-img"
@@ -52,7 +77,10 @@
           v-else
           class="avatar"
         >{{ avatarText }}</span>
-        <span class="nickname">{{ displayName }}</span>
+        <span
+          v-if="!compactSide"
+          class="nickname"
+        >{{ displayName }}</span>
       </div>
       <template #dropdown>
         <el-dropdown-menu>
@@ -90,8 +118,15 @@ import LoginDialog from './loginDialog.vue'
 const auth = useAuthStore()
 const { state } = storeToRefs(auth)
 const { interfaceMode } = storeToRefs(usePreferencesStore())
+const layoutStore = useLayoutStore()
 
 const isGeek = computed(() => interfaceMode.value === 'geek')
+
+// 窄侧栏（<240）下账号栏图标化：昵称/文案藏进 tooltip，空间让给文件树。
+const compactSide = computed(() => {
+  const width = layoutStore.effectiveSideBarWidth
+  return width > 0 && width < 240
+})
 
 const openPreferences = (): void => {
   window.electron.ipcRenderer.send('mt::open-setting-window')
@@ -103,8 +138,6 @@ onMounted(() => {
   void auth.init()
   auth.listen()
 })
-
-const loginIcon = computed(() => '◆')
 
 const displayName = computed(() => state.value.user?.nickname || state.value.user?.username || '')
 
@@ -131,23 +164,32 @@ function onCommand(command: string): void {
 .account-bar {
   display: flex;
   align-items: center;
-  padding: 6px 10px;
+  gap: 2px;
+  padding: 6px 8px;
   border-top: 1px solid var(--sideBarBorderColor, #e4e4e4);
 }
 
+/* 登录/账号 chip 自适应内容宽、右对齐——不再吃满剩余宽度（用户裁决）。 */
 .account-entry {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 6px;
-  width: 100%;
-  padding: 6px 10px;
+  margin-left: auto;
+  height: 28px;
+  padding: 0 10px;
   border: none;
-  border-radius: 4px;
+  border-radius: 6px;
   background: transparent;
   color: var(--editorColor, #333);
   cursor: pointer;
   font-size: 13px;
-  text-align: left;
+  white-space: nowrap;
+}
+
+.account-entry.icon-only {
+  width: 28px;
+  padding: 0;
+  justify-content: center;
 }
 
 .account-entry:hover {
@@ -176,17 +218,24 @@ function onCommand(command: string): void {
 
 .entry-icon {
   color: var(--editorColor50, #888);
+  flex-shrink: 0;
 }
 
 .account-user {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 8px;
-  width: 100%;
-  padding: 4px 6px;
-  border-radius: 4px;
+  margin-left: auto;
+  height: 28px;
+  padding: 2px 6px;
+  border-radius: 6px;
   cursor: pointer;
   overflow: hidden;
+  max-width: calc(100% - 36px);
+}
+
+.account-user:hover {
+  background: var(--sideBarItemHoverBg, rgba(0, 0, 0, 0.05));
 }
 
 .account-user:hover {
