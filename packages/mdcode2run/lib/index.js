@@ -439,12 +439,16 @@ const createEngine = ({ config = {}, techs = {}, courses = {}, documentPath = ""
   // ── trace sidecar（DESIGN §7）：journal 的持久化镜像 ──
 
   const traceAppend = line => {
-    // 头行自愈：CLI 是一次性进程，首次 append 时文件多半不存在——头（版本+归属）
-    // 必须在，否则下次启动 parseTrace 会把它当「版本不符」拒载
-    if (!fs.existsSync(tracePath) || !fs.readFileSync(tracePath, "utf8").trim()) {
-      fs.writeFileSync(tracePath, JSON.stringify({ v: 2, doc: documentPath }) + "\n", "utf8")
-    }
-    fs.appendFileSync(tracePath, line + "\n", "utf8")
+    // 尽力而为：sidecar 被占用（杀软/索引器风暴）时丢一行不伤运行——journal 内存态才是
+    // 真身，炸出去反而会把已经跑完的 RunReport 在返回前掀翻。下次 append 头行自愈补齐。
+    try {
+      // 头行自愈：CLI 是一次性进程，首次 append 时文件多半不存在——头（版本+归属）
+      // 必须在，否则下次启动 parseTrace 会把它当「版本不符」拒载
+      if (!fs.existsSync(tracePath) || !fs.readFileSync(tracePath, "utf8").trim()) {
+        fs.writeFileSync(tracePath, JSON.stringify({ v: 2, doc: documentPath }) + "\n", "utf8")
+      }
+      fs.appendFileSync(tracePath, line + "\n", "utf8")
+    } catch { /* sidecar 是镜像，占用期丢一行可接受 */ }
   }
 
   /**

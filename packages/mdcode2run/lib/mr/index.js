@@ -10,7 +10,6 @@
  * （诊断 kind 区分）、提交→submit。job 的 code/stdout/stderr 是 local 后端的进程观测
  * （M4 observe 收口）。
  */
-const fs = require("fs")
 const path = require("path")
 const { emptyReport, addDiagnostic, addAssert, failAt } = require("./report")
 const { parseDoc, jobSpecOf, collectProjectDir } = require("./collect")
@@ -19,7 +18,7 @@ const { weaveBody } = require("./scaffolds/body")     // 再导出：回归测�
 const { validateFor } = require("./validate/index")
 const { remap } = require("./scaffolds/remap")
 const { CP_SEP, jdkOf, mavenOf, hadoopHomeOf, classPathOf, hermeticConf } = require("./env")
-const { prepareWorkdir, materializeFiles, runDirOf, stableRunDirOf, clearDirChildren, pruneRuns } = require("./workdir")
+const { prepareWorkdir, materializeFiles, runDirOf, stableRunDirOf, clearDirChildren, pruneRuns, rmRf, writeFileSteady, ensureDir } = require("./workdir")
 const { compile, pack, mavenPackage, mavenClasspath, mavenJarOf } = require("./build")
 const { submit, submitPlain } = require("./backend/local")
 const { unitDriver, runUnit } = require("./backend/unit")
@@ -47,7 +46,7 @@ const execute = async (spec, opts = {}) => {
   // 炸的从来是"删了再建同名"，见 workdir.js 注释）> 随机沙箱目录（无 docPath 的旧调用方）。
   // 已知边界：同文档并发两次 runDocument 共用同一目录（面板按钮置灰已挡常规路径）。
   const base = path.join(opts.docDir ?? process.cwd(), ".mdjob")
-  const workdir = opts.workdir ?? (opts.docPath ? stableRunDirOf(base, opts.docPath) : runDirOf(base))
+  let workdir = opts.workdir ?? (opts.docPath ? stableRunDirOf(base, opts.docPath) : runDirOf(base))
   r.artifacts.workdir = workdir
 
   // scaffold：按档分派织入（fail-closed）
@@ -86,27 +85,53 @@ const execute = async (spec, opts = {}) => {
   // 沙箱：整删重建 → hermetic conf → fixtures 物化 → 源码落 src/（javac 路径）。
   // Maven 档的 Java 源码已在 file= 围栏里（物化到 src/main/java/…），不重复写 src/。
   // 文件系统故障（目录被占用等）走诊断而不是裸抛——上课时炸栈比报错更糟。
-  // 固定目录复用时先清四个子目录的**内容**（目录本身保留）：mvn 会编译 src/main/java
-  // 下的全部残留源文件，陈旧 fixture/源码必须清；target/ 不动（maven 增量受益）。
+  // 固定目录复用时先清四个子目录的**文件**（目录名永不删——目录名被删遇句柄会成
+  // delete-pending 僵尸，连 mkdir 都挡）：mvn 会编译 src/main/java 下的全部残留源文件，
+  // 陈旧 fixture/源码必须清；target/ 不动（maven 增量受益）。
   const fileNames = Object.keys(w.files)
-  try {
-    prepareWorkdir(workdir)
-    for (const d of ["src", "classes", "conf", "data"]) clearDirChildren(path.join(workdir, d))
-    hermeticConf(workdir)
-    materializeFiles(spec.fixtures, workdir)
+  const prepOnce = wd => {
+    prepareWorkdir(wd)
+    for (const d of ["src", "classes", "conf", "data"]) clearDirChildren(path.join(wd, d))
+    hermeticConf(wd)
+    materializeFiles(spec.fixtures, wd)
     if (!mavenBuild) {
       for (const [name, f] of Object.entries(w.files)) {
-        const target = path.join(workdir, "src", name)
-        fs.mkdirSync(path.dirname(target), { recursive: true })
-        fs.writeFileSync(target, f.code + "\n", "utf8")
+        const target = path.join(wd, "src", name)
+        ensureDir(path.dirname(target))
+        writeFileSteady(target, f.code + "\n")
       }
     }
     r.artifacts.sources = fileNames
-    opts.onStage?.("weave", { files: fileNames, workdir })
-    if (!opts.workdir) pruneRuns(base, path.basename(workdir))
+    opts.onStage?.("weave", { files: fileNames, workdir: wd })
+    if (!opts.workdir) pruneRuns(base, path.basename(wd))
+  }
+  try {
+    prepOnce(workdir)
   } catch (e) {
-    addDiagnostic(r, { kind: "workdir", message: `作业工作目录准备失败：${e.message}` })
-    return failAt(r, "collect")
+    // 固定目录 prep 的**任何**文件系统错误都降级一次：本次回退一次性沙箱，诊断点名、
+    // 报告 artifacts.workdir 如实——运行不因环境句柄中断，持有者松手后下次运行自动回
+    // 固定目录。判定用「err.code 是字符串」（Node fs 错误的形状）而不是锁类白名单：
+    // 2026-12-06 风暴实况是固定目录名被握成 delete-pending 僵尸后 mkdir 裸抛 ENOENT，
+    // 白名单漏判 → 既不重试也不降级，19 连败全裸抛。显式 opts.workdir（钉死）或非 fs
+    // 错误（宿主 onStage 回调炸等）：如实失败。
+    const fsish = typeof e?.code === "string"
+    if (opts.workdir || !opts.docPath || !fsish) {
+      addDiagnostic(r, { kind: "workdir", message: `作业工作目录准备失败：${e.message}` })
+      return failAt(r, "collect")
+    }
+    const fallback = runDirOf(base)
+    try {
+      prepOnce(fallback)
+      workdir = fallback
+      r.artifacts.workdir = workdir
+      addDiagnostic(r, { level: "warn", kind: "workdir", message: `固定目录不可用（${e.message}），本次回退一次性沙箱：${fallback}` })
+    } catch (e2) {
+      // 沙箱也进不去＝占用者没松手：如实报错；空骨架尽力回收（风暴期多半删不动，
+      // 删不掉就留给 pruneRuns/下次，绝不再挡本次报错）。
+      try { rmRf(fallback, 2) } catch { /* 连骨架都清不掉就留着 */ }
+      addDiagnostic(r, { kind: "workdir", message: `作业工作目录准备失败：${e2.message}` })
+      return failAt(r, "collect")
+    }
   }
 
   // build：环境解析 → (Maven package | javac) → jar（诊断经 remap 回映片段行号）

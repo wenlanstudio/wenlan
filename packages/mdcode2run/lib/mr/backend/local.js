@@ -12,7 +12,7 @@
 const fs = require("fs")
 const path = require("path")
 const { WIN, CP_SEP } = require("../env")
-const { rmRf, runProc } = require("../workdir")
+const { rmRf, runProc, ensureDir } = require("../workdir")
 const { listOutputFiles } = require("../observe")
 
 /**
@@ -62,7 +62,9 @@ const submitPlain = async (woven, { workdir, jdk, cp, classesDir, timeoutMs, onC
     rmRf(outDir)
     onStage?.("clean", { path: outDir })
   }
-  fs.mkdirSync(outDir, { recursive: true })
+  // rmRf 后立刻重建同名目录是 delete-pending 僵尸的高危形态（12-06 风暴实测）——
+  // ensureDir 容忍「目录其实还在」的 EPERM 并抛人话，不裸抛炸掉 submit。
+  ensureDir(outDir)
 
   const env = { ...process.env, JAVA_HOME: jdk.home.replace(/[\\/]bin$/, "") }
   env.PATH = `${path.join(jdk.bin)}${path.delimiter}${env.PATH ?? ""}`

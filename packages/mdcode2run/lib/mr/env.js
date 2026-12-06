@@ -14,6 +14,7 @@
  */
 const fs = require("fs")
 const path = require("path")
+const { writeFileSteady } = require("./workdir")
 
 const WIN = process.platform === "win32"
 const CP_SEP = WIN ? ";" : ":"
@@ -106,14 +107,17 @@ const classPathOf = (fmCp, hadoopHome) => {
  */
 const hermeticConf = workdir => {
   const W = workdir.split(path.sep).join("/")
-  fs.writeFileSync(path.join(workdir, "conf", "core-site.xml"), `<?xml version="1.0"?>
+  // 注意：writeFileSteady 第三参是 tries 不是编码——编码在函数内固定 utf8。
+  // 2026-12-06 教训：这里把旧 writeFileSync 的 "utf8" 实参原样留下，tries="utf8"
+  // 令重试循环零次执行、直接抛「文件被占用」，症状完美伪装成环境占用。
+  writeFileSteady(path.join(workdir, "conf", "core-site.xml"), `<?xml version="1.0"?>
 <configuration>
   <property><name>hadoop.tmp.dir</name><value>${W}/tmp</value></property>
   <property><name>mapreduce.jobtracker.staging.root.dir</name><value>${W}/staging</value></property>
   <property><name>mapreduce.cluster.local.dir</name><value>${W}/local</value></property>
   <property><name>yarn.app.mapreduce.am.staging-dir</name><value>${W}/staging</value></property>
 </configuration>
-`, "utf8")
+`)
 }
 
 module.exports = { WIN, CP_SEP, jdkOf, mavenOf, hadoopHomeOf, expandCpEntry, classPathOf, hermeticConf }

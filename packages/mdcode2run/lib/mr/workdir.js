@@ -86,14 +86,23 @@ const stableRunDirOf = (base, docPath) => {
   return path.join(base, name || "doc")
 }
 
-/** 清空目录的**子项**（目录本身保留、从不删）。固定运行目录复用时靠它刷新内容：
- *  maven 会编译 src/main/java 下所有残留源文件，陈旧 fixture/源码必须清；
- *  被占用的子项清不掉就带着旧物上阵（显式清单的编译链路本就容忍）。 */
-const clearDirChildren = dir => {
-  let names = []
-  try { names = fs.readdirSync(dir) } catch { return }
-  for (const n of names) {
-    try { rmRf(path.join(dir, n), 2) } catch { /* 被锁的旧物留给下次 */ }
+/** 清空目录下的**文件**（递归；目录名一律保留、从不删）。
+ *  固定运行目录复用时靠它刷新内容：maven 会编译 src/main/java 下所有残留源文件，
+ *  陈旧 fixture/源码必须清。
+ *  为什么连空目录名都不删：Windows 上「删目录时句柄被握」会把**目录名**变成
+ *  delete-pending 僵尸——stat 说不存在、attrib 找不到路径，但任何重建全 EPERM，
+ *  比单个文件被锁顽固得多（文件被锁等持有者松手即可重写；目录名僵尸连 mkdir 都挡）。
+ *  空目录残骸无害：mvn 只编译其下的 .java，没有就没有。 */
+const clearDirChildren = (dir, depth = 10) => {
+  let entries = []
+  try { entries = fs.readdirSync(dir, { withFileTypes: true }) } catch { return }
+  for (const ent of entries) {
+    const child = path.join(dir, ent.name)
+    if (ent.isDirectory()) {
+      if (depth > 0) clearDirChildren(child, depth - 1)   // 只清文件，目录名永不删
+    } else {
+      try { rmRf(child, 2) } catch { /* 被锁的旧文件留给下次 */ }
+    }
   }
 }
 
@@ -117,7 +126,9 @@ const ensureDir = dir => {
     let stat = null
     try { stat = fs.statSync(dir) } catch { /* 真不可访问，下面抛出人话 */ }
     if (!stat || !stat.isDirectory()) {
-      throw new Error(`作业工作目录不可用（${e.code}）：${dir}——目录可能被杀软/资源管理器占用，关闭占用后重试，或删除该目录`)
+      const err = new Error(`作业工作目录不可用（${e.code}）：${dir}——目录名可能处于删除挂起（句柄被杀软/索引器/资源管理器握着），关闭占用后重试，或删掉 .mdjob 再来`)
+      err.code = e.code
+      throw err
     }
   }
   return dir
@@ -129,13 +140,43 @@ const prepareWorkdir = workdir => {
   return workdir
 }
 
+/** 稳写一个文件。Windows 上占用让写入 EPERM/EBUSY 的三种形态：
+ *  ① 重写「刚删但句柄未释放（delete-pending）」的名字——杀软/索引器/资源管理器预览的
+ *     短句柄几百毫秒内松开；
+ *  ② 往**新建目录**里立即写——文件监视器（文览/编辑器的目录监视）发现新目录后开门
+ *     沉淀，此刻写入正撞枪口；沉淀通常一两秒；
+ *  ③ 杀软/索引器的扫描风暴——可连环握住每个新建文件数十秒（12-06 08:32 实测真例）。
+ *  渐进退避（前密后疏）骑过去：短持有者头几档就过，风暴靠后段长档撑——总窗口约
+ *  15 秒。重试耗尽补一次清只读属性再试，仍不行抛人话，不让裸 EPERM 直达用户。
+ *  tries 防御性矫正：2026-12-06 事故——调用方把旧 writeFileSync 的 "utf8" 实参留在
+ *  第三位，tries="utf8" 令循环零次执行、直接抛「文件被占用」，零写入假占用连败 22 次，
+ *  症状完美伪装成环境问题。此后 tries 非正整数一律回落满窗，宁可多试不多炸。 */
+const STEADY_DELAYS = [300, 400, 500, 600, 700, 800, 1000, 1200, 1500, 2000, 2500, 3000]
+const writeFileSteady = (target, content, tries) => {
+  const n = Number.isInteger(tries) && tries > 0 ? tries : STEADY_DELAYS.length + 1
+  const lockish = code => ["EPERM", "EACCES", "EBUSY"].includes(code)
+  for (let i = 0; i < n; i++) {
+    try {
+      fs.writeFileSync(target, content, "utf8")
+      return
+    } catch (e) {
+      if (!lockish(e.code)) throw e
+      if (i < n - 1) sleep(STEADY_DELAYS[Math.min(i, STEADY_DELAYS.length - 1)])
+    }
+  }
+  try { fs.chmodSync(target, 0o666); fs.writeFileSync(target, content, "utf8"); return } catch { /* 下面统一抛人话 */ }
+  const err = new Error(`文件被占用写不进（杀软/索引器/文件监视器最常见，通常一两秒内自愈，风暴期可挂数十秒）：${target}——重跑一次即可；风暴期反复出现就等一分钟再跑，或删掉 .mdjob 再来`)
+  err.code = "EPERM"
+  throw err
+}
+
 /** fixtures 物化：JobSpec.fixtures（collect 从 file= 块收来）落进作业工作目录，尾行补 \n。 */
 const materializeFiles = (fixtures, workdir) => {
   for (const f of fixtures ?? []) {
     const target = path.join(workdir, f.path)
     ensureDir(path.dirname(target))
-    fs.writeFileSync(target, f.content.endsWith("\n") ? f.content : f.content + "\n", "utf8")
+    writeFileSteady(target, f.content.endsWith("\n") ? f.content : f.content + "\n")
   }
 }
 
-module.exports = { WIN, sleep, rmRf, killTree, runProc, runDirOf, stableRunDirOf, clearDirChildren, pruneRuns, prepareWorkdir, materializeFiles }
+module.exports = { WIN, sleep, rmRf, killTree, runProc, runDirOf, stableRunDirOf, clearDirChildren, writeFileSteady, ensureDir, pruneRuns, prepareWorkdir, materializeFiles }
