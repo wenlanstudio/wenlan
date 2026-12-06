@@ -1,7 +1,8 @@
 import type { IMuyaOptions } from '@muyajs/core'
 import type { NormalizedSvg } from './svgFence'
-import { normalizeSvgSize, PREVIEW_DOMPURIFY_CONFIG, sanitize } from '@muyajs/core'
+import { normalizeSvgSize, PREVIEW_DOMPURIFY_CONFIG } from '@muyajs/core'
 import { renderGraphvizWithExe } from './graphvizRender'
+import { sanitize } from './dompurify'
 import { normalizeSvgFence } from './svgFence'
 
 /**
@@ -79,13 +80,18 @@ const normalizeSvgFenceCached = (code: string): Promise<NormalizedSvg> =>
   )
 
 /**
- * 围栏 markup → 矢量 `<svg>` 元素。走 muya 同一份 DOMPurify 白名单（与 HTML 块
- * 预览同口径），再钉固有尺寸（normalizeSvgFence 已设 width/height，缺 viewBox
- * 的在这里回填，纸面钳制才能按比例缩）。校验失败在 normalizeSvgFence 就抛——
- * 错误卡由 muya 的 diagramPreview 统一画，与其它图引擎同一条路。
+ * 围栏 markup → 矢量 `<svg>` 元素。走 muya 同一份 DOMPurify 白名单**配置**（与
+ * HTML 块预览同口径），但必须用 `./dompurify` 的裸 sanitizer，不能走 muya
+ * `sanitize` 包装——那层会先过 `escapeInBlockHtml`，把 `<style>`/`<script>`/
+ * `<title>` 的开闭标签转义成文本（HTML 块预览的防注入化石），svg 围栏里的
+ * `<style>` 样式表是合法 SVG 内容，被转义后 CSS 整体失效（黑块、文字跑位）。
+ * 同理 `style=""` 属性也必须放行（drawio/Visio 导出的 SVG 大量用它）。
+ * 再钉固有尺寸（normalizeSvgFence 已设 width/height，缺 viewBox 的在这里回填，
+ * 纸面钳制才能按比例缩）。校验失败在 normalizeSvgFence 就抛——错误卡由 muya
+ * 的 diagramPreview 统一画，与其它图引擎同一条路。
  */
-const buildVectorSvg = (markup: string): SVGSVGElement | null => {
-  const html = sanitize(markup, PREVIEW_DOMPURIFY_CONFIG, false) as string
+export const buildVectorSvg = (markup: string): SVGSVGElement | null => {
+  const html = sanitize(markup, PREVIEW_DOMPURIFY_CONFIG)
   const doc = new DOMParser().parseFromString(html, 'text/html')
   const svg = doc.querySelector('svg')
   if (!svg) return null
