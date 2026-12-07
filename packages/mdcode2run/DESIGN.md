@@ -260,7 +260,7 @@ JSONL 格式：首行头 `{v:2, doc}`，之后每行一条 `{n, family, line, ha
 **引擎无头**：document/window 零引用。结果契约是唯一墙：
 
 ```
-run(ctx) → { ok, kind, stdout, text, error, rows?, images?, session?, job?, expect? }
+run(ctx) → { ok, kind, stdout, text, error, rows?, images?, echarts?, session?, job?, expect? }
 events:  started {family,line} / chunk {stream,text} / done {ok,duration,error?}
 
 断言失败：`ok:false` 且 `expect:{target, expected, actual}`（target = stdout | @path）——宿主据此渲染 ✓/✗ 与差异。

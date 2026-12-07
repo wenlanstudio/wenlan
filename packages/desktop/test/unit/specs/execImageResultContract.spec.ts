@@ -34,3 +34,27 @@ describe('#22 图形结果契约（inline 渲染 + bus 弹大图）', () => {
     expect(src).toMatch(/handleExecImagePreview[\s\S]{0,200}mediaViewer\.value\?\.openImage\(data\)/)
   })
 })
+
+describe('pyecharts 交互图契约（kind=echarts，shim 产出 option JSON）', () => {
+  it('execPanel 输出区把 echarts 载荷交给 execChart 挂活实例', () => {
+    const src = read('components/editorWithTabs/execPanel.vue')
+    // 数据源：结果契约的 echarts 字段（{w,h,option} 列表）
+    expect(src).toContain('resultOf(selectedLine.value)?.echarts ?? []')
+    expect(src).toMatch(/class="output-charts"/)
+    expect(src).toMatch(/<exec-chart\s/)
+    // 类型面：契约类型必须带 echarts 载荷，别在重构里静默丢字段
+    const types = readFileSync(
+      resolve(here, '../../../src/shared/types/mdcode2run.ts'),
+      'utf-8'
+    )
+    expect(types).toContain('echarts?: Md2rEchartsPayload[]')
+  })
+
+  it('execChart 与围栏共用 muya echarts 模块，dispose-before-init + 卸载清理', () => {
+    const src = read('components/editorWithTabs/execChart.vue')
+    expect(src).toContain("loadRenderer('echarts')")
+    expect(src).toMatch(/echarts\.dispose\(host\.value\)/)
+    expect(src).toMatch(/JSON\.parse\(props\.payload\.option\)/)
+    expect(src).toMatch(/onBeforeUnmount[\s\S]{0,400}dispose\(\)/)
+  })
+})

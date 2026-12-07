@@ -23,6 +23,7 @@ const path = require("path")
 const os = require("os")
 const crypto = require("crypto")
 const { spawn } = require("child_process")
+const { PYECHARTS_SHIM } = require("./pyecharts-shim")
 
 const MAX_TEXT = 20000
 
@@ -70,6 +71,7 @@ try:
 except Exception:
     plt = None
 warnings.filterwarnings("ignore")
+${PYECHARTS_SHIM}
 
 SELF = os.path.abspath(__file__)
 BLOCK = "<mdx-block>"
@@ -199,6 +201,7 @@ def do_eval(req_id, source, src_path):
     value = None
     try:
         linecache.clearcache()
+        _WN_PYEC["out"].clear()
         tree = ast.parse(source, filename=src_path)
         NS["__file__"] = src_path
         if tree.body and isinstance(tree.body[-1], ast.Expr):
@@ -208,15 +211,19 @@ def do_eval(req_id, source, src_path):
         elif tree.body:
             exec(compile(tree, src_path, "exec"), NS)
         figures, nfigs, naxes, dropped = collect_figures(req_id)
-        result = {"ok": True, "error": "", "nfigs": nfigs, "naxes": naxes}
+        charts = _wn_pyec_collect(trailing=value)
+        result = {"ok": True, "error": "", "nfigs": nfigs, "naxes": naxes, "echarts": []}
         if figures:
             result.update(kind="figure", figures=figures, text="只保留前 %d 张图" % MAX_FIGS if dropped else "")
+        elif charts:
+            # pyecharts 图表：真交互 ECharts option 走 echarts 字段（shim 见 pyecharts-shim.js）
+            result.update(kind="echarts", echarts=charts)
         else:
             result.update(describe(value, req_id))
         return result
     except BaseException:
         return {"ok": False, "kind": "none", "text": "", "figures": [], "nfigs": 0, "naxes": 0,
-                "error": format_error()}
+                "echarts": [], "error": format_error()}
 
 
 def field(line, name):
@@ -238,7 +245,7 @@ def main():
         req_id = int(field(line, "id") or "0")
         token = field(line, "token")
         op = field(line, "op")
-        payload = {"ok": True, "kind": "none", "text": "", "figures": [], "error": ""}
+        payload = {"ok": True, "kind": "none", "text": "", "figures": [], "echarts": [], "error": ""}
         if op == "reset":
             NS.clear()
             NS.update(build_namespace())
@@ -283,8 +290,9 @@ class PythonSession {
   }
 
   /**
-   * 跑一块代码。契约与一次性版一致（kind: figure|table|text|none、images 为 PNG dataURL、
-   * nfigs/naxes 供放映版式决策），外加 stdout/stderr 按请求窗口回收。
+   * 跑一块代码。契约与一次性版一致（kind: figure|table|text|none|echarts、images 为 PNG dataURL、
+   * echarts 为 pyecharts shim 产出的 {w,h,option} 列表、nfigs/naxes 供放映版式决策），
+   * 外加 stdout/stderr 按请求窗口回收。
    */
   eval(source, opts = {}) {
     return this._enqueue((resolve, reject) => this._request("eval", source, opts, resolve, reject))
@@ -449,6 +457,7 @@ class PythonSession {
       nfigs: parts.nfigs ?? 0,
       naxes: parts.naxes ?? 0,
       rows: parts.rows ?? null,
+      echarts: parts.echarts ?? [],
       note: parts.note ?? "",
       stdout,
       text: cap(clean(parts.text ?? "")),

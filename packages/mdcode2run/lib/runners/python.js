@@ -17,6 +17,7 @@ const fs = require("fs")
 const os = require("os")
 const path = require("path")
 const { spawn } = require("child_process")
+const { PYECHARTS_SHIM } = require("./pyecharts-shim")
 
 /** Printed output is capped: a runaway `print` loop must not blow up the payload. */
 const MAX_TEXT = 20000
@@ -53,6 +54,7 @@ import matplotlib.pyplot as plt
 plt.rcParams["font.sans-serif"] = ["Microsoft YaHei", "SimHei", "Microsoft JhengHei", "STSong", "sans-serif"]
 plt.rcParams["axes.unicode_minus"] = False
 warnings.filterwarnings("ignore")
+${PYECHARTS_SHIM}
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, "block.py")
@@ -62,7 +64,8 @@ MAX_FIGS = int(sys.argv[3]) if len(sys.argv) > 3 else 8
 MAX_TEXT = 20000
 
 RESULT = {"ok": True, "stdout": "", "stderr": "", "error": "",
-          "kind": "none", "text": "", "ncols": 0, "nrows": 0, "nfigs": 0, "naxes": 0, "figures": []}
+          "kind": "none", "text": "", "ncols": 0, "nrows": 0, "nfigs": 0, "naxes": 0, "figures": [],
+          "echarts": []}
 
 
 def cell(value):
@@ -186,6 +189,7 @@ def describe(value):
 # 让 Node 侧按 chunk 流式捕获（见 runner_python.js 的 spawn 捕获），从而实现真正流式输出。
 # 结构化结果仍走 result.json（figures / text / error），与 stdout 分流互不干扰。
 value = None
+_WN_PYEC["out"].clear()
 try:
     with open(SRC, encoding="utf-8") as handle:
         source = handle.read()
@@ -204,10 +208,14 @@ try:
     elif tree.body:
         exec(compile(tree, SRC, "exec"), namespace)
     figures, nfigs, naxes, dropped = collect_figures(DPI)
+    charts = _wn_pyec_collect(trailing=value)
     if figures:
         RESULT.update(kind="figure", figures=figures, nfigs=nfigs, naxes=naxes)
         if dropped:
             RESULT["text"] = "只保留前 %d 张图" % MAX_FIGS
+    elif charts:
+        # pyecharts 图表：真交互 ECharts option 走 echarts 字段（shim 见 pyecharts-shim.js）
+        RESULT.update(kind="echarts", echarts=charts)
     else:
         RESULT.update(describe(value))
 except BaseException:

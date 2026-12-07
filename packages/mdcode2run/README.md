@@ -192,8 +192,9 @@ TODO.md                路线图与已知问题
 
 1. **引擎不知道 DOM 的存在**——document/window 零引用；呈现 = 消费者渲染结果契约。
 2. **结果契约是唯一的墙**：`{ ok, kind, stdout, text, error }` 上扩展 `rows`（query）、
-   `images`（图捕获）、`session`（文档会话 HUD）、`job`（作业句柄）、`expect`（断言失败时
-   expected/actual）。上面三层不认识具体语言。
+   `images`（图捕获）、`echarts`（pyecharts shim 产出的交互 ECharts option 列表，每项
+   `{w, h, option}`，kind 配套 `echarts`）、`session`（文档会话 HUD）、`job`（作业句柄）、
+   `expect`（断言失败时 expected/actual）。上面三层不认识具体语言。
 3. **一篇 md = 一个 notebook**（2026-11-23 改）：同文档同语言共享解释器状态（跨章延续），
    文档工作目录跨语言共享（shell put 的文件 java 读得到）；章只走判分分片（journal/trace 的 ch）。
 4. **重放只有最后一块进流**——重放的意义是恢复状态，中间块的输出只会淹没观众。

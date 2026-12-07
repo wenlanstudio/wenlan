@@ -42,7 +42,55 @@
   var CSS_ID = "md2s-exec-css";
   var CONFIRM_KEY = "md2s-exec-confirmed";
   var MAX_STREAM = 20000;
-  var KIND_LABEL = { figure: "图形", table: "表格", text: "输出", none: "无返回值", job: "作业" };
+  var KIND_LABEL = { figure: "图形", table: "表格", text: "输出", none: "无返回值", job: "作业", echarts: "图表" };
+
+  /* pyecharts 交互图（kind=echarts，{w,h,option} 列表）：与 ```echarts 围栏的
+     liveCharts 同源——deck 页按需注入 UMD 版 lib/echarts.min.js 拿 window.echarts。
+     载荷是纯 JSON 文本（结构化克隆安全），挂真活实例，hover/图例点选可用。 */
+  var echartsReady = null;
+  var ensureEcharts = function () {
+    if (window.echarts) return Promise.resolve(window.echarts);
+    if (echartsReady) return echartsReady;
+    echartsReady = new Promise(function (resolve, reject) {
+      var el = document.createElement("script");
+      el.src = "/lib/echarts.min.js";
+      el.onload = function () {
+        if (window.echarts) resolve(window.echarts);
+        else reject(new Error("echarts 库加载后仍不可用"));
+      };
+      el.onerror = function () {
+        echartsReady = null;   // 允许下次重试
+        reject(new Error("echarts 库加载失败"));
+      };
+      document.head.appendChild(el);
+    });
+    return echartsReady;
+  };
+  /** 卡片/面板复建前回收旧 echarts 实例（echarts 在脱挂 DOM 上会挂注册表）。 */
+  var disposeChartHosts = function (root) {
+    if (!window.echarts) return;
+    Array.prototype.forEach.call(root.querySelectorAll(".md2s-echarts-cell"), function (n) {
+      try { window.echarts.dispose(n) } catch (e) {}
+    });
+  };
+  /** 把 result.echarts 挂进容器；返回 false 表示库不可用（调用方降级文字）。 */
+  var mountEcharts = function (container, payloads) {
+    var charts = payloads || [];
+    if (!charts.length) return true;
+    disposeChartHosts(container);
+    charts.forEach(function (p) {
+      var cell = document.createElement("div");
+      cell.className = "md2s-echarts-cell";
+      cell.style.width = p.w || "100%";
+      cell.style.height = p.h || "300px";
+      cell.style.maxWidth = "100%";
+      container.appendChild(cell);
+      try {
+        window.echarts.init(cell).setOption(JSON.parse(p.option));
+      } catch (e) { /* 坏载荷留白 */ }
+    });
+    return true;
+  };
 
   /* 结果浮层 = 居中覆盖的「半透明深色玻璃卡片」：形态参考 Typora 旧版
      code-exec/deck-out.js（#0d1117 / 圆角 10px / 状态条 / ✕ 收起），但背景半透明 +
@@ -102,6 +150,10 @@
     ".md2s-exec-error { color: #f48771 !important; }",
     ".md2s-exec-note { color: #9aa4b2 !important; }",
     ".md2s-exec-body img { display: block; max-width: 100%; background: #fff; border-radius: 4px; margin: 6px 0; }",
+    /* pyecharts 交互图：卡内纵排、cell 定高（packZone 按声明高申报），overflow-x 容超宽画布 */
+    ".md2s-short-echarts, .md2s-exec-echarts { display: flex; flex-direction: column; gap: 8px; }",
+    ".md2s-short-echarts { overflow-x: auto; }",
+    ".md2s-echarts-cell { background: #fff; border-radius: 4px; overflow: hidden; }",
     ".md2s-exec-body table { border-collapse: collapse !important; margin: 6px 0; font-size: 0.95em;",
     "  background: rgba(13, 17, 23, 0.35) !important; color: #d1d5db !important; }",
     ".md2s-exec-body th, .md2s-exec-body td { border: 1px solid #30363d !important;",
@@ -354,6 +406,7 @@
       c.classList.toggle("md2s-short-cur", c === card);
     });
     out.textContent = "";
+    disposeChartHosts(out);
     out.innerHTML = "";
     if (!result) { packZone(zone); return }
     if (!result.ok) {
@@ -386,6 +439,24 @@
       img.src = result.images[0];
       img.onload = function () { packZone(zone) };
       out.appendChild(img);
+      packZone(zone);
+      return;
+    }
+    if ((result.echarts || []).length) {
+      // pyecharts 交互图：卡内挂真 echarts 活实例；库不可用降级「面板查看」chip。
+      var ehost = document.createElement("div");
+      ehost.className = "md2s-short-echarts";
+      out.appendChild(ehost);
+      var chips = result.echarts;
+      ensureEcharts().then(function (ec) {
+        if (!ehost.isConnected) return;   // 卡已被下次结果复建，别再挂
+        mountEcharts(ehost, chips);
+        packZone(zone);
+      }).catch(function () {
+        if (!ehost.isConnected) return;
+        ehost.textContent = "图表 ×" + chips.length + "（面板查看）";
+        packZone(zone);
+      });
       packZone(zone);
       return;
     }
@@ -423,6 +494,7 @@
       if (!out) return;
       var img = out.querySelector("img");
       var tbl = out.querySelector("table");
+      var ecells = out.querySelectorAll(".md2s-echarts-cell");
       var natural;
       if (img) {
         natural = img.naturalHeight > 0 && img.naturalWidth > 0
@@ -431,6 +503,13 @@
       } else if (tbl) {
         // 表格卡：自然内容高（scrollHeight 含被 maxHeight 钳住的部分），帽 600 防失控
         natural = Math.min(out.scrollHeight, 600);
+      } else if (ecells.length) {
+        // pyecharts 交互图卡：按声明画布高申报（挂载是异步的，量 scrollHeight 不可靠）
+        natural = 0;
+        Array.prototype.forEach.call(ecells, function (cell) {
+          natural += parseInt(cell.style.height, 10) || 300;
+        });
+        natural = Math.min(natural + 8 * (ecells.length - 1), 600);
       } else {
         natural = Math.min(Math.max(out.scrollHeight, 20), 84);   // 文本卡封顶 ~3.5 行
       }
@@ -515,6 +594,7 @@
         (String(result.text || "").trim() !== "" ||
           String(result.stdout || "").trim() !== "" ||
           (result.images || []).length > 0 ||
+          (result.echarts || []).length > 0 ||
           (result.rows && (result.rows.columns || []).length > 0))
       );
       if (!hasContent) {
@@ -1010,6 +1090,21 @@
       img.src = src;
       body.appendChild(img);
     });
+    if ((result.echarts || []).length) {
+      // pyecharts 交互图：▶ 面板里挂真活实例；库不可用降级计数文字。
+      var ebody = document.createElement("div");
+      ebody.className = "md2s-exec-echarts";
+      body.appendChild(ebody);
+      var ep = result.echarts;
+      ensureEcharts().then(function () {
+        if (!ebody.isConnected) return;
+        mountEcharts(ebody, ep);
+        body.scrollTop = body.scrollHeight;
+      }).catch(function () {
+        if (!ebody.isConnected) return;
+        ebody.textContent = "图表 ×" + ep.length + "（库不可用）";
+      });
+    }
     if (result.rows && result.rows.columns && result.rows.columns.length) {
       body.appendChild(renderTable(result.rows));
       if (result.note) {

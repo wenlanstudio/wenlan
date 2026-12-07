@@ -96,8 +96,17 @@ export interface Md2rRunResult {
   rows?: unknown[]
   /** 图捕获（base64 data URL 或文件路径，由 runner 决定）。 */
   images?: string[]
+  /** pyecharts shim 产出的交互 ECharts 图（option 为 JSON 串；w/h 是 InitOpts 画布尺寸）。 */
+  echarts?: Md2rEchartsPayload[]
   session?: Md2rSessionInfo
   job?: Md2rJobInfo
+}
+
+/** 单张 pyecharts 图：宿主用真 echarts 挂活实例渲染（结构化克隆安全，纯文本无函数值）。 */
+export interface Md2rEchartsPayload {
+  w: string
+  h: string
+  option: string
 }
 
 /** 执行日志条目（全文档 ▶ 序列，n 全文档递增）。 */

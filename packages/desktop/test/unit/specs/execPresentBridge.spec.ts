@@ -164,6 +164,43 @@ describe('exec-present bridge', () => {
     ).toContain('表格')
   })
 
+  it('kind=echarts 在 ▶ 面板挂真活实例（w/h 保真），库不可用降级计数文字', async() => {
+    const t = boot(true)
+    const inits: Element[] = []
+    const setOptions: unknown[] = []
+    // 页面脚本按需注入 /lib/echarts.min.js（UMD → window.echarts）；jsdom 里直接预置
+    ;(t.w as unknown as Record<string, unknown>).echarts = {
+      init: (el: Element) => {
+        inits.push(el)
+        return { setOption: (o: unknown) => setOptions.push(o), dispose: () => undefined }
+      },
+      dispose: () => undefined
+    }
+    t.send(CAP)
+    t.click(t.w.document.querySelector('.md2s-exec-run'))
+    const req = t.sent.find(m => m.type === 'md2s:exec')
+    t.send({
+      type: 'md2s:exec-result',
+      reqId: req?.reqId,
+      result: {
+        ok: true, kind: 'echarts',
+        echarts: [{ w: '600px', h: '300px', option: '{"series":[{"type":"bar"}]}' }],
+        stdout: '', text: '', images: []
+      }
+    })
+    await new Promise(r => setTimeout(r, 0)) // 挂载在 ensureEcharts 的微任务里
+    const body = t.w.document.querySelector('.md2s-exec-body')
+    const cell = body?.querySelector('.md2s-echarts-cell') as HTMLElement | null
+    expect(cell).not.toBeNull()
+    expect(cell?.style.width).toBe('600px')
+    expect(cell?.style.height).toBe('300px')
+    expect(inits).toHaveLength(1)
+    expect(setOptions[0]).toEqual({ series: [{ type: 'bar' }] })
+    expect(
+      t.w.document.querySelector('.md2s-exec-status')?.textContent
+    ).toContain('图表')
+  })
+
   it('导出前收起结果面板并通知宿主取消', () => {
     const t = boot(true)
     t.send(CAP)

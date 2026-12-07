@@ -303,6 +303,18 @@
                 @click="openImagePreview(src)"
               >
             </div>
+            <!-- pyecharts 交互图（kind=echarts）：option JSON 挂真 echarts 活实例，
+                 hover 提示/图例点选可用（InitOpts 画布尺寸随 w/h 保真）。 -->
+            <div
+              v-if="selectedECharts.length"
+              class="output-charts"
+            >
+              <exec-chart
+                v-for="(p, i) in selectedECharts"
+                :key="i"
+                :payload="p"
+              />
+            </div>
           </div>
           <!-- mr 整份作业的 RunReport 卡：流式日志 + 诊断（学生行号）/ 断言 / 运行观测 / 产物 -->
           <div
@@ -417,6 +429,7 @@ import { useExecPanelStore, PANEL_MIN_HEIGHT, PANEL_DEFAULT_HEIGHT } from '@/sto
 import { useTeachingStore } from '@/store/teaching'
 import type {
   Md2rBlockInfo,
+  Md2rEchartsPayload,
   Md2rEvent,
   Md2rRunReport,
   Md2rRunResult,
@@ -424,6 +437,7 @@ import type {
 } from '@shared/types/mdcode2run'
 import { diagramTypeOfLang } from '@muyajs/core'
 import { codeSlice, findFenceByCode } from '@/util/fenceRun'
+import ExecChart from './execChart.vue'
 
 /**
  * mdcode2run 底部执行面板（M3 最小闭环）：**只渲染 body**。
@@ -971,6 +985,12 @@ const resultOf = (line: number): Md2rRunResult | undefined => results.value[line
 const selectedImages = computed<string[]>(() => {
   if (selectedLine.value === null) return []
   return resultOf(selectedLine.value)?.images ?? []
+})
+
+/** 选中块的 pyecharts 交互图（shim 产出的 {w,h,option} 列表）——挂真 echarts 活实例。 */
+const selectedECharts = computed<Md2rEchartsPayload[]>(() => {
+  if (selectedLine.value === null) return []
+  return resultOf(selectedLine.value)?.echarts ?? []
 })
 
 /** 点击内嵌图弹大图（#22 auto 面）：MediaViewer 挂在 editor 层，走 bus。 */
@@ -1530,6 +1550,17 @@ onBeforeUnmount(() => {
   border: 1px solid var(--editorColor10, #e0e0e0);
   border-radius: 4px;
   cursor: zoom-in;
+}
+
+/* pyecharts 交互图（shim 产出 option JSON，execChart 挂活实例）：纵排随面板，
+   白底同 matplotlib 图，echarts 画布自身已带 InitOpts 尺寸。 */
+.output-charts {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 6px 10px;
+  overflow-x: auto;
 }
 
 .toolbar-flex {

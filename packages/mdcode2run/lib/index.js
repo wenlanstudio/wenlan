@@ -9,7 +9,7 @@
  * 呈现归宿主（md2slides 放映器或任意自定义宿主渲染结果契约）。
  *
  * 铁律：引擎不知道 DOM 的存在。结果只经结果契约 + events 事件流交付：
- *   run(ctx) → { ok, kind, stdout, text, error, rows?, images?, session?, job?, expect? }
+ *   run(ctx) → { ok, kind, stdout, text, error, rows?, images?, echarts?, session?, job?, expect? }
  *   events: started {family,line,surface} / chunk {…,stream,text} / done {…,ok,duration,error?}
  *
  * 配置六层（DESIGN §4）：tech < course < doc(front-matter preset+override) < chapter < block < engine；
