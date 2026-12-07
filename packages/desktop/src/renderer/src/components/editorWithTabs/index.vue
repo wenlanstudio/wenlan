@@ -10,6 +10,9 @@
       v-if="editorLens === 'column'"
       :markdown="markdown"
     />
+    <!-- 打开文档标签条：开发模式专属 UI（devMode 关=整条不渲染，多文档
+         心智回到侧栏 Opened files 列表）。 -->
+    <tabs v-if="devMode" />
     <div
       class="container"
       :class="{
@@ -137,6 +140,7 @@ import LeafProjection from './leafProjection.vue'
 import PaperProjection from './paperProjection.vue'
 import TabNotifications from './notifications.vue'
 import CodeFile from './codeFile.vue'
+import Tabs from './tabs.vue'
 
 const props = defineProps<{
   markdown: string
@@ -161,7 +165,7 @@ watch(
   { immediate: true }
 )
 
-const { zoom } = storeToRefs(usePreferencesStore())
+const { zoom, devMode } = storeToRefs(usePreferencesStore())
 const editorViewStore = useEditorViewStore()
 // 代码文件 tab（kind='code'）：整个编辑区让位给 CM6 视图（codeFile）。
 import { useEditorStore } from '@/store/editor'

@@ -61,16 +61,16 @@ describe('devMode OFF 闸门（main 侧）', () => {
   it('守卫 DI 注入 + 计数数据源', () => {
     const prefs = read('main/preferences/index.ts')
     expect(prefs).toContain('setDevModeOffGuard')
-    expect(prefs).toContain('private _devModeOffGuard: (() => number) | null')
+    expect(prefs).toContain('private _devModeOffGuard: (() => string[]) | null')
     // 拦截 = 剔除键 + 回弹广播（设置窗勾选框跟随广播弹回）
     expect(prefs).toContain('delete settings.devMode')
     expect(prefs).toContain("ipcMain.emit('broadcast-preferences-changed', { devMode: true })")
 
     const accessor = read('main/app/accessor.ts')
-    expect(accessor).toContain('setDevModeOffGuard(() => this.windowManager.countOpenCodeFileTabs())')
+    expect(accessor).toContain('setDevModeOffGuard(() => this.windowManager.getOpenCodeFileTabs())')
 
     const wm = read('main/app/windowManager.ts')
-    expect(wm).toContain('countOpenCodeFileTabs(): number')
+    expect(wm).toContain('getOpenCodeFileTabs(): string[]')
   })
 
   it('IPC 弹窗接线（mt::set-user-preference 被拦时弹警告）', () => {

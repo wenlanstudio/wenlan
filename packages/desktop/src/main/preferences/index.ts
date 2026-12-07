@@ -31,9 +31,9 @@ class Preference extends TypedEmitter<PreferenceEvents> {
 
   /**
    * devMode OFF 闸门（DI 注入，避免与窗口管理器循环依赖）：返回当前打开的
-   * 代码文件标签数（0 = 无）。null = 守卫未装配（早期启动），放行。
+   * 代码文件路径列表（空 = 无）。null = 守卫未装配（早期启动），放行。
    */
-  private _devModeOffGuard: (() => number) | null = null
+  private _devModeOffGuard: (() => string[]) | null = null
 
   /**
    * @param paths The path instance.
@@ -193,7 +193,7 @@ class Preference extends TypedEmitter<PreferenceEvents> {
   }
 
   /** 装配 devMode OFF 闸门（app 启动时注入窗口管理器的回调）。 */
-  setDevModeOffGuard(guard: (() => number) | null): void {
+  setDevModeOffGuard(guard: (() => string[]) | null): void {
     this._devModeOffGuard = guard
   }
 
@@ -209,14 +209,16 @@ class Preference extends TypedEmitter<PreferenceEvents> {
     if (settings.devMode !== false || this.getItem<boolean>('devMode') !== true) {
       return 0
     }
-    const openCount = this._devModeOffGuard ? this._devModeOffGuard() : 0
-    if (!openCount) {
+    const openPaths = this._devModeOffGuard ? this._devModeOffGuard() : []
+    if (openPaths.length === 0) {
       return 0
     }
     delete settings.devMode
     ipcMain.emit('broadcast-preferences-changed', { devMode: true })
-    log.info(`Preferences: devMode off blocked, ${openCount} code-file tab(s) remain`)
-    return openCount
+    log.warn(
+      `Preferences: devMode off blocked, ${openPaths.length} code-file tab(s) remain: ${openPaths.join(', ')}`
+    )
+    return openPaths.length
   }
 
   /**

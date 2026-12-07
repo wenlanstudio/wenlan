@@ -306,18 +306,18 @@ class WindowManager extends TypedEmitter<WindowManagerEvents> {
   }
 
   /**
-   * devMode OFF 闸门数据源：所有编辑窗当前打开的代码文件标签总数（含未保存）。
+   * devMode OFF 闸门数据源：所有编辑窗当前打开的代码文件路径（含未保存）。
    * 按 pathname 扩展名判定，与 EditorWindow._doOpenTab 的 kind 打标同源
    * （untitled tab 无 pathname、不在 _openedFiles，天然不计）。
    */
-  countOpenCodeFileTabs(): number {
-    let count = 0
+  getOpenCodeFileTabs(): string[] {
+    const paths: string[] = []
     for (const win of this._windows.values()) {
       if (win.type === WindowType.EDITOR) {
-        count += (win as EditorWindow).getOpenCodeFiles().length
+        paths.push(...(win as EditorWindow).getOpenCodeFiles())
       }
     }
-    return count
+    return paths
   }
 
   get windows(): Map<number, BaseWindow> {

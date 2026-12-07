@@ -42,7 +42,7 @@ class Accessor {
 
     // devMode OFF 闸门：还有打开的代码文件标签时拒绝关闭开发模式（用户须先手动
     // 关完）。守卫以 DI 注入，避免 preferences ↔ windowManager 构造期循环依赖。
-    this.preferences.setDevModeOffGuard(() => this.windowManager.countOpenCodeFileTabs())
+    this.preferences.setDevModeOffGuard(() => this.windowManager.getOpenCodeFileTabs())
   }
 
   private _loadCommands(): void {

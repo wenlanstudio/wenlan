@@ -1021,6 +1021,30 @@ export const useEditorStore = defineStore('editor', {
       }
     },
 
+    // 批量关闭（标签条右键菜单用，随开发模式复位）：逐个走 CLOSE_TAB，
+    // 未保存标签自然落入原生保存确认链。
+    CLOSE_OTHER_TABS(file: IFileState): void {
+      this.tabs
+        .filter((f) => f.id !== file.id)
+        .forEach((tab) => {
+          this.CLOSE_TAB(tab)
+        })
+    },
+
+    CLOSE_SAVED_TABS(): void {
+      this.tabs
+        .filter((f) => f.isSaved)
+        .forEach((tab) => {
+          this.CLOSE_TAB(tab)
+        })
+    },
+
+    CLOSE_ALL_TABS(): void {
+      this.tabs.slice().forEach((tab) => {
+        this.CLOSE_TAB(tab)
+      })
+    },
+
     LISTEN_FOR_CLOSE_TAB(): void {
       window.electron.ipcRenderer.on('mt::editor-close-tab', () => {
         this.CLOSE_TAB()

@@ -3,6 +3,7 @@
     <div
       v-if="showTitleBar && !isGeek"
       class="title-bar-editor-bg"
+      :class="{ 'tabs-visible': devMode }"
     />
     <div
       v-if="showTitleBar"
@@ -12,7 +13,8 @@
         { frameless: titleBarStyle === 'custom' },
         { isOsx: isOsx },
         { solid: !isGeek },
-        { 'is-geek': isGeek }
+        { 'is-geek': isGeek },
+        { 'tabs-visible': devMode }
       ]"
     >
       <div
@@ -135,7 +137,7 @@ onMounted(async () => {
   }
 })
 
-const { titleBarStyle, interfaceMode } = storeToRefs(preferencesStore)
+const { titleBarStyle, interfaceMode, devMode } = storeToRefs(preferencesStore)
 
 // geek 模式：只保留左上角「文」字开关（menu-bar 内部隐藏条目）、标题栏透明、两栏通顶。
 // normal 模式：标题栏铺不透明底色成完整一条，菜单栏含条目常驻。
