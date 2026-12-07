@@ -1,24 +1,5 @@
 <template>
   <div class="code-file">
-    <div class="code-file-toolbar">
-      <button
-        class="code-file-btn"
-        :class="{ on: isEditable }"
-        :title="isEditable ? '锁定（切回只读）' : '编辑'"
-        @click="toggleEditable"
-      >
-        {{ isEditable ? '🔒' : '✏️' }}
-      </button>
-      <button
-        v-if="canRun"
-        class="code-file-btn code-file-run"
-        :disabled="running"
-        :title="running ? '运行中…' : '运行本文件（保存后执行磁盘内容）'"
-        @click="runFile"
-      >
-        ▶
-      </button>
-    </div>
     <div
       v-if="runError || runStdout || runImages.length"
       class="code-file-output"
@@ -49,6 +30,25 @@
       ref="cmHost"
       class="code-file-host"
     />
+    <div class="code-file-toolbar">
+      <button
+        class="code-file-btn"
+        :class="{ on: isEditable }"
+        :title="isEditable ? '锁定（切回只读）' : '编辑'"
+        @click="toggleEditable"
+      >
+        {{ isEditable ? '🔒' : '✏️' }}
+      </button>
+      <button
+        v-if="canRun"
+        class="code-file-btn code-file-run"
+        :disabled="running"
+        :title="running ? '运行中…' : '运行本文件（保存后执行磁盘内容）'"
+        @click="runFile"
+      >
+        ▶
+      </button>
+    </div>
   </div>
 </template>
 
@@ -334,12 +334,15 @@ watch(currentPathname, (pathname, oldPathname) => {
 }
 
 .code-file-toolbar {
-  position: absolute;
-  top: 6px;
-  right: 18px;
-  z-index: 10;
+  /* 文档流内固定条（非浮动覆盖）：浮在右上角会盖住首行代码、还与标签条
+     关闭钮同高冲突（12-07 真机）。占一行高度换零遮挡。 */
+  flex: none;
   display: flex;
+  justify-content: flex-end;
   gap: 6px;
+  padding: 4px 12px;
+  border-bottom: 1px solid var(--editorColor10, rgba(0, 0, 0, 0.08));
+  background: var(--floatBgColor, #ffffff);
 }
 
 .code-file-btn {

@@ -290,6 +290,9 @@ export const useEditorViewStore = defineStore('editorView', () => {
     () =>
       !isWindowFullScreen.value &&
       isEditingSurface.value &&
+      // 代码文件 tab（kind='code'）有自己的内嵌输出区，底部执行面板让位
+      // （否则挂着一个「文档中没有可运行的代码块」的 md 空态，语义困惑）。
+      (editorStore.currentFile as { kind?: string } | null)?.kind !== 'code' &&
       (activeLeaf.value === 'flow' || topView.value === 'code')
   )
 
