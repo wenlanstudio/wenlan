@@ -70,7 +70,7 @@ const handleFileClick = (event: MouseEvent): void => {
   // A double-click's second click must not re-issue the open request.
   if (event.detail === 2) return
   const { isMarkdown, pathname } = props.file
-  // 代码/文本文件（.py/.json…）：CM6 代码视图打开（treeShowAllFiles 开后可见）。
+  // 代码/文本文件（.py/.json…）：CM6 代码视图打开（开发模式开后可见）。
   if (!isMarkdown && !window.fileUtils.hasCodeFileExtension(pathname)) return
   const openedTab = tabs.value.find((f) => window.fileUtils.isSamePathSync(f.pathname, pathname))
   if (openedTab) {

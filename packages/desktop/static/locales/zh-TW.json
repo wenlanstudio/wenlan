@@ -528,13 +528,15 @@
         "notFound": "未找到",
         "recheck": "重新檢測"
       },
+      "devMode": {
+        "title": "開發模式",
+        "description": "目錄樹顯示全部檔案（含程式碼）、恢復多標籤頁、程式碼檔案預設可編輯。有已開啟的程式碼檔案標籤時無法關閉。"
+      },
       "sidebar": {
         "title": "側邊欄",
         "wrapTextInToc": "在目錄中換行文字",
         "showOpenedFiles": "顯示已開啟的檔案",
         "autoReveal": "在側邊欄中定位目前檔案",
-        "showAllFiles": "在檔案清單中顯示全部檔案（包含非 Markdown 檔案）",
-        "codeFileEditableByDefault": "程式碼檔案預設可編輯（關閉時唯讀，可在分頁內解鎖）",
         "excludePatterns": "排除模式",
         "excludePatternsNotes": "排除模式（備註）",
         "fileSortBy": {
@@ -1014,7 +1016,10 @@
     "openAnyway": "仍要開啟",
     "driveRootTitle": "無法開啟資料夾",
     "driveRootBody": "整個磁碟不能作為檔案清單使用。請選擇一個專案資料夾。",
-    "driveRootWorkspaceBody": "整個磁碟不能作為課程工作區使用。請選擇一個資料夾。"
+    "driveRootWorkspaceBody": "整個磁碟不能作為課程工作區使用。請選擇一個資料夾。",
+    "devModeBlockedTitle": "無法關閉開發模式",
+    "devModeBlockedMessage": "還有 {count} 個程式碼檔案標籤頁處於開啟狀態。請先手動關閉它們（未儲存的變更會進入儲存確認流程），再關閉開發模式。",
+    "devModeOpenBlockedBody": "開發模式已關閉，無法開啟程式碼檔案。請在設定 → 通用中開啟開發模式後再試。"
   },
   "error": {
     "configSchemaViolation": "設定結構違規",

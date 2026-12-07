@@ -455,6 +455,20 @@ class EditorWindow extends BaseWindow {
   }
 
   /**
+   * devMode 开启后的强制重扫：unwatch + watch 产生一次全新 bulk 扫描（ignored
+   * 回调按新偏好放行非 md 文件），渲染层经 `mt::rescan-project-tree` 整树重建。
+   * 与 openFolder/switchFolder 的唯一差别是绕开同根早退——重开的就是当前根。
+   */
+  rescanRootDirectoryForDevMode(): void {
+    const root = this._openedRootDirectory
+    const { browserWindow, lifecycle } = this
+    if (!root || lifecycle !== WindowLifecycle.READY) return
+    ipcMain.emit('watcher-unwatch-directory', browserWindow, root)
+    ipcMain.emit('watcher-watch-directory', browserWindow, root)
+    browserWindow!.webContents.send('mt::rescan-project-tree', root)
+  }
+
+  /**
    * Add a new path to the file list and watch the given path.
    */
   addToOpenedFiles(filePath: string): void {
@@ -491,6 +505,14 @@ class EditorWindow extends BaseWindow {
       _openedFiles!.splice(index, 1)
     }
     ipcMain.emit('watcher-unwatch-file', browserWindow, pathname)
+  }
+
+  /**
+   * devMode OFF 闸门数据源：当前打开的代码文件路径（按扩展名判定，与
+   * _doOpenTab 的 kind 打标同源）。_openedFiles 开/关/改名三路同步，可靠。
+   */
+  getOpenCodeFiles(): string[] {
+    return this._openedFiles!.filter((p) => hasCodeFileExtension(p))
   }
 
   /**
@@ -577,8 +599,23 @@ class EditorWindow extends BaseWindow {
     selected: boolean
   ): void {
     const { _accessor, _openedFiles, browserWindow } = this
-    const { menu: appMenu } = _accessor
+    const { menu: appMenu, preferences } = _accessor
     const { pathname } = rawDocument
+
+    // 开发模式兜底拒开：树可见性/QuickOpen 已闸后，此处兜住文件对话框、最近
+    // 文档等旁路入口（正常路径到不了这里）。
+    if (
+      hasCodeFileExtension(pathname) &&
+      preferences.getItem<boolean>('devMode') !== true
+    ) {
+      log.warn(`[WARN] Refused to open code file with devMode off: ${pathname}`)
+      browserWindow!.webContents.send('mt::show-notification', {
+        title: t('dialog.devModeBlockedTitle'),
+        type: 'warning',
+        message: t('dialog.devModeOpenBlockedBody')
+      })
+      return
+    }
 
     if (!rawDocument.isPendingCreation) {
       ipcMain.emit('watcher-watch-file', browserWindow, pathname)
@@ -637,8 +674,16 @@ class EditorWindow extends BaseWindow {
       const fileOpenRequests: Promise<void>[] = []
       // 恢复时发现文件已不在磁盘上的标签页：从本次恢复里静默剔除。
       const tabsToDrop = new Set<RestoredTab>()
+      // 开发模式关闭时恢复的代码文件标签：同样剔除（缓冲文件保留在盘上，
+      // 重新开启开发模式+重开文件即可找回）。
+      const devModeOn = preferences.getItem<boolean>('devMode') === true
       for (const tab of bufferState.tabs) {
         if (!tab.pathname) {
+          continue
+        }
+        if (!devModeOn && hasCodeFileExtension(tab.pathname)) {
+          log.warn(`[WARN] Skip restored code tab with devMode off: ${tab.pathname}`)
+          tabsToDrop.add(tab)
           continue
         }
 

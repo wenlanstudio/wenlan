@@ -528,13 +528,15 @@
         "notFound": "Nicht gefunden",
         "recheck": "Erneut prüfen"
       },
+      "devMode": {
+        "title": "Entwicklermodus",
+        "description": "Alle Dateien im Ordnerbaum anzeigen (inkl. Code), die Multitab-Leiste wiederherstellen und Code-Dateien standardmäßig bearbeitbar öffnen. Kann nicht ausgeschaltet werden, während Code-Datei-Tabs geöffnet sind."
+      },
       "sidebar": {
         "title": "Seitenleiste",
         "wrapTextInToc": "Text im Inhaltsverzeichnis umbrechen",
         "showOpenedFiles": "Geöffnete Dateien anzeigen",
         "autoReveal": "Aktive Datei in der Seitenleiste anzeigen",
-        "showAllFiles": "Show all files in the folder tree (non-Markdown included)",
-        "codeFileEditableByDefault": "Code files editable by default",
         "excludePatterns": "Ausschlussmuster",
         "excludePatternsNotes": "Hinweise zu Ausschlussmustern",
         "fileSortBy": {
@@ -1014,7 +1016,10 @@
     "openAnyway": "Trotzdem öffnen",
     "driveRootTitle": "Ordner kann nicht geöffnet werden",
     "driveRootBody": "Ein gesamtes Laufwerk kann nicht als Dateiliste verwendet werden. Bitte wählen Sie einen Projektordner darin aus.",
-    "driveRootWorkspaceBody": "Ein gesamtes Laufwerk kann nicht als Kursarbeitsbereich verwendet werden. Bitte wählen Sie einen Ordner darin aus."
+    "driveRootWorkspaceBody": "Ein gesamtes Laufwerk kann nicht als Kursarbeitsbereich verwendet werden. Bitte wählen Sie einen Ordner darin aus.",
+    "devModeBlockedTitle": "Entwicklermodus kann nicht deaktiviert werden",
+    "devModeBlockedMessage": "Es sind noch {count} Code-Datei-Tab(s) geöffnet. Bitte schließen Sie diese zuerst manuell (nicht gespeicherte Änderungen durchlaufen den Speichern-Bestätigungsdialog) und deaktivieren Sie dann den Entwicklermodus.",
+    "devModeOpenBlockedBody": "Der Entwicklermodus ist aus, daher können Code-Dateien nicht geöffnet werden. Aktivieren Sie den Entwicklermodus unter Einstellungen → Allgemein und versuchen Sie es erneut."
   },
   "error": {
     "configSchemaViolation": "Konfigurationsschema-Verletzung",

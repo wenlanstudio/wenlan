@@ -39,6 +39,10 @@ class Accessor {
     this.keybindings = new Keybindings(this.commandManager, appEnvironment)
     this.menu = new AppMenu(this.preferences, this.keybindings, userDataPath)
     this.windowManager = new WindowManager(this.menu, this.preferences, this.editorBufferStore)
+
+    // devMode OFF 闸门：还有打开的代码文件标签时拒绝关闭开发模式（用户须先手动
+    // 关完）。守卫以 DI 注入，避免 preferences ↔ windowManager 构造期循环依赖。
+    this.preferences.setDevModeOffGuard(() => this.windowManager.countOpenCodeFileTabs())
   }
 
   private _loadCommands(): void {

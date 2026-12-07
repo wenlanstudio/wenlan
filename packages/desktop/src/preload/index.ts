@@ -239,7 +239,8 @@ const fileUtilsAPI = {
   isSamePathSync,
   // isImageFile needs an fs.statSync; keep it async via IPC.
   isImageFile: (p: string) => invoke('mt::paths::is-image', p),
-  MARKDOWN_INCLUSIONS: bootInfo?.MARKDOWN_INCLUSIONS || []
+  MARKDOWN_INCLUSIONS: bootInfo?.MARKDOWN_INCLUSIONS || [],
+  CODE_FILE_EXTENSIONS
 }
 
 const commandAPI = {

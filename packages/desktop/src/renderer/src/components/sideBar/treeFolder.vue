@@ -49,7 +49,7 @@
         @keypress.enter="handleInputEnter"
       >
       <File
-        v-for="file of folder.files"
+        v-for="file of visibleFiles"
         :key="file.id"
         :file="file"
         :depth="depth + 1"
@@ -62,11 +62,12 @@
 import { ref, computed, onMounted, nextTick } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useProjectStore } from '@/store/project'
+import { usePreferencesStore } from '@/store/preferences'
 import { showContextMenu } from '../../contextMenu/sideBar'
 import bus from '../../bus'
 import File from './treeFile.vue'
 import { ArrowRight } from '@element-plus/icons-vue'
-import type { TreeFolderNode } from './types'
+import type { TreeFolderNode, TreeFileNode } from './types'
 
 const props = defineProps<{
   folder: TreeFolderNode
@@ -74,6 +75,14 @@ const props = defineProps<{
 }>()
 
 const projectStore = useProjectStore()
+const preferencesStore = usePreferencesStore()
+
+// 开发模式关：非 Markdown 行只藏不删——树数据保留，翻回 ON 立即重现（收起
+// 行不进 rowRegistry，键盘导航天然跳过）。
+const { devMode } = storeToRefs(preferencesStore)
+const visibleFiles = computed<TreeFileNode[]>(() =>
+  devMode.value ? props.folder.files : props.folder.files.filter((f) => f.isMarkdown)
+)
 
 const folderEl = ref<HTMLDivElement | null>(null)
 const renameInput = ref<HTMLInputElement | null>(null)

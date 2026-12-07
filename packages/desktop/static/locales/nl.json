@@ -528,13 +528,15 @@
         "notFound": "Niet gevonden",
         "recheck": "Opnieuw controleren"
       },
+      "devMode": {
+        "title": "Ontwikkelaarsmodus",
+        "description": "Toon alle bestanden in de mappenboom (incl. code), herstel de multitab-balk en open codebestanden standaard bewerkbaar. Kan niet worden uitgeschakeld terwijl er tabbladen met codebestanden open staan."
+      },
       "sidebar": {
         "title": "Zijbalk",
         "wrapTextInToc": "Tekstterugloop in inhoudsopgave",
         "showOpenedFiles": "Geopende bestanden tonen",
         "autoReveal": "Actief bestand tonen in de zijbalk",
-        "showAllFiles": "Show all files in the folder tree (non-Markdown included)",
-        "codeFileEditableByDefault": "Code files editable by default",
         "excludePatterns": "Uitsluitpatronen",
         "excludePatternsNotes": "Uitsluitpatronen (opmerkingen)",
         "fileSortBy": {
@@ -1014,7 +1016,10 @@
     "openAnyway": "Toch openen",
     "driveRootTitle": "Kan map niet openen",
     "driveRootBody": "Een hele schijf kan niet als bestandenlijst worden gebruikt. Selecteer een projectmap erin.",
-    "driveRootWorkspaceBody": "Een hele schijf kan niet als cursuswerkruimte worden gebruikt. Selecteer een map erin."
+    "driveRootWorkspaceBody": "Een hele schijf kan niet als cursuswerkruimte worden gebruikt. Selecteer een map erin.",
+    "devModeBlockedTitle": "Ontwikkelaarsmodus kan niet worden uitgeschakeld",
+    "devModeBlockedMessage": "Er zijn nog {count} tabblad(en) met codebestanden open. Sluit deze eerst handmatig (niet-opgeslagen wijzigingen gaan via de opslagbevestigingsflow) en schakel daarna de ontwikkelaarsmodus uit.",
+    "devModeOpenBlockedBody": "De ontwikkelaarsmodus staat uit, dus codebestanden kunnen niet worden geopend. Schakel de ontwikkelaarsmodus in via Instellingen → Algemeen en probeer het opnieuw."
   },
   "error": {
     "configSchemaViolation": "Configuratieschemaovertreding",

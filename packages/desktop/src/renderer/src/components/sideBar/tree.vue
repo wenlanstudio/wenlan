@@ -58,14 +58,14 @@
           @keypress.enter="handleInputEnter"
         >
         <file
-          v-for="file of projectTree.files"
+          v-for="file of visibleRootFiles"
           :key="file.id"
           :file="file"
           :depth="depth"
         />
         <div
           v-if="
-            projectTree.files.length === 0 &&
+            visibleRootFiles.length === 0 &&
               projectTree.folders.length === 0 &&
               createCacheDirname !== projectTree.pathname
           "
@@ -171,6 +171,15 @@ const createCacheDirname = computed<string | undefined>(() => {
   const cache = createCache.value as { dirname?: string }
   return cache.dirname
 })
+
+// 开发模式关：根级非 Markdown 行只藏不删（与 treeFolder 同款；数据保留在
+// store，翻回 ON 立即重现）。
+const { devMode } = storeToRefs(preferencesStore)
+const visibleRootFiles = computed(() =>
+  devMode.value
+    ? props.projectTree?.files ?? []
+    : (props.projectTree?.files ?? []).filter((f) => f.isMarkdown)
+)
 
 // Methods
 const openFolder = (): void => {

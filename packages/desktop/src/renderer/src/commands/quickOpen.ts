@@ -16,7 +16,15 @@ interface QuickOpenSubcommand {
 interface FolderState {
   projectTree: { pathname: string } | null
 }
-type RootState = { editor: EditorState; project: FolderState; [key: string]: unknown }
+interface PreferencesState {
+  devMode: boolean
+}
+type RootState = {
+  editor: EditorState
+  project: FolderState
+  preferences: PreferencesState
+  [key: string]: unknown
+}
 
 type CancelFn = (() => void) | null
 
@@ -30,6 +38,7 @@ class QuickOpenCommand {
   subcommandSelectedIndex: number
   private _editorState: EditorState
   private _folderState: FolderState
+  private _preferences: PreferencesState
   private _directorySearcher: FileSearcher
   private _cancelFn: CancelFn
 
@@ -45,6 +54,7 @@ class QuickOpenCommand {
     // Reference to folder and editor and project state.
     this._editorState = rootState.editor
     this._folderState = rootState.project
+    this._preferences = rootState.preferences
 
     this._directorySearcher = new FileSearcher()
     this._cancelFn = null
@@ -208,6 +218,17 @@ class QuickOpenCommand {
     const inclusions: string[] = []
     for (let i = 0; i < window.fileUtils.MARKDOWN_INCLUSIONS.length; ++i) {
       inclusions[i] = `*${query}` + window.fileUtils.MARKDOWN_INCLUSIONS[i]
+    }
+    // 开发模式：默认枚举也放行代码/文本文件（与目录树同一开关口径）；与
+    // MARKDOWN_INCLUSIONS 重叠的扩展名（txt/csv 等）去重。
+    if (this._preferences.devMode) {
+      const covered = new Set(window.fileUtils.MARKDOWN_INCLUSIONS)
+      for (const ext of window.fileUtils.CODE_FILE_EXTENSIONS) {
+        const glob = `*.${ext}`
+        if (!covered.has(glob)) {
+          inclusions.push(`*${query}` + glob)
+        }
+      }
     }
     return inclusions
   }

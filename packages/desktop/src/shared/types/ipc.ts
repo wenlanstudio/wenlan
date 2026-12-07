@@ -552,6 +552,9 @@ export interface IpcMainEventChannels {
   'mt::new-untitled-tab': [selected?: boolean, markdown?: string]
   'mt::sidebar::new-file-in-project': [templateKind: string]
   'mt::open-directory': [directoryPath: string, options?: { activateTab?: boolean }]
+  // devMode 中途开启：主进程强制重扫当前根（unwatch+watch 全新 bulk 扫描后，
+  // 渲染层整树重建——不抢侧栏开关与 tab 焦点）。
+  'mt::rescan-project-tree': [directoryPath: string]
   'mt::open-new-tab': [
     markdownDocument: MarkdownDocument | null,
     options?: TabOptions,

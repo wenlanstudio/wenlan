@@ -528,13 +528,15 @@
         "notFound": "見つかりません",
         "recheck": "再検出"
       },
+      "devMode": {
+        "title": "開発モード",
+        "description": "フォルダーツリーにすべてのファイル（コードを含む）を表示し、マルチタブバーを復活させ、コードファイルを既定で編集可能にして開きます。コードファイルのタブが開いている間はオフにできません。"
+      },
       "sidebar": {
         "title": "サイドバー",
         "wrapTextInToc": "目次でテキストを折り返し",
         "showOpenedFiles": "開いているファイルを表示",
         "autoReveal": "サイドバーで現在のファイルを表示",
-        "showAllFiles": "Show all files in the folder tree (non-Markdown included)",
-        "codeFileEditableByDefault": "Code files editable by default",
         "excludePatterns": "除外パターン",
         "excludePatternsNotes": "除外パターンの注意事項",
         "fileSortBy": {
@@ -1014,7 +1016,10 @@
     "openAnyway": "それでも開く",
     "driveRootTitle": "フォルダーを開けません",
     "driveRootBody": "ドライブ全体をファイル一覧として使用することはできません。その中からプロジェクトフォルダーを選択してください。",
-    "driveRootWorkspaceBody": "ドライブ全体をコースの作業領域として使用することはできません。その中からフォルダーを選択してください。"
+    "driveRootWorkspaceBody": "ドライブ全体をコースの作業領域として使用することはできません。その中からフォルダーを選択してください。",
+    "devModeBlockedTitle": "開発モードをオフにできません",
+    "devModeBlockedMessage": "コードファイルのタブが {count} 枚開いています。先に手動で閉じ（未保存の変更は保存確認フローに入ります）、その後で開発モードをオフにしてください。",
+    "devModeOpenBlockedBody": "開発モードがオフのため、コードファイルを開けません。設定 → 一般で開発モードを有効にしてから、再試行してください。"
   },
   "error": {
     "configSchemaViolation": "設定スキーマ違反",

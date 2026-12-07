@@ -53,6 +53,11 @@
     "type": "boolean",
     "default": false
   },
+  "devMode": {
+    "description": "General--Developer mode master switch: show non-markdown files in the folder tree, restore the multi-tab bar, and open code files editable by default. Turning it off is blocked while code-file tabs are open.",
+    "type": "boolean",
+    "default": false
+  },
   "wordWrapInToc": {
     "description": "General--Whether to enable word wrap in TOC.",
     "type": "boolean",

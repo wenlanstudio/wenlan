@@ -97,6 +97,21 @@
     <compound>
       <template #head>
         <h6 class="title">
+          {{ t('preferences.general.devMode.title') }}
+        </h6>
+      </template>
+      <template #children>
+        <bool
+          :description="t('preferences.general.devMode.description')"
+          :bool="devMode"
+          :on-change="(value) => onSelectChange('devMode', value)"
+        />
+      </template>
+    </compound>
+
+    <compound>
+      <template #head>
+        <h6 class="title">
           {{ t('preferences.general.sidebar.title') }}
         </h6>
       </template>
@@ -110,16 +125,6 @@
           :description="t('preferences.general.sidebar.autoReveal')"
           :bool="autoRevealInSidebar"
           :on-change="(value) => onSelectChange('autoRevealInSidebar', value)"
-        />
-        <bool
-          :description="t('preferences.general.sidebar.showAllFiles')"
-          :bool="treeShowAllFiles"
-          :on-change="(value) => onSelectChange('treeShowAllFiles', value)"
-        />
-        <bool
-          :description="t('preferences.general.sidebar.codeFileEditableByDefault')"
-          :bool="codeFileEditableByDefault"
-          :on-change="(value) => onSelectChange('codeFileEditableByDefault', value)"
         />
 
         <text-box
@@ -293,8 +298,7 @@ const {
   hideScrollbar,
   interfaceMode,
   menuBarAutoHide,
-  treeShowAllFiles,
-  codeFileEditableByDefault,
+  devMode,
   wordWrapInToc,
   fileSortBy,
   fileSortOrder,

@@ -92,9 +92,9 @@ const editorView = shallowRef<EditorView | null>(null)
 const tabId = ref<string | null>(null)
 let disposed = false
 
-// 只读为默认（防误改物化文件）；「编辑器」偏好 codeFileEditableByDefault 兜底首选态。
-// 刀5 偏好 codeFileEditableByDefault 落地后改读偏好；当前先以只读为默认。
-const isEditable = ref<boolean>((preferencesStore as unknown as { codeFileEditableByDefault?: boolean }).codeFileEditableByDefault === true)
+// 只读为默认（防误改物化文件）；开发模式开时代码文件默认可编辑
+// （吸收原 codeFileEditableByDefault 语义）。🔒/✏️ 仍可逐 tab 切换。
+const isEditable = ref<boolean>(preferencesStore.devMode === true)
 
 // ── ▶ 执行（mdcode2run 单文件轨）────────────────────────────────
 // 仅已注册执行族显示 ▶（与讲义内 ▶ 同口径）。运行前若未保存先保存——

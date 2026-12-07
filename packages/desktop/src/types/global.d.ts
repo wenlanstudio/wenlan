@@ -197,6 +197,7 @@ declare global {
     isSamePathSync(a: string, b: string, isNormalized?: boolean): boolean
     isImageFile(p: string): Promise<boolean>
     MARKDOWN_INCLUSIONS: string[]
+    CODE_FILE_EXTENSIONS: readonly string[]
   }
 
   interface PathAPI {

@@ -35,8 +35,8 @@ export interface PreferencesState {
   interfaceMode: InterfaceMode
   /** Normal mode only: hide the in-app menu bar until the pointer enters its area. */
   menuBarAutoHide: boolean
-  treeShowAllFiles: boolean
-  codeFileEditableByDefault: boolean
+  /** 开发模式总开关：非 md 文件进目录树 + 多标签页 + 代码文件默认可编辑。 */
+  devMode: boolean
   wordWrapInToc: boolean
   fileSortBy: FileSortBy | string
   fileSortOrder: FileSortOrder | string
@@ -173,8 +173,7 @@ export const usePreferencesStore = defineStore('preferences', {
     interfaceMode: 'normal',
     // 常规模式的菜单栏默认常显；开启后悬停标题栏左侧菜单区才展开。
     menuBarAutoHide: false,
-    treeShowAllFiles: false,
-    codeFileEditableByDefault: false,
+    devMode: false,
     wordWrapInToc: false,
     // 与文件系统默认一致：按名称自然序（文件夹恒在前，treeCtrl 结构保证）。
     fileSortBy: 'title',

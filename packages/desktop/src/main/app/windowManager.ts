@@ -305,6 +305,21 @@ class WindowManager extends TypedEmitter<WindowManagerEvents> {
     return buf
   }
 
+  /**
+   * devMode OFF 闸门数据源：所有编辑窗当前打开的代码文件标签总数（含未保存）。
+   * 按 pathname 扩展名判定，与 EditorWindow._doOpenTab 的 kind 打标同源
+   * （untitled tab 无 pathname、不在 _openedFiles，天然不计）。
+   */
+  countOpenCodeFileTabs(): number {
+    let count = 0
+    for (const win of this._windows.values()) {
+      if (win.type === WindowType.EDITOR) {
+        count += (win as EditorWindow).getOpenCodeFiles().length
+      }
+    }
+    return count
+  }
+
   get windows(): Map<number, BaseWindow> {
     return this._windows
   }
@@ -366,6 +381,16 @@ class WindowManager extends TypedEmitter<WindowManagerEvents> {
   // --- private --------------------------------
 
   private _listenForIpcMain(): void {
+    // devMode 开启跳变（preferences 发出）：所有编辑窗对当前根强制重扫，
+    // 让 OFF 期间启动的树把非 md 文件补进来。
+    ipcMain.on('dev-mode-enabled', () => {
+      for (const win of this._windows.values()) {
+        if (win.type === WindowType.EDITOR) {
+          ;(win as EditorWindow).rescanRootDirectoryForDevMode()
+        }
+      }
+    })
+
     // HACK: Don't use this event! Please see #1034 and #1035
     ipcMain.on('mt::window-add-file-path', (e, filePath: string) => {
       const win = BrowserWindow.fromWebContents(e.sender)

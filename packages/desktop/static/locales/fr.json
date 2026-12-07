@@ -528,13 +528,15 @@
         "notFound": "Introuvable",
         "recheck": "Revérifier"
       },
+      "devMode": {
+        "title": "Mode développeur",
+        "description": "Afficher tous les fichiers dans l'arborescence (code inclus), restaurer la barre d'onglets multiple et ouvrir les fichiers de code éditables par défaut. Impossible à désactiver tant que des onglets de fichiers de code sont ouverts."
+      },
       "sidebar": {
         "title": "Barre latérale",
         "wrapTextInToc": "Retour à la ligne dans la table des matières",
         "showOpenedFiles": "Afficher les fichiers ouverts",
         "autoReveal": "Afficher le fichier actif dans la barre latérale",
-        "showAllFiles": "Show all files in the folder tree (non-Markdown included)",
-        "codeFileEditableByDefault": "Code files editable by default",
         "excludePatterns": "Motifs d'exclusion",
         "excludePatternsNotes": "Notes sur les motifs d'exclusion",
         "fileSortBy": {
@@ -1014,7 +1016,10 @@
     "openAnyway": "Ouvrir quand même",
     "driveRootTitle": "Impossible d’ouvrir le dossier",
     "driveRootBody": "Un disque entier ne peut pas servir de liste de fichiers. Veuillez sélectionner un dossier de projet à l’intérieur.",
-    "driveRootWorkspaceBody": "Un disque entier ne peut pas servir d’espace de travail de cours. Veuillez sélectionner un dossier à l’intérieur."
+    "driveRootWorkspaceBody": "Un disque entier ne peut pas servir d’espace de travail de cours. Veuillez sélectionner un dossier à l’intérieur.",
+    "devModeBlockedTitle": "Impossible de désactiver le mode développeur",
+    "devModeBlockedMessage": "{count} onglet(s) de fichiers de code sont encore ouverts. Fermez-les d'abord manuellement (les modifications non enregistrées passent par la confirmation d'enregistrement), puis désactivez le mode développeur.",
+    "devModeOpenBlockedBody": "Le mode développeur est désactivé, les fichiers de code ne peuvent pas être ouverts. Activez le mode développeur dans Paramètres → Général et réessayez."
   },
   "error": {
     "configSchemaViolation": "Violation du schéma de configuration",

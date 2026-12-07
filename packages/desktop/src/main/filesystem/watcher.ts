@@ -79,7 +79,7 @@ const add = async(
     data?: Awaited<ReturnType<typeof loadMarkdownFile>>
   } = await fileMetaOf(pathname)
   if (hasCodeFileExtension(pathname)) {
-    // 代码文件（treeShowAllFiles 放行）：同样以纯文本带上内容——渲染层 loadChange
+    // 代码文件（开发模式放行）：同样以纯文本带上内容——渲染层 loadChange
     // 按 data.markdown 重建 tab，缺 data 会在磁盘改动/新建时崩。
     try {
       file.data = await loadMarkdownFile(
@@ -115,6 +115,13 @@ const add = async(
         return
       }
     }
+    win.webContents.send(EVENT_NAME[type], {
+      type: 'add',
+      change: file
+    })
+  } else if (file.data) {
+    // 开发模式下运行期新建的代码文件也要进树：内容已在上方加载。缺 data 的
+    // 事件（读取瞬间文件已被删）静默跳过，否则渲染层 loadChange 会崩。
     win.webContents.send(EVENT_NAME[type], {
       type: 'add',
       change: file
@@ -281,9 +288,9 @@ class Watcher {
         if (fileInfo.isDirectory()) {
           return false
         }
-        // 「显示全部文件」开：非 Markdown 文件也进文件树（node_modules/.wenlan 等
+        // 开发模式开：非 Markdown 文件也进文件树（node_modules/.wenlan 等
         // 卫生排除不受影响）。默认关，保持仅 Markdown 的历史行为。
-        const showAll = this._preferences.getItem<boolean>('treeShowAllFiles')
+        const showAll = this._preferences.getItem<boolean>('devMode')
         if (showAll) {
           return false
         }
@@ -362,8 +369,8 @@ class Watcher {
           // Metadata only — no full-content read during the bulk scan.
           try {
             const meta = await fileMetaOf(pathname)
-            // 「显示全部文件」开：非 Markdown 也按纯元数据入批（不读内容，成本与 md 相同）。
-            if (meta.isMarkdown || this._preferences.getItem<boolean>('treeShowAllFiles')) {
+            // 开发模式开：非 Markdown 也按纯元数据入批（不读内容，成本与 md 相同）。
+            if (meta.isMarkdown || this._preferences.getItem<boolean>('devMode')) {
               queueBatch({ type: 'add', change: meta })
             }
           } catch {

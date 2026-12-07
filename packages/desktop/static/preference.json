@@ -18,7 +18,7 @@
   "projectsRoot": "",
   "lastOpenedFolder": "",
   "aiAutoSpec": false,
-  "treeShowAllFiles": false,
+  "devMode": false,
   "treePathExcludePatterns": [
     "**/node_modules/**",
     "**/.git/**",
@@ -101,6 +101,5 @@
   "searchIncludeHidden": false,
   "searchNoIgnore": false,
   "searchFollowSymlinks": true,
-  "watcherUsePolling": false,
-  "codeFileEditableByDefault": false
+  "watcherUsePolling": false
 }

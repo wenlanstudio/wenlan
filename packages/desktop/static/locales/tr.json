@@ -528,13 +528,15 @@
         "notFound": "Bulunamadı",
         "recheck": "Yeniden Denetle"
       },
+      "devMode": {
+        "title": "Geliştirici modu",
+        "description": "Klasör ağacında tüm dosyaları göster (kod dahil), çoklu sekmeli çubuğu geri yükle ve kod dosyalarını varsayılan olarak düzenlenebilir aç. Kod dosyası sekmeleri açıkken kapatılamaz."
+      },
       "sidebar": {
         "title": "Kenar Çubuğu",
         "wrapTextInToc": "İçindekilerde metni kaydır",
         "showOpenedFiles": "Açık dosyaları göster",
         "autoReveal": "Etkin dosyayı kenar çubuğunda göster",
-        "showAllFiles": "Show all files in the folder tree (non-Markdown included)",
-        "codeFileEditableByDefault": "Code files editable by default",
         "excludePatterns": "Hariç tutma desenleri",
         "excludePatternsNotes": "Hariç tutma desenleri (Notlar)",
         "fileSortBy": {
@@ -1014,7 +1016,10 @@
     "openAnyway": "Yine de aç",
     "driveRootTitle": "Klasör açılamıyor",
     "driveRootBody": "Tüm bir sürücü dosya listesi olarak kullanılamaz. İçinde bir proje klasörü seçin.",
-    "driveRootWorkspaceBody": "Tüm bir sürücü kurs çalışma alanı olarak kullanılamaz. İçinde bir klasör seçin."
+    "driveRootWorkspaceBody": "Tüm bir sürücü kurs çalışma alanı olarak kullanılamaz. İçinde bir klasör seçin.",
+    "devModeBlockedTitle": "Geliştirici modu kapatılamıyor",
+    "devModeBlockedMessage": "Hâlâ {count} kod dosyası sekmesi açık. Önce bunları elle kapatın (kaydedilmemiş değişiklikler kayıt onay akışından geçer), sonra geliştirici modunu kapatın.",
+    "devModeOpenBlockedBody": "Geliştirici modu kapalı, bu nedenle kod dosyaları açılamıyor. Ayarlar → Genel bölümünden geliştirici modunu etkinleştirin ve tekrar deneyin."
   },
   "error": {
     "configSchemaViolation": "Yapılandırma şeması ihlali",

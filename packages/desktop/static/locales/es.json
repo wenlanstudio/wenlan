@@ -528,13 +528,15 @@
         "notFound": "No encontrado",
         "recheck": "Volver a comprobar"
       },
+      "devMode": {
+        "title": "Modo desarrollador",
+        "description": "Mostrar todos los archivos en el árbol de carpetas (incluido el código), restaurar la barra de pestañas múltiples y abrir archivos de código editables de forma predeterminada. No se puede desactivar mientras haya pestañas de archivos de código abiertas."
+      },
       "sidebar": {
         "title": "Barra Lateral",
         "wrapTextInToc": "Ajustar texto en tabla de contenidos",
         "showOpenedFiles": "Mostrar archivos abiertos",
         "autoReveal": "Mostrar el archivo activo en la barra lateral",
-        "showAllFiles": "Show all files in the folder tree (non-Markdown included)",
-        "codeFileEditableByDefault": "Code files editable by default",
         "excludePatterns": "Patrones de exclusión",
         "excludePatternsNotes": "Patrones de exclusión (Notas)",
         "fileSortBy": {
@@ -1014,7 +1016,10 @@
     "openAnyway": "Abrir de todos modos",
     "driveRootTitle": "No se puede abrir la carpeta",
     "driveRootBody": "No se puede usar una unidad completa como lista de archivos. Seleccione una carpeta de proyecto en su interior.",
-    "driveRootWorkspaceBody": "No se puede usar una unidad completa como espacio de trabajo del curso. Seleccione una carpeta en su interior."
+    "driveRootWorkspaceBody": "No se puede usar una unidad completa como espacio de trabajo del curso. Seleccione una carpeta en su interior.",
+    "devModeBlockedTitle": "No se puede desactivar el modo desarrollador",
+    "devModeBlockedMessage": "Todavía hay {count} pestaña(s) de archivos de código abierta(s). Ciérrelas manualmente primero (los cambios sin guardar pasan por el flujo de confirmación de guardado) y luego desactive el modo desarrollador.",
+    "devModeOpenBlockedBody": "El modo desarrollador está desactivado, por lo que no se pueden abrir archivos de código. Active el modo desarrollador en Configuración → General e inténtelo de nuevo."
   },
   "error": {
     "configSchemaViolation": "Violación del esquema de configuración",

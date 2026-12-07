@@ -528,13 +528,15 @@
         "notFound": "Não encontrado",
         "recheck": "Verificar novamente"
       },
+      "devMode": {
+        "title": "Modo de programador",
+        "description": "Mostrar todos os ficheiros na árvore de pastas (incluindo código), restaurar a barra de separadores múltiplos e abrir ficheiros de código editáveis por predefinição. Não pode ser desativado enquanto houver separadores de ficheiros de código abertos."
+      },
       "sidebar": {
         "title": "Barra Lateral",
         "wrapTextInToc": "Quebrar texto no índice",
         "showOpenedFiles": "Mostrar arquivos abertos",
         "autoReveal": "Mostrar o arquivo ativo na barra lateral",
-        "showAllFiles": "Show all files in the folder tree (non-Markdown included)",
-        "codeFileEditableByDefault": "Code files editable by default",
         "excludePatterns": "Padrões de exclusão",
         "excludePatternsNotes": "Padrões de exclusão (Notas)",
         "fileSortBy": {
@@ -1014,7 +1016,10 @@
     "openAnyway": "Abrir mesmo assim",
     "driveRootTitle": "Não é possível abrir a pasta",
     "driveRootBody": "Não é possível usar uma unidade inteira como lista de arquivos. Selecione uma pasta de projeto dentro dela.",
-    "driveRootWorkspaceBody": "Não é possível usar uma unidade inteira como espaço de trabalho do curso. Selecione uma pasta dentro dela."
+    "driveRootWorkspaceBody": "Não é possível usar uma unidade inteira como espaço de trabalho do curso. Selecione uma pasta dentro dela.",
+    "devModeBlockedTitle": "Não é possível desativar o modo de programador",
+    "devModeBlockedMessage": "Ainda há {count} separador(es) de ficheiros de código abertos. Feche-os manualmente primeiro (as alterações não guardadas passam pelo fluxo de confirmação de gravação) e depois desative o modo de programador.",
+    "devModeOpenBlockedBody": "O modo de programador está desativado, pelo que não é possível abrir ficheiros de código. Ative o modo de programador em Definições → Geral e tente novamente."
   },
   "error": {
     "configSchemaViolation": "Violação do esquema de configuração",

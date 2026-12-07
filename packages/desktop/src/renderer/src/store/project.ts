@@ -270,6 +270,15 @@ export const useProjectStore = defineStore('project', () => {
         })
       }
     )
+    // devMode 中途开启后的主进程强制重扫：全新 bulk 扫描按新偏好过滤，
+    // 渲染层整树重建（保留当前根模式；不抢侧栏开关与 tab 焦点）。
+    window.electron.ipcRenderer.on('mt::rescan-project-tree', (_e, pathname: string) => {
+      OPEN_PROJECT(String(pathname), {
+        scheduleBufferUpdate: false,
+        activateTab: false,
+        mode: projectRootMode.value
+      })
+    })
   }
 
   function LISTEN_FOR_UPDATE_PROJECT(): void {

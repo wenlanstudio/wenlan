@@ -1,11 +1,12 @@
 import fs from 'fs'
 import path from 'path'
 import Store, { type Schema } from 'electron-store'
-import { BrowserWindow, ipcMain, nativeTheme } from 'electron'
+import { BrowserWindow, dialog, ipcMain, nativeTheme } from 'electron'
 import log from 'electron-log'
 import { withRequiredTreeExcludes } from 'common/filesystem/paths'
 import { isWindows } from '../config'
 import { hasSameKeys } from '../utils'
+import { t } from '../i18n'
 import { onInternalChannel } from '../utils/internalIpc'
 import { TypedEmitter } from '@shared/types/typedEmitter'
 import type { IUserPreferences } from '@shared/types/preferences'
@@ -27,6 +28,12 @@ class Preference extends TypedEmitter<PreferenceEvents> {
   public readonly hasPreferencesFile: boolean
   public readonly store: Store<IUserPreferences>
   public readonly staticPath: string
+
+  /**
+   * devMode OFF 闸门（DI 注入，避免与窗口管理器循环依赖）：返回当前打开的
+   * 代码文件标签数（0 = 无）。null = 守卫未装配（早期启动），放行。
+   */
+  private _devModeOffGuard: (() => number) | null = null
 
   /**
    * @param paths The path instance.
@@ -112,6 +119,22 @@ class Preference extends TypedEmitter<PreferenceEvents> {
         }
       }
 
+      // devMode 前身键一次性收编：treeShowAllFiles/codeFileEditableByDefault 只在
+      // 未发布的开发构建里存在过，故用每次启动的增量修补（同上 exclude 合并先例）
+      // 而非版本门控迁移——dev 机的 projectVersion 不动，版本迁移永不重跑，旧键
+      // 会被下方 hasSameKeys 清理先行删掉、值丢失。有任一为 true 则继承为 devMode，
+      // 旧键随后被 hasSameKeys 正常移除。幂等：旧键清理后此分支不再命中。
+      const legacyShowAll = this.store.get('treeShowAllFiles')
+      const legacyEditable = this.store.get('codeFileEditableByDefault')
+      if (typeof legacyShowAll !== 'undefined' || typeof legacyEditable !== 'undefined') {
+        if (legacyShowAll === true || legacyEditable === true) {
+          this.store.set('devMode', true)
+        }
+        if (typeof legacyShowAll !== 'undefined') this.store.delete('treeShowAllFiles')
+        if (typeof legacyEditable !== 'undefined') this.store.delete('codeFileEditableByDefault')
+        log.info('Preferences: migrated legacy code-file prefs into devMode')
+      }
+
       // Because `this.getAll()` will return a plainObject, so we can not use `hasOwnProperty` method
       // const plainObject = () => Object.create(null)
       const userSetting = this.getAll() as Record<string, unknown>
@@ -155,28 +178,65 @@ class Preference extends TypedEmitter<PreferenceEvents> {
   }
 
   setItem(key: string, value: unknown): void {
+    // 开发模式 false→true 跳变：额外发内部事件，让各编辑窗对已打开的根目录
+    // 重扫（OFF 期间启动的树不含非 md 文件，中途开启需一次全新扫描才可见）。
+    const devModeTurnedOn = key === 'devMode' && value === true && this.store.get('devMode') !== true
     this.store.set(key, value)
     ipcMain.emit('broadcast-preferences-changed', { [key]: value })
+    if (devModeTurnedOn) {
+      ipcMain.emit('dev-mode-enabled')
+    }
   }
 
   getItem<T = unknown>(key: string): T {
     return this.store.get(key) as T
   }
 
+  /** 装配 devMode OFF 闸门（app 启动时注入窗口管理器的回调）。 */
+  setDevModeOffGuard(guard: (() => number) | null): void {
+    this._devModeOffGuard = guard
+  }
+
+  /**
+   * devMode true→false 意图守卫：还有打开的代码文件标签时拒绝关闭（用户手动
+   * 关完再关开关），并把 devMode:true 回弹广播出去——设置窗的勾选框绑定自家
+   * store 且跟随 `mt::user-preference` 广播，视觉上会当场弹回 ON。
+   *
+   * @returns 被拦截时返回仍打开的代码文件标签数；放行返回 0（此时 settings
+   * 里的 devMode 键已剔除，其余键照常生效）。
+   */
+  guardDevModeOff(settings: Record<string, unknown>): number {
+    if (settings.devMode !== false || this.getItem<boolean>('devMode') !== true) {
+      return 0
+    }
+    const openCount = this._devModeOffGuard ? this._devModeOffGuard() : 0
+    if (!openCount) {
+      return 0
+    }
+    delete settings.devMode
+    ipcMain.emit('broadcast-preferences-changed', { devMode: true })
+    log.info(`Preferences: devMode off blocked, ${openCount} code-file tab(s) remain`)
+    return openCount
+  }
+
   /**
    * Change multiple setting entries.
    *
    * @param settings A settings object or subset object with key/value entries.
+   * @returns devMode 关闭被闸门拦截时的代码文件标签数（放行为 0）。
    */
-  setItems(settings: Record<string, unknown> | null | undefined): void {
+  setItems(settings: Record<string, unknown> | null | undefined): number {
     if (!settings) {
       log.error('Cannot change settings without entires: object is undefined or null.')
-      return
+      return 0
     }
+
+    const devModeBlockedCount = this.guardDevModeOff(settings)
 
     Object.keys(settings).forEach((key) => {
       this.setItem(key, settings[key])
     })
+    return devModeBlockedCount
   }
 
   getPreferredEol(): 'lf' | 'crlf' {
@@ -203,7 +263,20 @@ class Preference extends TypedEmitter<PreferenceEvents> {
       }
     })
     ipcMain.on('mt::set-user-preference', (e, settings: Record<string, unknown>) => {
-      this.setItems(settings)
+      const devModeBlockedCount = this.setItems(settings)
+      if (devModeBlockedCount > 0) {
+        // 弹窗归发起方窗口（设置窗）；内部通道（菜单/AI）同样被拦但静默。
+        const win = BrowserWindow.fromWebContents(e.sender)
+        if (win) {
+          void dialog.showMessageBox(win, {
+            type: 'warning',
+            buttons: [t('dialog.ok')],
+            defaultId: 0,
+            title: t('dialog.devModeBlockedTitle'),
+            message: t('dialog.devModeBlockedMessage', { count: devModeBlockedCount })
+          })
+        }
+      }
       // Keep the per-window logical zoom in sync so zoomIn/zoomOut compute
       // from the right baseline after the renderer changes zoom via preferences.
       if (typeof settings.zoom === 'number') {
