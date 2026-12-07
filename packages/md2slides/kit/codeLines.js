@@ -24,6 +24,17 @@
 
 const CODE_LINE_CLASS = "code-line"
 
+/**
+ * 文本节点值 → HTML 片段的安全字符。切行产物经 `line.innerHTML` 回解析（行 54），
+ * 文本字符必须转义，否则代码里的 `<` 会被解析器当成标签：`</text>` 恰在
+ * "end tag open" 态撞上重开的 span 标签，整段进 bogus comment 被吞——SVG.md
+ * ```html 围栏实测 `</text>` 只剩 `text>`（2026-12-06）。开标签的裸 `<` 因
+ * "tag open" 态遇非标签名一律回落为文本而侥幸幸存，别赌下一个是哪种。
+ * `&` 最先替换，避免把代码里的字面 `&amp;` 再解码一遍。
+ */
+const escapeHtml = s =>
+  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+
 /** 代码块里取语言标记（`language-x` → x，小写；没有返回 null）。 */
 function langOf(code) {
   const cls = [...(code.classList ?? [])].find(c => c.startsWith("language-"))
@@ -85,7 +96,7 @@ function splitIntoLines(code) {
           buf = ""
           for (const t of opened) buf += t.open
         }
-        buf += parts[i]
+        buf += escapeHtml(parts[i])
       }
       return
     }
