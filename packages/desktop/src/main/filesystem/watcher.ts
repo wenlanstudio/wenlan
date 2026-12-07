@@ -3,7 +3,7 @@ import fsPromises from 'fs/promises'
 import log from 'electron-log'
 import chokidar, { type FSWatcher } from 'chokidar'
 import { exists } from 'common/filesystem'
-import { hasMarkdownExtension, checkPathExcludePattern, isDriveRoot } from 'common/filesystem/paths'
+import { hasCodeFileExtension, hasMarkdownExtension, checkPathExcludePattern, isDriveRoot } from 'common/filesystem/paths'
 import { getUniqueId } from '../utils'
 import { loadMarkdownFile } from '../filesystem/markdown'
 import { isLinux, isOsx } from '../config'
@@ -78,6 +78,21 @@ const add = async(
   const file: FileMeta & {
     data?: Awaited<ReturnType<typeof loadMarkdownFile>>
   } = await fileMetaOf(pathname)
+  if (hasCodeFileExtension(pathname)) {
+    // 代码文件（treeShowAllFiles 放行）：同样以纯文本带上内容——渲染层 loadChange
+    // 按 data.markdown 重建 tab，缺 data 会在磁盘改动/新建时崩。
+    try {
+      file.data = await loadMarkdownFile(
+        pathname,
+        endOfLine,
+        autoGuessEncoding,
+        trimTrailingNewline,
+        autoNormalizeLineEndings
+      )
+    } catch {
+      // File may have been deleted between the event and the stat; ignore.
+    }
+  }
   if (file.isMarkdown) {
     // HACK: But this should be removed completely in #1034/#1035.
     try {
@@ -139,6 +154,26 @@ const change = async(
   }
 
   const isMarkdown = hasMarkdownExtension(pathname)
+  // 此处 type 已收窄为 'file'（dir 看护的是目录节点的 mtime，见上）；已打开的
+  // 代码文件有专属 file watcher（openTab 发 watcher-watch-file，无扩展名守卫）。
+  if (!isMarkdown && hasCodeFileExtension(pathname)) {
+    // 代码文件：内容以纯文本重读，走同一 mt::update-file 契约（data.markdown）——
+    // 渲染层的重载/「已在磁盘修改」横幅逻辑对代码 tab 通用。
+    try {
+      const [data, stats] = await Promise.all([
+        loadMarkdownFile(pathname, endOfLine, autoGuessEncoding, trimTrailingNewline, autoNormalizeLineEndings),
+        fsPromises.stat(pathname)
+      ])
+      const file = { pathname, data, mtimeMs: stats.mtimeMs }
+      win.webContents.send('mt::update-file', {
+        type: 'change',
+        change: file
+      })
+    } catch {
+      // File may have been deleted between the event and the stat; ignore.
+    }
+    return
+  }
   if (isMarkdown) {
     try {
       const [data, stats] = await Promise.all([

@@ -534,6 +534,7 @@
         "showOpenedFiles": "Geopende bestanden tonen",
         "autoReveal": "Actief bestand tonen in de zijbalk",
         "showAllFiles": "Show all files in the folder tree (non-Markdown included)",
+        "codeFileEditableByDefault": "Code files editable by default",
         "excludePatterns": "Uitsluitpatronen",
         "excludePatternsNotes": "Uitsluitpatronen (opmerkingen)",
         "fileSortBy": {

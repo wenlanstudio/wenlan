@@ -116,6 +116,11 @@
           :bool="treeShowAllFiles"
           :on-change="(value) => onSelectChange('treeShowAllFiles', value)"
         />
+        <bool
+          :description="t('preferences.general.sidebar.codeFileEditableByDefault')"
+          :bool="codeFileEditableByDefault"
+          :on-change="(value) => onSelectChange('codeFileEditableByDefault', value)"
+        />
 
         <text-box
           :description="t('preferences.general.sidebar.excludePatterns')"
@@ -289,6 +294,7 @@ const {
   interfaceMode,
   menuBarAutoHide,
   treeShowAllFiles,
+  codeFileEditableByDefault,
   wordWrapInToc,
   fileSortBy,
   fileSortOrder,

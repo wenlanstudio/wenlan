@@ -176,6 +176,21 @@ const hasMarkdownExtension = (filename: string): boolean => {
   return MARKDOWN_EXTENSIONS.some((ext) => filename.toLowerCase().endsWith(`.${ext}`))
 }
 
+// 代码/文本文件（「显示全部文件」开关放行入树，CM6 代码视图打开）。与主进程
+// common/filesystem/paths.ts 的 CODE_FILE_EXTENSIONS 保持一致（渲染层/preload
+// 不能引 common 模块——会拖进 node fs，故本地副本；deckPane 的 isHtmlSlidePath 同款先例）。
+const CODE_FILE_EXTENSIONS = [
+  'py', 'js', 'mjs', 'cjs', 'ts', 'tsx', 'jsx', 'json', 'css', 'scss', 'less',
+  'java', 'kt', 'c', 'h', 'cpp', 'hpp', 'cs', 'go', 'rs', 'rb', 'php', 'sh',
+  'bat', 'ps1', 'sql', 'xml', 'yml', 'yaml', 'toml', 'ini', 'cfg', 'csv',
+  'tsv', 'txt', 'log', 'env', 'ipynb', 'vue', 'gradle', 'properties'
+] as const
+
+const hasCodeFileExtension = (filename: string): boolean => {
+  if (!filename || typeof filename !== 'string') return false
+  return CODE_FILE_EXTENSIONS.some((ext) => filename.toLowerCase().endsWith(`.${ext}`))
+}
+
 const isChildOfDirectory = (dir: string, child: string): boolean => {
   if (!dir || !child) return false
   const relative = pathe.relative(dir, child)
@@ -220,6 +235,7 @@ const fileUtilsAPI = {
   // Pure-string predicates — synchronous, no IPC for the common case.
   isChildOfDirectory,
   hasMarkdownExtension,
+  hasCodeFileExtension,
   isSamePathSync,
   // isImageFile needs an fs.statSync; keep it async via IPC.
   isImageFile: (p: string) => invoke('mt::paths::is-image', p),
@@ -365,6 +381,8 @@ const mdcode2runAPI = {
     compileOnly?: boolean
     mavenHome?: string
   }) => invoke('mt::mdcode2run::run-document', opts),
+  // 代码文件 tab ▶：单文件执行（main 读文件合成单围栏走既有引擎链路）。
+  runFile: (opts: { path: string }) => invoke('mt::mdcode2run::run-file', opts),
   resetSession: (opts: { docPath: string; md: string; line: number }) =>
     invoke('mt::mdcode2run::reset-session', opts),
   journal: (opts: { docPath: string }) =>

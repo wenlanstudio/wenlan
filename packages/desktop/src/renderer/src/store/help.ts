@@ -17,6 +17,7 @@ export type IDocumentState = IFileState
 export type { IFileState }
 
 const defaultFileStateWithoutId = {
+  kind: 'md',
   isSaved: true,
   pathname: '',
   filename: 'Untitled-1',
@@ -82,6 +83,7 @@ const documentStateKeys = [
   'pathname',
   'filename',
   'markdown',
+  'kind',
   'encoding',
   'lineEnding',
   'trimTrailingNewline',

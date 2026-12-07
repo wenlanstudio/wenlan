@@ -534,6 +534,7 @@
         "showOpenedFiles": "열린 파일 표시",
         "autoReveal": "사이드바에서 활성 파일 표시",
         "showAllFiles": "Show all files in the folder tree (non-Markdown included)",
+        "codeFileEditableByDefault": "Code files editable by default",
         "excludePatterns": "제외 패턴",
         "excludePatternsNotes": "제외 패턴 (참고)",
         "fileSortBy": {

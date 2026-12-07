@@ -201,7 +201,7 @@ class QuickOpenCommand {
 
   _getInclusions = (query: string): string[] => {
     // NOTE: This will fail on `foo.m` because we search for `foo.m.md`.
-    if (window.fileUtils.hasMarkdownExtension(query)) {
+    if (window.fileUtils.hasMarkdownExtension(query) || window.fileUtils.hasCodeFileExtension(query)) {
       return [`*${query}`]
     }
 

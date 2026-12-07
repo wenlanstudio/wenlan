@@ -119,6 +119,62 @@ export const hasHtmlSlideExtension = (filename: string): boolean => {
   return HTML_SLIDE_EXTENSIONS.some((ext) => filename.toLowerCase().endsWith(`.${ext}`))
 }
 
+// 代码/文本源文件（「显示全部文件」开关的落点）：讲义配套的 .py/.json 等以
+// CM6 代码视图打开（只读默认，可解锁编辑）。不含 md（已有专门处理）与
+// html/htm（归 HTML 放映稿）；.ipynb 首期按普通 JSON 文本诚实呈现。
+export const CODE_FILE_EXTENSIONS: readonly string[] = Object.freeze([
+  'py',
+  'js',
+  'mjs',
+  'cjs',
+  'ts',
+  'tsx',
+  'jsx',
+  'json',
+  'css',
+  'scss',
+  'less',
+  'java',
+  'kt',
+  'c',
+  'h',
+  'cpp',
+  'hpp',
+  'cs',
+  'go',
+  'rs',
+  'rb',
+  'php',
+  'sh',
+  'bat',
+  'ps1',
+  'sql',
+  'xml',
+  'yml',
+  'yaml',
+  'toml',
+  'ini',
+  'cfg',
+  'csv',
+  'tsv',
+  'txt',
+  'log',
+  'env',
+  'ipynb',
+  'vue',
+  'gradle',
+  'properties'
+])
+
+/**
+ * Returns true if the filename matches one of the code/text file extensions.
+ * 判定顺序约定：md > html-slide > code（互斥清单已各自排除彼此）。
+ */
+export const hasCodeFileExtension = (filename: string): boolean => {
+  if (!filename || typeof filename !== 'string') return false
+  return CODE_FILE_EXTENSIONS.some((ext) => filename.toLowerCase().endsWith(`.${ext}`))
+}
+
 /**
  * Returns true if the path is an image file.
  */

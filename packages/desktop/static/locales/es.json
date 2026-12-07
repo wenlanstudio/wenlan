@@ -534,6 +534,7 @@
         "showOpenedFiles": "Mostrar archivos abiertos",
         "autoReveal": "Mostrar el archivo activo en la barra lateral",
         "showAllFiles": "Show all files in the folder tree (non-Markdown included)",
+        "codeFileEditableByDefault": "Code files editable by default",
         "excludePatterns": "Patrones de exclusión",
         "excludePatternsNotes": "Patrones de exclusión (Notas)",
         "fileSortBy": {

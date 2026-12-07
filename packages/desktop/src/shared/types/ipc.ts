@@ -208,6 +208,11 @@ export interface IpcInvokeChannels {
     args: [opts: { docPath: string; md: string; line: number; lineOffset?: number; replay?: boolean; timeout?: number; src?: 'run' | 'replay' | 'trace' | 'present' }]
     ret: Md2rRunResult
   }
+  // 代码文件 tab 的 ▶：main 读文件内容合成单围栏走既有引擎链路。
+  'mt::mdcode2run::run-file': {
+    args: [opts: { path: string }]
+    ret: Md2rRunResult
+  }
   // ⟳ 销毁第 line 行所在块的章会话（下次运行重建）。
   'mt::mdcode2run::reset-session': {
     args: [opts: { docPath: string; md: string; line: number }]

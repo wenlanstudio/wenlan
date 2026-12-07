@@ -18,6 +18,7 @@
  */
 
 import { app, ipcMain, webContents, type IpcMainInvokeEvent } from 'electron'
+import * as fsPromises from 'node:fs/promises'
 
 import type {
   Md2rChapterInfo,
@@ -137,6 +138,49 @@ const runHandler = async(
   })
   return attachJob(entry, raw)
 }
+
+  // ── 代码文件 tab 的 ▶（mdcode2run 单文件轨）─────────────────────────
+  // 代码文件没有 md 围栏——读文件内容合成一个单语言围栏，走 parse/locate/run
+  // 全既有链路（引擎无感知；docPath=代码文件自身，沙箱工作目录同款隔离）。
+  // 扩展名→围栏语言：仅已注册族（与讲义内 ▶ 同口径），未注册族前端不显示 ▶。
+const CODE_FILE_LANGS: Record<string, string> = {
+  py: 'python',
+  java: 'java',
+  sh: 'bash',
+  bash: 'bash',
+  ps1: 'powershell',
+  sql: 'mysql'
+}
+ipcMain.handle('mt::mdcode2run::run-file', async(_event, opts: { path: string }) => {
+  if (!opts || typeof opts.path !== 'string') {
+    return { ok: false, kind: 'none', stdout: '', text: '', error: 'Invalid run-file request' }
+  }
+  const ext = opts.path.slice(opts.path.lastIndexOf('.') + 1).toLowerCase()
+  const lang = CODE_FILE_LANGS[ext]
+  if (!lang) {
+    return { ok: false, kind: 'none', stdout: '', text: '', error: `暂不支持执行 .${ext} 文件` }
+  }
+  let content: string
+  try {
+    content = await fsPromises.readFile(opts.path, 'utf-8')
+  } catch (err) {
+    return { ok: false, kind: 'none', stdout: '', text: '', error: `读取文件失败: ${(err as Error).message}` }
+  }
+  const md = '```' + lang + '\n' + content + '\n```'
+  const { entry } = watchEngine(opts.path, _event.sender.id)
+  const parsed = entry.engine.parse(md)
+  const block = parsed.blocks[0] as { line: number }
+  if (!block) {
+    return { ok: false, kind: 'none', stdout: '', text: '', error: '空文件无可执行内容' }
+  }
+  const ctx = entry.engine.locate(md, { line: block.line })
+  if (!ctx) {
+    return { ok: false, kind: 'none', stdout: '', text: '', error: '定位执行块失败' }
+  }
+  const raw = await entry.engine.run(ctx, { timeout: 120000, src: 'run' })
+  return attachJob(entry, raw)
+})
+
 
 /**
  * 运行整份作业文档（lab:/mr:）：物化 → 校验 → 构建后端 → asserts

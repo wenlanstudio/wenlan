@@ -75,6 +75,8 @@ export interface IFileState {
   // missing entirely. Always a string at runtime now.
   pathname: string
   markdown: string
+  /** 文档种类：'md'=讲义（默认，缺省即 md），'code'=代码/文本文件（CM6 视图）。 */
+  kind?: 'md' | 'code'
   isSaved: boolean
   encoding: FileEncoding
   lineEnding: LineEnding | string

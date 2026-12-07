@@ -534,6 +534,7 @@
         "showOpenedFiles": "顯示已開啟的檔案",
         "autoReveal": "在側邊欄中定位目前檔案",
         "showAllFiles": "在檔案清單中顯示全部檔案（包含非 Markdown 檔案）",
+        "codeFileEditableByDefault": "程式碼檔案預設可編輯（關閉時唯讀，可在分頁內解鎖）",
         "excludePatterns": "排除模式",
         "excludePatternsNotes": "排除模式（備註）",
         "fileSortBy": {

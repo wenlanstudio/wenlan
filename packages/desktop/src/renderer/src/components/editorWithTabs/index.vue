@@ -21,8 +21,15 @@
     >
       <!-- 左 pane 只在有内容时渲染：单选列/放时它若仍占位（height:100%），
            会把全屏 deck-pane 顶出容器折叠区（2026-11-01 真机：白屏无内容）。 -->
+      <!-- 代码文件 tab（kind='code'）：CM6 独占整个编辑区——deck/paper/column
+           等映支投影对代码无意义，全部禁入（v-if 链在 v-else 分支内不受影响）。 -->
+      <code-file
+        v-if="isCodeFile"
+        class="pane pane-left"
+        :markdown="markdown"
+      />
       <div
-        v-if="hasLeftPane"
+        v-else-if="hasLeftPane"
         class="pane pane-left"
       >
         <!-- 分屏左叶也可能落展示支：(列,放) 的左叶是 slide 列表——deck-pane
@@ -74,7 +81,7 @@
            iframe 实例的 view 恒定（deck 侧 player/列表布局二选一），
            slide 与 present 各持一份；投影实例的 columnsLayout 建构期定死。 -->
       <div
-        v-if="isSplit"
+        v-if="isSplit && !isCodeFile"
         class="pane pane-right"
       >
         <deck-pane
@@ -98,7 +105,7 @@
       </div>
       <!-- 全屏映支叶（slide 列表 / present 放映单选时占满编辑区） -->
       <deck-pane
-        v-if="!isSplit && topView === null && (activeLeaf === 'slide' || activeLeaf === 'present')"
+        v-if="!isCodeFile && !isSplit && topView === null && (activeLeaf === 'slide' || activeLeaf === 'present')"
         :key="activeLeaf"
         :leaf="activeLeaf"
         mode="view"
@@ -107,7 +114,7 @@
       <!-- 全屏页叶（A″）：只读真分片预览占满编辑区；活引擎留在收起的
            pane-left 里供养 bus 服务（isPaperFullscreen）。 -->
       <paper-projection
-        v-if="isPaperFullscreen"
+        v-if="isPaperFullscreen && !isCodeFile"
         :markdown="markdown"
       />
     </div>
@@ -129,6 +136,7 @@ import DeckPane from './deckPane.vue'
 import LeafProjection from './leafProjection.vue'
 import PaperProjection from './paperProjection.vue'
 import TabNotifications from './notifications.vue'
+import CodeFile from './codeFile.vue'
 
 const props = defineProps<{
   markdown: string
@@ -155,6 +163,10 @@ watch(
 
 const { zoom } = storeToRefs(usePreferencesStore())
 const editorViewStore = useEditorViewStore()
+// 代码文件 tab（kind='code'）：整个编辑区让位给 CM6 视图（codeFile）。
+import { useEditorStore } from '@/store/editor'
+const editorStore = useEditorStore()
+const isCodeFile = computed(() => editorStore.currentFile?.kind === 'code')
 const { topView, isSplit, leftLeaf, rightLeaf, activeLeaf, editorLens, rightRatio } =
   storeToRefs(editorViewStore)
 // 全屏/独占形态的判据收口在 store（底部执行面板挪到 app.vue 全宽层后，

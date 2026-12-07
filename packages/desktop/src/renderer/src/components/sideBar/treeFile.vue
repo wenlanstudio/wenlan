@@ -70,7 +70,8 @@ const handleFileClick = (event: MouseEvent): void => {
   // A double-click's second click must not re-issue the open request.
   if (event.detail === 2) return
   const { isMarkdown, pathname } = props.file
-  if (!isMarkdown) return
+  // 代码/文本文件（.py/.json…）：CM6 代码视图打开（treeShowAllFiles 开后可见）。
+  if (!isMarkdown && !window.fileUtils.hasCodeFileExtension(pathname)) return
   const openedTab = tabs.value.find((f) => window.fileUtils.isSamePathSync(f.pathname, pathname))
   if (openedTab) {
     if (currentFile.value?.pathname === openedTab.pathname) {
@@ -86,7 +87,7 @@ const handleFileClick = (event: MouseEvent): void => {
 }
 
 const handleFileDblClick = (): void => {
-  if (!props.file.isMarkdown) return
+  if (!props.file.isMarkdown && !window.fileUtils.hasCodeFileExtension(props.file.pathname)) return
   editorStore.FOCUS_FILE(props.file.pathname)
 }
 

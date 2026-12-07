@@ -193,6 +193,7 @@ declare global {
     isExecutable(p: string): Promise<boolean>
     isChildOfDirectory(dir: string, child: string): boolean
     hasMarkdownExtension(filename: string): boolean
+    hasCodeFileExtension(filename: string): boolean
     isSamePathSync(a: string, b: string, isNormalized?: boolean): boolean
     isImageFile(p: string): Promise<boolean>
     MARKDOWN_INCLUSIONS: string[]
@@ -405,6 +406,7 @@ declare global {
         timeoutMs?: number
         compileOnly?: boolean
       }): Promise<Md2rRunReport>
+      runFile(opts: { path: string }): Promise<Md2rRunResult>
       resetSession(opts: { docPath: string; md: string; line: number }): Promise<boolean>
       journal(opts: {
         docPath: string

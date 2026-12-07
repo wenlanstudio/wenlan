@@ -3,7 +3,7 @@ import { app, BrowserWindow, dialog, ipcMain } from 'electron'
 import type { BrowserWindowConstructorOptions } from 'electron'
 import log from 'electron-log'
 import windowStateKeeper from 'electron-window-state'
-import { isChildOfDirectory, isDriveRoot, isSamePathSync } from 'common/filesystem/paths'
+import { hasCodeFileExtension, isChildOfDirectory, isDriveRoot, isSamePathSync } from 'common/filesystem/paths'
 import BaseWindow, { WindowLifecycle, WindowType } from './base'
 import type Accessor from '../app/accessor'
 import { ensureWindowPosition, zoomIn, zoomOut } from './utils'
@@ -585,7 +585,10 @@ class EditorWindow extends BaseWindow {
       appMenu.addRecentlyUsedDocument(pathname)
     }
     if (!_openedFiles!.includes(pathname)) _openedFiles!.push(pathname)
-    browserWindow!.webContents.send('mt::open-new-tab', rawDocument, options, selected)
+    // 主进程按扩展名统一打 kind（单一事实源——树点击/对话框/拖拽/恢复各入口
+    // 都汇到这里，渲染层不自判）。kind 缺省 'md'（createDocumentState 默认）。
+    const kind = hasCodeFileExtension(pathname) ? 'code' : 'md'
+    browserWindow!.webContents.send('mt::open-new-tab', { ...rawDocument, kind }, options, selected)
   }
 
   private _doOpenFilesToOpen(): void {

@@ -357,7 +357,9 @@ export const useEditorStore = defineStore('editor', {
         filename
       } = data
       // Create a new document and update few entires later.
+      const tabForKind = tabs.find((t) => window.fileUtils.isSamePathSync(t.pathname, pathname))
       const newFileState = createDocumentState({
+        kind: tabForKind?.kind ?? 'md',
         markdown,
         filename,
         pathname,
@@ -1506,7 +1508,8 @@ export const useEditorStore = defineStore('editor', {
       const isDirty = history === undefined ? markdown !== oldMarkdown : historyMarksDirty
       if (isDirty) {
         tab.isSaved = false
-        if (pathname && autoSave) {
+        // 代码文件 tab 不进自动保存：只手动 Ctrl+S（物化文件防误改；拍板 12-07）。
+        if (pathname && autoSave && tab.kind !== 'code') {
           const options = getOptionsFromState(tab)
           this.HANDLE_AUTO_SAVE({
             id,
@@ -2096,6 +2099,8 @@ function toSerializableValue<T>(value: T | null | undefined, fallback: T | null 
 }
 
 interface BufferedTabState {
+
+  kind?: 'md' | 'code'
   isPendingCreation?: boolean
   id: string
   pathname: string
@@ -2115,6 +2120,7 @@ interface BufferedTabState {
 const createBufferedTabState = (tab: Partial<IFileState> & { id: string }): BufferedTabState => {
   return {
     id: tab.id,
+    kind: tab.kind ?? 'md',
     pathname: tab.pathname ?? defaultFileState.pathname,
     filename: tab.filename ?? defaultFileState.filename,
     markdown: typeof tab.markdown === 'string' ? tab.markdown : defaultFileState.markdown,
