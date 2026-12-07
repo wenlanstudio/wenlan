@@ -18,6 +18,7 @@
   "projectsRoot": "",
   "lastOpenedFolder": "",
   "aiAutoSpec": false,
+  "treeShowAllFiles": false,
   "treePathExcludePatterns": [
     "**/node_modules/**",
     "**/.git/**",

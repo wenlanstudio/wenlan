@@ -533,6 +533,7 @@
         "wrapTextInToc": "在目录中换行文本",
         "showOpenedFiles": "显示已打开文件",
         "autoReveal": "在侧边栏中定位当前文件",
+        "showAllFiles": "在文件列表中显示全部文件（包含非 Markdown 文件）",
         "excludePatterns": "排除模式",
         "excludePatternsNotes": "排除模式（注释）",
         "fileSortBy": {

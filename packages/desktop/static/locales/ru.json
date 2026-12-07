@@ -533,6 +533,7 @@
         "wrapTextInToc": "Переносить текст в оглавлении",
         "showOpenedFiles": "Показывать открытые файлы",
         "autoReveal": "Показывать активный файл на боковой панели",
+        "showAllFiles": "Show all files in the folder tree (non-Markdown included)",
         "excludePatterns": "Исключающие шаблоны",
         "excludePatternsNotes": "Исключающие шаблоны (примечания)",
         "fileSortBy": {

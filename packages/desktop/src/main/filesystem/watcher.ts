@@ -246,6 +246,12 @@ class Watcher {
         if (fileInfo.isDirectory()) {
           return false
         }
+        // 「显示全部文件」开：非 Markdown 文件也进文件树（node_modules/.wenlan 等
+        // 卫生排除不受影响）。默认关，保持仅 Markdown 的历史行为。
+        const showAll = this._preferences.getItem<boolean>('treeShowAllFiles')
+        if (showAll) {
+          return false
+        }
         return !hasMarkdownExtension(pathname)
       },
       ignoreInitial: type === 'file',
@@ -321,7 +327,10 @@ class Watcher {
           // Metadata only — no full-content read during the bulk scan.
           try {
             const meta = await fileMetaOf(pathname)
-            if (meta.isMarkdown) queueBatch({ type: 'add', change: meta })
+            // 「显示全部文件」开：非 Markdown 也按纯元数据入批（不读内容，成本与 md 相同）。
+            if (meta.isMarkdown || this._preferences.getItem<boolean>('treeShowAllFiles')) {
+              queueBatch({ type: 'add', change: meta })
+            }
           } catch {
             // File vanished between the event and stat; the next scan will see it.
           }

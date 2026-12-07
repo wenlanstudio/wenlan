@@ -111,6 +111,11 @@
           :bool="autoRevealInSidebar"
           :on-change="(value) => onSelectChange('autoRevealInSidebar', value)"
         />
+        <bool
+          :description="t('preferences.general.sidebar.showAllFiles')"
+          :bool="treeShowAllFiles"
+          :on-change="(value) => onSelectChange('treeShowAllFiles', value)"
+        />
 
         <text-box
           :description="t('preferences.general.sidebar.excludePatterns')"
@@ -283,6 +288,7 @@ const {
   hideScrollbar,
   interfaceMode,
   menuBarAutoHide,
+  treeShowAllFiles,
   wordWrapInToc,
   fileSortBy,
   fileSortOrder,

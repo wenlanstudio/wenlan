@@ -533,6 +533,7 @@
         "wrapTextInToc": "Wrap text in table of contents",
         "showOpenedFiles": "Show opened files",
         "autoReveal": "Reveal the active file in the sidebar",
+        "showAllFiles": "Show all files in the folder tree (non-Markdown included)",
         "excludePatterns": "Exclude patterns",
         "excludePatternsNotes": "Exclude patterns (Notes)",
         "fileSortBy": {
