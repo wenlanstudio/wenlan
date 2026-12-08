@@ -84,6 +84,10 @@ export interface IFileState {
    * `isVirtualDocument()`（store/help.ts）。
    */
   virtual?: boolean
+  /** 内存卷对应的服务端发布物编号（草稿上行/判分提交的定位键） */
+  examReleaseId?: number
+  /** 内存卷对应的课堂会话编号（审计/审计日志用） */
+  examSessionId?: string
   isSaved: boolean
   encoding: FileEncoding
   lineEnding: LineEnding | string

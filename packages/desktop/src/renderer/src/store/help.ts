@@ -86,6 +86,8 @@ const documentStateKeys = [
   'markdown',
   'kind',
   'virtual',
+  'examReleaseId',
+  'examSessionId',
   'encoding',
   'lineEnding',
   'trimTrailingNewline',
@@ -151,13 +153,16 @@ export const getVirtualExamFileState = (
   sessionId: string | number,
   materialId: string | number,
   markdown: string,
-  filename: string = '考试卷'
+  filename: string = '考试卷',
+  examReleaseId?: number
 ): IFileState => {
   const state = getBlankFileState([], defaultFileStateWithoutId.encoding.encoding,
     defaultFileStateWithoutId.lineEnding, markdown)
   state.pathname = makeExamUri(sessionId, materialId)
   state.filename = filename
   state.virtual = true
+  state.examReleaseId = examReleaseId
+  state.examSessionId = String(sessionId)
   state.isSaved = true // 内存文档永不走本地保存链
   return state
 }

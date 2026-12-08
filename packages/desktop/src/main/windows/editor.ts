@@ -328,6 +328,8 @@ class EditorWindow extends BaseWindow {
       filename: `考试卷-${sessionId}`,
       markdown,
       virtual: true,
+      examReleaseId: typeof options.releaseId === 'number' ? options.releaseId : undefined,
+      examSessionId: String(sessionId),
       encoding: { encoding: 'utf8', isBom: false },
       lineEnding: 'lf',
       adjustLineEndingOnSave: false,

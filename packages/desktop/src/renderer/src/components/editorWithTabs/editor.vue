@@ -114,8 +114,10 @@ import {
   type IMuyaOptions,
   type IReplaceOption,
   type ISearchOption,
-  type TableActionType
+  type TableActionType,
+  type IQuizAnswerPayload
 } from '@muyajs/core'
+import { saveDraft, submitAnswer, loadDrafts, debounceByQuestion } from '@/node/assessmentBridge'
 import { getMuyaLocale } from '@/util/muyaLocale'
 import { DEFAULT_PLANTUML_SERVER } from '@shared/types/preferences'
 import { buildMuyaViewOptions, resolveCodeFont, resolveEditorFont } from '@/util/muyaViewOptions'
@@ -2196,6 +2198,26 @@ onMounted(() => {
     getPathForFile: (file: File) => window.electron.webUtils.getPathForFile(file)
   }
 
+  // 内存型考试卷（ASSESSMENT-DELIVERY §五/§八）：注入 quiz 卡交互态。
+  // 教师版 currentFile.virtual 为假 → options.quizInteraction 不设置 → 卡片保持展示态。
+  let pendingDraftContext: { releaseId: number; sessionId?: string } | undefined
+  if (currentFile.value?.virtual && currentFile.value.examReleaseId) {
+    const ctx = {
+      releaseId: currentFile.value.examReleaseId,
+      sessionId: currentFile.value.examSessionId
+    }
+    const pushDraft = debounceByQuestion<IQuizAnswerPayload>(600, (payload) => {
+      void saveDraft(ctx, payload)
+    })
+    options.quizInteraction = {
+      onSelect: pushDraft,
+      onSubmit: (payload) => { void submitAnswer(ctx, payload) }
+    }
+    // 断线续答/崩溃恢复：草稿下行后 setOptions 触发卡片重渲染，
+    // initialSelected 回填学生上次选择（按第一题；多题场景由题目卡各自按 id 恢复）。
+    pendingDraftContext = ctx
+  }
+
   // `markRaw` keeps Vue from wrapping the Muya instance in a reactive Proxy.
   // The engine stores live DOM nodes and block-tree references and patches the
   // DOM via snabbdom; proxying them silently breaks identity checks so the
@@ -2204,6 +2226,16 @@ onMounted(() => {
   // The new engine requires an explicit init() after construction (it builds
   // the document tree and instantiates the registered UI plugins).
   muya.init({ focus: editorStore.TAKE_OPEN_INTENT(currentFile.value?.pathname) !== false })
+  // 崩溃恢复：草稿下行后 setOptions 重渲染题卡，回填上次选择（仅内存卷）。
+  if (pendingDraftContext) {
+    const ctx = pendingDraftContext
+    void loadDrafts(ctx).then((drafts) => {
+      const first = Object.values(drafts)[0] as { selected?: number[] } | undefined
+      if (first?.selected?.length && options.quizInteraction) {
+        muya.setOptions({ quizInteraction: { ...options.quizInteraction, initialSelected: first.selected } })
+      }
+    })
+  }
   editor.value = muya
   // e2e 诊断钩子：桌面 e2e 没有绕过 UI 直读引擎的通道（全部经由源码模式 CM），
   // 排查「往返前后引擎状态」需要直接拿实例。只挂 live 引用，随实例替换更新。
