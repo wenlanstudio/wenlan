@@ -50,6 +50,14 @@ describe('assessment bridge', () => {
     expect(drafts).toEqual({ q1: { selected: [2] } }) // 坏草稿不阻塞
   })
 
+  it('routes code card answers through text, not selected', async() => {
+    invoke.mockResolvedValue({ ok: true, status: 200, data: null })
+    await saveDraft({ releaseId: 7 }, payload({ kind: 'code', text: 'class A {}', selected: [] }))
+    expect(JSON.parse(invoke.mock.calls[0][1].data.draftJson)).toEqual({ text: 'class A {}' })
+    await submitAnswer({ releaseId: 7, sessionId: 's' }, payload({ kind: 'code', text: 'class A {}', selected: [] }))
+    expect(invoke.mock.calls[1][1].data.evidenceContent).toBe('class A {}')
+  })
+
   it('debounces per question so only the last selection is pushed', async() => {
     vi.useFakeTimers()
     const fn = vi.fn()

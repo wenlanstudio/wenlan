@@ -15,13 +15,16 @@ export interface IAssessmentContext {
 const invokeAuth = <T = unknown>(url: string, method: 'GET' | 'POST', data?: unknown, params?: Record<string, string | number>): Promise<AuthRequestResult<T>> =>
   window.electron.ipcRenderer.invoke('auth::request', { url, method, data, params }) as Promise<AuthRequestResult<T>>
 
+/** 文本型作答（fill/essay/code 卡）：证据与草稿都走 text，不走 selected。 */
+const isTextKind = (kind: string): boolean => kind === 'fill' || kind === 'essay' || kind === 'code'
+
 /** 草稿上行：quiz 选择/CODE 块；按 questionKey 幂等覆盖。 */
 export const saveDraft = async(ctx: IAssessmentContext, payload: IQuizAnswerPayload): Promise<AuthRequestResult> => {
   if (!ctx.releaseId || !payload.questionId) return { ok: false, status: 0, data: undefined, error: 'missing releaseId/questionId' }
   return invokeAuth('/teaching/student/draft', 'POST', {
     releaseId: ctx.releaseId,
     questionKey: payload.questionId,
-    draftJson: JSON.stringify(payload.kind === 'fill' || payload.kind === 'essay'
+    draftJson: JSON.stringify(isTextKind(payload.kind)
       ? { text: payload.text }
       : { selected: payload.selected })
   })
@@ -31,7 +34,7 @@ export const saveDraft = async(ctx: IAssessmentContext, payload: IQuizAnswerPayl
 export const submitAnswer = async(ctx: IAssessmentContext, payload: IQuizAnswerPayload): Promise<AuthRequestResult> => {
   if (!ctx.releaseId || !payload.questionId) return { ok: false, status: 0, data: undefined, error: 'missing releaseId/questionId' }
   const idempotencyKey = `${ctx.sessionId ?? 'exam'}:${payload.questionId}:${Date.now()}`
-  const evidence = payload.kind === 'fill' || payload.kind === 'essay' ? payload.text ?? '' : JSON.stringify(payload.selected)
+  const evidence = isTextKind(payload.kind) ? payload.text ?? '' : JSON.stringify(payload.selected)
   return invokeAuth('/teaching/student/assessment/submit', 'POST', {
     releaseId: ctx.releaseId,
     questionKey: payload.questionId,

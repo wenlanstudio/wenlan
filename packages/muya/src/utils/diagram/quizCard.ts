@@ -93,6 +93,11 @@ export interface IQuizInteractionOptions {
     initialSelected?: number[];
     /** 草稿恢复的初始代码文本（code 卡；缺省=脚手架原文）。 */
     initialText?: string;
+    /**
+     * 按题锚点查草稿（多题卷的正确形态）：卡片渲染时各自查各自的草稿，
+     * 命中则覆盖 initialSelected/initialText。host 在开卷时注入完整草稿 map。
+     */
+    draftOf?: (questionId: string) => { selected?: number[]; text?: string } | undefined;
     /** 已提交：整卡只读，按钮禁用（单次作答契约）。 */
     locked?: boolean;
 }
@@ -342,7 +347,9 @@ function buildInteractionArea(
     const area = document.createElement('div');
     area.classList.add('mu-quiz-interaction');
     const locked = interaction.locked === true;
-    const selected = new Set<number>(interaction.initialSelected ?? []);
+    const draft = quiz.id ? interaction.draftOf?.(quiz.id) : undefined;
+    const initialSelected = draft?.selected ?? interaction.initialSelected;
+    const selected = new Set<number>(initialSelected ?? []);
 
     const payload = (): IQuizAnswerPayload => ({
         questionId: quiz.id,

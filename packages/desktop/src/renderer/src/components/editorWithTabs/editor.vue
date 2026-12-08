@@ -2230,9 +2230,14 @@ onMounted(() => {
   if (pendingDraftContext) {
     const ctx = pendingDraftContext
     void loadDrafts(ctx).then((drafts) => {
-      const first = Object.values(drafts)[0] as { selected?: number[] } | undefined
-      if (first?.selected?.length && options.quizInteraction) {
-        muya.setOptions({ quizInteraction: { ...options.quizInteraction, initialSelected: first.selected } })
+      // draftOf 按题锚点分发：quiz 卡查 selected、code 卡查 text，各卡只取自己的草稿
+      if (options.quizInteraction && Object.keys(drafts).length) {
+        muya.setOptions({
+          quizInteraction: {
+            ...options.quizInteraction,
+            draftOf: (questionId: string) => drafts[questionId] as { selected?: number[]; text?: string } | undefined
+          }
+        })
       }
     })
   }

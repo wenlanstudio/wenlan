@@ -96,7 +96,9 @@ function buildInteractiveBody(
 
     const textarea = document.createElement('textarea');
     textarea.classList.add('mu-code-input');
-    textarea.value = interaction.initialText ?? spec.scaffold; // 草稿恢复；无草稿即脚手架
+    // 草稿恢复：按题锚点查（多题卷），回落全局 initialText，再回落脚手架原文
+    const draft = spec.id ? interaction.draftOf?.(spec.id) : undefined;
+    textarea.value = draft?.text ?? interaction.initialText ?? spec.scaffold;
     textarea.rows = Math.min(Math.max(spec.scaffold.split('\n').length + 2, 4), 24);
     textarea.spellcheck = false;
     textarea.setAttribute('aria-label', translate('Your Answer'));
