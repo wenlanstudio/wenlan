@@ -5,6 +5,7 @@ import { loadDrawioDiagram, renderDrawio } from './drawio';
 import loadRenderer from './index';
 import { isQuizCardType, renderQuizCard } from './quizCard';
 import type { IQuizInteractionOptions } from './quizCard';
+import { isCodeAnswerType, renderCodeAnswerCard } from './codeCard';
 import {
     diagramMarkupKey,
     getCachedDiagramMarkup,
@@ -326,6 +327,13 @@ export async function renderDiagram({
     // 之前接住。结构坏掉时 throw，由调用方转为 `< Invalid Diagram Code >` 错误卡。
     if (isQuizCardType(type)) {
         renderQuizCard(target, code, type, translate, quizInteraction);
+        return;
+    }
+
+    // 片段作答块（code 卡，ASSESSMENT-DELIVERY §2.3）：同一交互注入，无注入时
+    // 是只读脚手架展示（教师版/导出）。
+    if (isCodeAnswerType(type)) {
+        renderCodeAnswerCard(target, code, translate, quizInteraction);
         return;
     }
 

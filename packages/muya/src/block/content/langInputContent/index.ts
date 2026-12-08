@@ -8,6 +8,7 @@ import emptyStates from '../../../config/emptyStates';
 import { deepClone, firstWordOfInfo } from '../../../utils';
 import { createDiagramState, diagramTypeOfLang } from '../../../utils/diagram/fence';
 import { isQuizCardType, quizSkeletonText } from '../../../utils/diagram/quizCard';
+import { codeAnswerSkeleton, isCodeAnswerType } from '../../../utils/diagram/codeCard';
 import Content from '../../base/content';
 import { ScrollPage } from '../../scrollPage';
 import { escapeLangInputInnerHtml } from './escape';
@@ -126,6 +127,10 @@ class LangInputContent extends Content {
         let seededText = code.text;
         if (isQuizCardType(type) && !seededText.trim()) {
             seededText = quizSkeletonText(type);
+        }
+        // code 卡空块体播种脚手架骨架（带 id 指令行；锚点是判分定位键）
+        if (isCodeAnswerType(type) && !seededText.trim()) {
+            seededText = codeAnswerSkeleton();
         }
         const diagramBlock = ScrollPage.loadBlock('diagram').create(
             this.muya,

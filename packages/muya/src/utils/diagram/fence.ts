@@ -26,6 +26,9 @@ const DIAGRAM_LANGS: Readonly<Record<string, IDiagramMeta['type']>> = {
     'quiz-multi': 'quiz-multi',
     'quiz-fill': 'quiz-fill',
     'quiz-essay': 'quiz-essay',
+    // 片段作答块（ASSESSMENT-DELIVERY §2.3 code 卡）：块体 = 首行 %%id=… lang=…%%
+    // 指令行 + 脚手架代码。明面（非秘密），引擎 derive 学生版原样保留。
+    'code-answer': 'code-answer',
 };
 
 /**
@@ -47,6 +50,8 @@ const DIAGRAM_GRAMMARS: Readonly<Record<string, string>> = {
     'quiz-multi': 'json',
     'quiz-fill': 'json',
     'quiz-essay': 'json',
+    // code 卡正文是脚手架代码（语言由 %%lang=…%% 决定，卡片内 textarea 不高亮）
+    'code-answer': 'markup',
 };
 
 /**

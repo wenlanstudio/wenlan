@@ -63,6 +63,8 @@ const DIAGRAM_ICONS = {
     'quiz-multi': htmlIcon,
     'quiz-fill': htmlIcon,
     'quiz-essay': htmlIcon,
+    // code 卡同 quiz 的策略：复用 code 图标（作答块本质是代码）
+    'code-answer': codeIcon,
 };
 
 export function getIcon(block: Parent) {

@@ -190,7 +190,10 @@ export type TDiagramType
         | 'quiz-single'
         | 'quiz-multi'
         | 'quiz-fill'
-        | 'quiz-essay';
+        | 'quiz-essay'
+        // 片段作答块（code 卡，2026-12-08）：块体 = %%id…%% 指令行 + 脚手架代码，
+        // 学生在卡内补全后整块作为证据提交服务端判分。
+        | 'code-answer';
 
 export interface IDiagramMeta {
     lang: string; // 'yaml' | 'json' | 'dot' | ...

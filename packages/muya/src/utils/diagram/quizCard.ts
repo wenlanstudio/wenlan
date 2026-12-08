@@ -76,10 +76,10 @@ export function isQuizCardType(type: string): boolean {
 // DOM/CSS 管线——renderQuizCard 的第 5 参数可选，教师版不传则完全是既有行为。
 // ---------------------------------------------------------------------------
 
-/** 卡片交互载荷：题锚点 + 当前选中项（0 基序号）或文本作答。 */
+/** 卡片交互载荷：题锚点 + 当前选中项（0 基序号）或文本/代码作答。 */
 export interface IQuizAnswerPayload {
     questionId: string | null;
-    kind: IResolvedQuiz['kind'];
+    kind: IResolvedQuiz['kind'] | 'code';
     selected: number[];
     text: string | null;
 }
@@ -91,6 +91,8 @@ export interface IQuizInteractionOptions {
     onSubmit?: (payload: IQuizAnswerPayload) => void;
     /** 草稿恢复的初始选中项（0 基序号）。 */
     initialSelected?: number[];
+    /** 草稿恢复的初始代码文本（code 卡；缺省=脚手架原文）。 */
+    initialText?: string;
     /** 已提交：整卡只读，按钮禁用（单次作答契约）。 */
     locked?: boolean;
 }
