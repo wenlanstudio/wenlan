@@ -1,6 +1,7 @@
 import { nextTick, ref } from 'vue'
 import { defineStore } from 'pinia'
 import type { StudentMarkdown, StudentRelease } from '@shared/types/auth'
+import { makeExamUri } from '@shared/virtualDocument'
 import { t } from '@/i18n'
 import { renderQuizSlots, type ActiveQuiz } from '@/util/quizSlot'
 import { useEditorStore } from './editor'
@@ -82,6 +83,19 @@ export interface OpenedLabRelease {
   closeAt: string | null
   /** true = 命中同 releaseId 旧副本原样保留（学生回填成果没被覆盖）。 */
   kept: boolean
+}
+
+/**
+ * 考试（purpose 5）内存开卷态（ASSESSMENT-DELIVERY §4.3）：不落盘、不进
+ * openedLab（无实验执行面板），卡片作答/草稿全走 assessment 链。
+ */
+export interface OpenedExam {
+  releaseId: number
+  /** 本次开卷的会话标识（进 idempotencyKey，区分多次作答会话）。 */
+  sessionId: string
+  uri: string
+  fileName: string
+  closeAt: string | null
 }
 
 /** /lab/copy 的 fences[] 投影（仅收 check-code class=——证据装配要用到的字段）。 */
@@ -394,6 +408,8 @@ export const useTeachingStore = defineStore('teaching', () => {
 
   /** 当前打开的实验副本（执行面板按 docPath 对号入座）。 */
   const openedLab = ref<OpenedLabRelease | null>(null)
+  /** 当前打开的考试卷（内存态，状态栏/教学树展示用）。 */
+  const openedExam = ref<OpenedExam | null>(null)
   /** 服务端已受理的步骤记录（stepKey → {passed, score}，/lab/my 口径）。 */
   const labSubmitted = ref<Record<string, { passed: boolean; score: number }>>({})
 
@@ -416,6 +432,25 @@ export const useTeachingStore = defineStore('teaching', () => {
     const data = res.data
     if (!data?.md) {
       return t('teachingLab.copyEmpty')
+    }
+    // 考试（ASSESSMENT-DELIVERY §4.3）：内存开卷——合成 URI + virtualMarkdown
+    // 经 mt::open-file 走 main 侧 openVirtualTab，不落盘、整链排除落盘语义；
+    // 卡片作答/草稿由 editor 按 examReleaseId 注入 assessment 链。
+    if (release.purpose === 5) {
+      const sessionId = `exam-${Date.now().toString(36)}`
+      const uri = makeExamUri(sessionId, release.materialId)
+      window.electron.ipcRenderer.send('mt::open-file', uri, {
+        virtualMarkdown: data.md,
+        releaseId: release.releaseId
+      })
+      openedExam.value = {
+        releaseId: release.releaseId,
+        sessionId,
+        uri,
+        fileName: `${(release.materialName || '考试卷').trim()}.md`,
+        closeAt: data.closeAt ?? null
+      }
+      return ''
     }
     const courseKey = (release.courseCode || release.courseName || 'course').trim() || 'course'
     const fileName = `${(release.materialName || '实验').trim()}.md`
@@ -1200,6 +1235,7 @@ export const useTeachingStore = defineStore('teaching', () => {
     remember,
     restoreLast,
     openedLab,
+    openedExam,
     labSubmitted,
     restoreCurrentDoc,
     openLabRelease,
