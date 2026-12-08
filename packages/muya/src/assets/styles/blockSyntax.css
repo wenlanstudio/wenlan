@@ -1095,6 +1095,68 @@ figure.mu-diagram-block:has(.mu-quiz-card) {
     background: var(--editor-color-30);
 }
 
+/* ---- 考试交互态（ASSESSMENT-DELIVERY §五）：同一张卡的可作答皮肤 ---- */
+.mu-quiz-card.mu-quiz-interactive .mu-quiz-option {
+    cursor: pointer;
+    user-select: none;
+    border: 1px solid transparent;
+    border-radius: 0.3em;
+}
+
+.mu-quiz-card.mu-quiz-interactive .mu-quiz-option:hover {
+    background: var(--editor-color-04);
+}
+
+.mu-quiz-card.mu-quiz-interactive .mu-quiz-option.mu-quiz-selected {
+    background: var(--editor-color-10);
+    border-color: var(--editor-color-50);
+}
+
+.mu-quiz-card.mu-quiz-interactive .mu-quiz-selected .mu-quiz-marker {
+    border-color: var(--editor-color);
+    background: var(--editor-color);
+}
+
+.mu-quiz-interaction {
+    margin-top: 0.7em;
+}
+
+.mu-quiz-input {
+    width: 100%;
+    padding: 0.5em 0.7em;
+    font: inherit;
+    color: var(--editor-color);
+    background: var(--editor-color-04);
+    border: 1px solid var(--editor-color-30);
+    border-radius: 0.3em;
+    box-sizing: border-box;
+}
+
+.mu-quiz-input:disabled {
+    opacity: 0.6;
+}
+
+.mu-quiz-submit {
+    margin-top: 0.6em;
+    padding: 0.3em 1.2em;
+    font: inherit;
+    font-size: 0.85em;
+    color: var(--editor-color);
+    background: var(--editor-color-10);
+    border: 1px solid var(--editor-color-50);
+    border-radius: 0.3em;
+    cursor: pointer;
+}
+
+.mu-quiz-submit:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+.mu-quiz-card.mu-quiz-locked .mu-quiz-option {
+    cursor: default;
+}
+
 figure.mu-html-block .mu-html-preview > pre {
     padding: 0 1rem;
 

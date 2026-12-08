@@ -141,6 +141,12 @@ export interface IMuyaOptions {
      * file into the document. Return `''` when no path is available.
      */
     getPathForFile?: (file: File) => string;
+
+    /**
+     * 题卡考试交互态（ASSESSMENT-DELIVERY §五）：host 注入选择/提交回调与草稿恢复态。
+     * 教师版不传 → quizCard 保持既有展示卡（揭晓按钮）行为；导出链永不传此项。
+     */
+    quizInteraction?: import('./utils/diagram/quizCard').IQuizInteractionOptions;
 }
 
 /**

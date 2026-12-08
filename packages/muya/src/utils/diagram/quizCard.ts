@@ -71,6 +71,30 @@ export function isQuizCardType(type: string): boolean {
     return QUIZ_CARD_TYPES.has(type);
 }
 
+// ---------------------------------------------------------------------------
+// 考试交互态（ASSESSMENT-DELIVERY §五「quiz 卡」）：考试皮肤，沿用同一张卡的
+// DOM/CSS 管线——renderQuizCard 的第 5 参数可选，教师版不传则完全是既有行为。
+// ---------------------------------------------------------------------------
+
+/** 卡片交互载荷：题锚点 + 当前选中项（0 基序号）或文本作答。 */
+export interface IQuizAnswerPayload {
+    questionId: string | null;
+    kind: IResolvedQuiz['kind'];
+    selected: number[];
+    text: string | null;
+}
+
+export interface IQuizInteractionOptions {
+    /** 选择变化（host 据此防抖上云草稿）。 */
+    onSelect?: (payload: IQuizAnswerPayload) => void;
+    /** 显式「提交本题」（host 调判分 API；选中 ≠ 提交，防误触锁死）。 */
+    onSubmit?: (payload: IQuizAnswerPayload) => void;
+    /** 草稿恢复的初始选中项（0 基序号）。 */
+    initialSelected?: number[];
+    /** 已提交：整卡只读，按钮禁用（单次作答契约）。 */
+    locked?: boolean;
+}
+
 /**
  * /quiz 快插与 quiz-* 语言回车的 JSON 骨架（C′）：合法且可渲染——插入即成卡，
  * 用户只改值。刻意不带 id（ADR-26 内容寻址）与 difficulty/point（发布缺省即合理值）。
@@ -99,10 +123,11 @@ export function renderQuizCard(
     code: string,
     fenceType: string,
     translate: (key: string) => string = key => key,
+    interaction?: IQuizInteractionOptions,
 ): void {
     const quiz = resolveQuizSpec(code, fenceType);
     target.innerHTML = '';
-    target.appendChild(buildQuizCardDom(quiz, translate));
+    target.appendChild(buildQuizCardDom(quiz, translate, interaction));
 }
 
 // ---------------------------------------------------------------------------
@@ -268,29 +293,126 @@ function collectKps(kp: unknown): string[] {
 // DOM 组装（全程 createElement/textContent，不经过 innerHTML）
 // ---------------------------------------------------------------------------
 
-function buildQuizCardDom(quiz: IResolvedQuiz, translate: (key: string) => string): HTMLElement {
+function buildQuizCardDom(
+    quiz: IResolvedQuiz,
+    translate: (key: string) => string,
+    interaction?: IQuizInteractionOptions,
+): HTMLElement {
     const card = document.createElement('div');
     card.classList.add('mu-quiz-card', `mu-quiz-${quiz.kind}`);
     card.dataset.quizId = quiz.id ?? '';
 
     card.appendChild(buildHead(quiz, translate));
     card.appendChild(buildBody(quiz));
-    card.appendChild(buildAnswerArea(quiz, translate));
 
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.classList.add('mu-quiz-reveal');
-    button.textContent = translate('Reveal Answer');
-    button.addEventListener('click', (event) => {
-        // 揭晓是卡片内部交互：拦下冒泡，别让 preview 把 JSON 源码面板拽出来
-        event.preventDefault();
-        event.stopPropagation();
-        const revealed = card.classList.toggle('mu-quiz-revealed');
-        button.textContent = revealed ? translate('Hide Answer') : translate('Reveal Answer');
-    });
-    card.appendChild(button);
+    if (interaction) {
+        // 考试交互态：秘密区（答案/解析/揭晓按钮）整块不出现——学生版变体已删
+        // answer/explain，这里二次保证即便 JSON 残留也不泄露。
+        card.classList.add('mu-quiz-interactive');
+        if (interaction.locked) card.classList.add('mu-quiz-locked');
+        card.appendChild(buildInteractionArea(card, quiz, translate, interaction));
+    } else {
+        card.appendChild(buildAnswerArea(quiz, translate));
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.classList.add('mu-quiz-reveal');
+        button.textContent = translate('Reveal Answer');
+        button.addEventListener('click', (event) => {
+            // 揭晓是卡片内部交互：拦下冒泡，别让 preview 把 JSON 源码面板拽出来
+            event.preventDefault();
+            event.stopPropagation();
+            const revealed = card.classList.toggle('mu-quiz-revealed');
+            button.textContent = revealed ? translate('Hide Answer') : translate('Reveal Answer');
+        });
+        card.appendChild(button);
+    }
 
     return card;
+}
+
+/** 交互区：选项点选（单选/多选）或文本作答（fill/essay）+ 显式提交按钮。 */
+function buildInteractionArea(
+    card: HTMLElement,
+    quiz: IResolvedQuiz,
+    translate: (key: string) => string,
+    interaction: IQuizInteractionOptions,
+): HTMLElement {
+    const area = document.createElement('div');
+    area.classList.add('mu-quiz-interaction');
+    const locked = interaction.locked === true;
+    const selected = new Set<number>(interaction.initialSelected ?? []);
+
+    const payload = (): IQuizAnswerPayload => ({
+        questionId: quiz.id,
+        kind: quiz.kind,
+        selected: [...selected].sort((a, b) => a - b),
+        text: (area.querySelector('.mu-quiz-input') as HTMLInputElement | HTMLTextAreaElement | null)?.value ?? null,
+    });
+    const fireSelect = () => interaction.onSelect?.(payload());
+
+    if (quiz.kind === 'fill' || quiz.kind === 'essay') {
+        const input = document.createElement(quiz.kind === 'essay' ? 'textarea' : 'input');
+        input.classList.add('mu-quiz-input');
+        if (quiz.kind === 'fill') (input as HTMLInputElement).type = 'text';
+        input.setAttribute('aria-label', translate('Your Answer'));
+        input.placeholder = translate('Your Answer');
+        input.disabled = locked;
+        input.addEventListener('input', fireSelect);
+        area.appendChild(input);
+    } else {
+        const list = card.querySelector('.mu-quiz-options');
+        // 复用 buildBody 已渲染的选项 DOM，把它们变成可点（同一套 DOM，不写第二套）
+        const options = list ?? document.createElement('div');
+        options.classList.add('mu-quiz-interactive-options');
+        options.querySelectorAll('.mu-quiz-option').forEach((el, index) => {
+            const option = el as HTMLElement;
+            if (selected.has(index)) option.classList.add('mu-quiz-selected');
+            option.setAttribute('role', quiz.kind === 'multi' ? 'checkbox' : 'radio');
+            option.setAttribute('aria-checked', String(selected.has(index)));
+            option.tabIndex = locked ? -1 : 0;
+            const toggle = () => {
+                if (locked) return;
+                if (quiz.kind === 'multi') {
+                    if (selected.has(index)) selected.delete(index); else selected.add(index);
+                } else {
+                    selected.clear();
+                    selected.add(index);
+                }
+                options.querySelectorAll('.mu-quiz-option').forEach((other, i) => {
+                    const o = other as HTMLElement;
+                    o.classList.toggle('mu-quiz-selected', selected.has(i));
+                    o.setAttribute('aria-checked', String(selected.has(i)));
+                });
+                fireSelect();
+            };
+            option.addEventListener('click', (event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                toggle();
+            });
+            option.addEventListener('keydown', (event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    toggle();
+                }
+            });
+        });
+        if (!list) area.appendChild(options); // fill/essay 无选项列表时不会被调用
+    }
+
+    const submit = document.createElement('button');
+    submit.type = 'button';
+    submit.classList.add('mu-quiz-submit');
+    submit.textContent = locked ? translate('Submitted') : translate('Submit Answer');
+    submit.disabled = locked;
+    submit.addEventListener('click', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (locked) return;
+        interaction.onSubmit?.(payload());
+    });
+    area.appendChild(submit);
+    return area;
 }
 
 function buildHead(quiz: IResolvedQuiz, translate: (key: string) => string): HTMLElement {

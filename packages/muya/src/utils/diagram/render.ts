@@ -4,6 +4,7 @@ import { applyBlockStyle, parseDiagramBlock, parseJsonBlock, pixelSize } from '.
 import { loadDrawioDiagram, renderDrawio } from './drawio';
 import loadRenderer from './index';
 import { isQuizCardType, renderQuizCard } from './quizCard';
+import type { IQuizInteractionOptions } from './quizCard';
 import {
     diagramMarkupKey,
     getCachedDiagramMarkup,
@@ -248,6 +249,11 @@ export interface IRenderOptions {
      * fall back to the English key text.
      */
     translate?: (key: string) => string;
+    /**
+     * 题卡考试交互态（ASSESSMENT-DELIVERY §五）：host 注入回调与草稿恢复态。
+     * 仅 diagramPreview（编辑器预览）透传；导出/markdownToHtml 不传 → 永不交互。
+     */
+    quizInteraction?: IQuizInteractionOptions;
 }
 
 export interface IExportRenderOptions extends IRenderOptions {
@@ -283,6 +289,7 @@ export async function renderDiagram({
     renderExternalDiagram,
     vector,
     translate,
+    quizInteraction,
 }: IRenderOptions) {
     // Wenlan prefers the installed Graphviz binary over the bundled WASM
     // compiler. The host callback is optional (muya standalone has no IPC),
@@ -318,7 +325,7 @@ export async function renderDiagram({
     // 题面 JSON 围栏（C′）：纯 DOM 题卡，没有库可加载，赶在 loadRenderer
     // 之前接住。结构坏掉时 throw，由调用方转为 `< Invalid Diagram Code >` 错误卡。
     if (isQuizCardType(type)) {
-        renderQuizCard(target, code, type, translate);
+        renderQuizCard(target, code, type, translate, quizInteraction);
         return;
     }
 

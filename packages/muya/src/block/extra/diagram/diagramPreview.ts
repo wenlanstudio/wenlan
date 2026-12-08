@@ -109,6 +109,7 @@ class DiagramPreview extends Parent {
                 sequenceTheme,
                 drawioServer,
                 renderExternalDiagram,
+                quizInteraction,
             } = this.muya.options;
             const { _type: type } = this;
 
@@ -125,6 +126,8 @@ class DiagramPreview extends Parent {
                     renderExternalDiagram,
                     // 题卡的徽章与揭晓按钮用界面语言；其余图表类型不用此字段
                     translate: (key: string) => i18n.t(key),
+                    // 考试卷注入的交互态回调/草稿恢复态；教师版为 undefined（展示卡）
+                    quizInteraction,
                 });
                 this._cancelFinalize = finalizeRenderedDiagram(this.domNode!, i18n.t('Diagram'));
             }

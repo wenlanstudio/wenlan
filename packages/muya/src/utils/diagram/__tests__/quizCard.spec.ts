@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
 import { isQuizCardType, quizSkeletonText, renderQuizCard } from '../quizCard';
+import type { IQuizAnswerPayload } from '../quizCard';
 
 /**
  * quizCard.spec.ts — 题面 JSON 围栏（C′）的题卡渲染。
@@ -208,5 +209,88 @@ describe('bad structures must throw', () => {
     it('relaxed JSON still renders (same leniency as the publish gate)', () => {
         const relaxed = '{ stem: \'题干\', options: [\'甲\', \'乙\',], answer: 0 }';
         expect(render(relaxed).querySelector('.mu-quiz-stem')!.textContent).toBe('题干');
+    });
+});
+
+describe('exam interaction skin (ASSESSMENT-DELIVERY §五)', () => {
+    const WITH_ANSWER = JSON.stringify({
+        id: 'EX-1', stem: '选一个', options: ['甲', '乙', '丙'],
+        answer: 1, explain: '秘密解析',
+    });
+
+    function renderInteractive(code = WITH_ANSWER, type = 'quiz-single', opts: any = {}) {
+        const target = document.createElement('div');
+        renderQuizCard(target, code, type, undefined, opts);
+        return target;
+    }
+
+    it('never renders the secret area or reveal button in interaction mode', () => {
+        const root = renderInteractive();
+        expect(root.querySelector('.mu-quiz-answer')).toBeNull();
+        expect(root.querySelector('.mu-quiz-explain')).toBeNull();
+        expect(root.querySelector('.mu-quiz-reveal')).toBeNull();
+        expect(root.querySelector('.mu-quiz-card')!.classList.contains('mu-quiz-interactive')).toBe(true);
+    });
+
+    it('single choice is mutually exclusive and fires onSelect', () => {
+        const seen: IQuizAnswerPayload[] = [];
+        const root = renderInteractive(WITH_ANSWER, 'quiz-single', {
+            onSelect: (p: IQuizAnswerPayload) => seen.push(p),
+        });
+        const options = root.querySelectorAll('.mu-quiz-option');
+        (options[0] as HTMLElement).click();
+        (options[2] as HTMLElement).click();
+        expect(root.querySelectorAll('.mu-quiz-selected')).toHaveLength(1);
+        expect(options[2].classList.contains('mu-quiz-selected')).toBe(true);
+        expect(seen).toHaveLength(2);
+        expect(seen[1].selected).toEqual([2]);
+        expect(seen[1].questionId).toBe('EX-1');
+    });
+
+    it('multi choice toggles independently', () => {
+        const root = renderInteractive(JSON.stringify({
+            stem: '选多个', options: ['甲', '乙', '丙'], answer: [0, 2],
+        }), 'quiz-multi');
+        const options = root.querySelectorAll('.mu-quiz-option');
+        (options[0] as HTMLElement).click();
+        (options[1] as HTMLElement).click();
+        expect(root.querySelectorAll('.mu-quiz-selected')).toHaveLength(2);
+        (options[0] as HTMLElement).click();
+        expect(root.querySelectorAll('.mu-quiz-selected')).toHaveLength(1);
+    });
+
+    it('submit is explicit and carries the current selection', () => {
+        const seen: IQuizAnswerPayload[] = [];
+        const root = renderInteractive(WITH_ANSWER, 'quiz-single', {
+            onSubmit: (p: IQuizAnswerPayload) => seen.push(p),
+        });
+        (root.querySelector('.mu-quiz-option') as HTMLElement).click();
+        expect(seen).toHaveLength(0); // 选中 ≠ 提交
+        (root.querySelector('.mu-quiz-submit') as HTMLElement).click();
+        expect(seen).toHaveLength(1);
+        expect(seen[0].selected).toEqual([0]);
+    });
+
+    it('restores draft selection and locks submitted cards', () => {
+        const root = renderInteractive(WITH_ANSWER, 'quiz-single', {
+            initialSelected: [1], locked: true,
+        });
+        expect(root.querySelectorAll('.mu-quiz-option')[1].classList.contains('mu-quiz-selected')).toBe(true);
+        expect(root.querySelector('.mu-quiz-card')!.classList.contains('mu-quiz-locked')).toBe(true);
+        (root.querySelector('.mu-quiz-option') as HTMLElement).click();
+        expect(root.querySelectorAll('.mu-quiz-option')[1].classList.contains('mu-quiz-selected')).toBe(true);
+        expect((root.querySelector('.mu-quiz-submit') as HTMLButtonElement).disabled).toBe(true);
+    });
+
+    it('fill cards collect typed text through the same payload', () => {
+        const seen: IQuizAnswerPayload[] = [];
+        const root = renderInteractive(JSON.stringify({ stem: '填空', answer: '秘密' }),
+            'quiz-fill', { onSelect: (p: IQuizAnswerPayload) => seen.push(p) });
+        const input = root.querySelector('.mu-quiz-input') as HTMLInputElement;
+        input.value = '我的作答';
+        input.dispatchEvent(new Event('input'));
+        expect(seen[0].text).toBe('我的作答');
+        (root.querySelector('.mu-quiz-submit') as HTMLElement).click();
+        expect(root.querySelector('.mu-quiz-answer')).toBeNull();
     });
 });
