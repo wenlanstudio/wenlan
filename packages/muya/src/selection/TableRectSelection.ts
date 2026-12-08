@@ -1,11 +1,16 @@
+import type Content from '../block/base/content';
 import type Table from '../block/gfm/table';
 import type TableBodyCell from '../block/gfm/table/cell';
 import type { Muya } from '../muya';
 import type { ITableState } from '../state/types';
 import type { Nullable } from '../types';
+import type { ISelectionRect } from './types';
 import { CLASS_NAMES } from '../config';
+import StateToMarkdown from '../state/stateToMarkdown';
 import { isMouseEvent } from '../utils';
 import { getBlock } from '../utils/dom';
+import { buildSelectionAffiliation } from './affiliation';
+import { SelectionType } from './types';
 
 const SELECTED_CLASS = CLASS_NAMES.MU_TABLE_CELL_SELECTED;
 const BORDER_TOP_CLASS = CLASS_NAMES.MU_TABLE_CELL_BORDER_TOP;
@@ -36,7 +41,7 @@ class TableRectSelection {
     constructor(private _muya: Muya) {}
 
     get hasSelection(): boolean {
-        return this._table != null && this._anchor != null && this._focus != null;
+        return this._isSelecting && this._table != null && this._anchor != null && this._focus != null;
     }
 
     isSingleCellSelected(): boolean {
@@ -61,7 +66,7 @@ class TableRectSelection {
     }
 
     selectTable(table: Table): void {
-        this.clear();
+        this._reset();
 
         const anchorCell = table.cellAt(0, 0);
         const focusCell = table.cellAt(table.rowCount - 1, table.columnCount - 1);
@@ -82,6 +87,7 @@ class TableRectSelection {
         this._isSelecting = true;
         this._freezeNativeSelection();
         this._renderHighlight();
+        this._emitSelectionChange();
     }
 
     selectWholeTable(): void {
@@ -91,7 +97,7 @@ class TableRectSelection {
     }
 
     selectSingleCell(cell: TableBodyCell): void {
-        this.clear();
+        this._reset();
 
         this._table = cell.table;
         const position: ICellPosition = {
@@ -104,6 +110,7 @@ class TableRectSelection {
         this._isSelecting = true;
         this._freezeNativeSelection();
         this._renderHighlight();
+        this._emitSelectionChange();
     }
 
     private _attach(): void {
@@ -171,8 +178,12 @@ class TableRectSelection {
 
         // Nothing to freeze when the drag never started (a plain click) or the
         // pointer was released outside the table (focus is null).
-        if (!this._isSelecting || this._focus == null)
-            this.clear();
+        if (!this._isSelecting || this._focus == null) {
+            this._reset();
+            return;
+        }
+
+        this._emitSelectionChange();
     };
 
     private _freezeNativeSelection(): void {
@@ -279,6 +290,102 @@ class TableRectSelection {
     }
 
     /**
+     * Serialise the frozen selection to markdown: a single cell yields its
+     * plain text, while a multi-cell rectangle yields a GFM table.
+     */
+    getMarkdown(): string {
+        const state = this.getStateForCopy();
+        if (state == null)
+            return '';
+
+        const isSingleCell
+            = state.children.length === 1 && state.children[0].children.length === 1;
+        if (isSingleCell)
+            return state.children[0].children[0].text;
+
+        return new StateToMarkdown().generate([state]);
+    }
+
+    /**
+     * Viewport bounding box spanning every cell in the frozen rectangle, or
+     * `null` when no selection is active or no selected cell has layout geometry.
+     */
+    getBoundingClientRect(): ISelectionRect | null {
+        if (!this.hasSelection)
+            return null;
+
+        const minRow = Math.min(this._anchor!.row, this._focus!.row);
+        const maxRow = Math.max(this._anchor!.row, this._focus!.row);
+        const minColumn = Math.min(this._anchor!.column, this._focus!.column);
+        const maxColumn = Math.max(this._anchor!.column, this._focus!.column);
+
+        let left = Infinity;
+        let top = Infinity;
+        let right = -Infinity;
+        let bottom = -Infinity;
+
+        for (let r = minRow; r <= maxRow; r++) {
+            for (let c = minColumn; c <= maxColumn; c++) {
+                const dom = this._table!.cellAt(r, c)?.domNode;
+                if (dom == null)
+                    continue;
+
+                const rect = dom.getBoundingClientRect();
+                if (!rect.width && !rect.height)
+                    continue;
+
+                if (rect.left < left)
+                    left = rect.left;
+                if (rect.top < top)
+                    top = rect.top;
+                if (rect.right > right)
+                    right = rect.right;
+                if (rect.bottom > bottom)
+                    bottom = rect.bottom;
+            }
+        }
+
+        if (!Number.isFinite(left))
+            return null;
+
+        return {
+            left,
+            top,
+            right,
+            bottom,
+            width: right - left,
+            height: bottom - top,
+        };
+    }
+
+    private _emitSelectionChange(): void {
+        const hasSelection = this.hasSelection;
+        const anchorContent = hasSelection
+            ? (this._anchor!.cell.firstChild as Content | null)
+            : null;
+        const focusContent = hasSelection
+            ? (this._focus!.cell.firstChild as Content | null)
+            : null;
+        const affiliation = anchorContent && focusContent
+            ? buildSelectionAffiliation(anchorContent, focusContent)
+            : [];
+
+        this._muya.eventCenter.emit('selection-change', {
+            kind: SelectionType.TABLE,
+            hasSelection,
+            affiliation,
+        });
+    }
+
+    private _reset(): void {
+        this._clearHighlight();
+        this._table = null;
+        this._anchor = null;
+        this._focus = null;
+        this._isSelecting = false;
+    }
+
+    /**
      * Empty every selected cell's text and re-render it, keeping the frozen
      * selection. Returns whether any cell actually had content to clear — the
      * caller uses that to drive the two-stage keyboard delete (first press
@@ -323,11 +430,10 @@ class TableRectSelection {
 
     /** Discard the frozen selection and remove every highlight class. */
     clear(): void {
-        this._clearHighlight();
-        this._table = null;
-        this._anchor = null;
-        this._focus = null;
-        this._isSelecting = false;
+        const hadSelection = this.hasSelection;
+        this._reset();
+        if (hadSelection)
+            this._emitSelectionChange();
     }
 }
 

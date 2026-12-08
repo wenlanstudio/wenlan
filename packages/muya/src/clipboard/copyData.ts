@@ -329,6 +329,30 @@ function collectCopyState(order: ICopyOrder): TState[] {
     return copyState;
 }
 
+export function serializeTextSelection(selection: ISelection): string {
+    if (selection.isCollapsed)
+        return '';
+
+    const { isSelectionInSameBlock, anchor, focus } = selection;
+    const anchorBlock = anchor.block;
+    const focusBlock = focus.block;
+
+    if (anchorBlock == null || focusBlock == null)
+        return '';
+
+    if (isSelectionInSameBlock) {
+        const begin = Math.min(anchor.offset, focus.offset);
+        const end = Math.max(anchor.offset, focus.offset);
+
+        return anchorBlock.text.substring(begin, end);
+    }
+
+    const order = resolveSelectionOrder(selection);
+    const copyState = collectCopyState(order);
+
+    return new StateToMarkdown().generate(copyState);
+}
+
 export function getClipboardData(clipboard: Clipboard): IClipboardPayload {
     const { copyType, copyInfo } = clipboard;
     if (copyType === CopyType.COPY_CODE_CONTENT) {
@@ -347,31 +371,12 @@ export function getClipboardData(clipboard: Clipboard): IClipboardPayload {
     if (selection == null)
         return { html: '', text: '' };
 
-    const { isSelectionInSameBlock, anchor, focus } = selection;
-    const anchorBlock = anchor.block;
-    const focusBlock = focus.block;
-
-    if (anchorBlock == null || focusBlock == null)
+    const { anchor, focus } = selection;
+    if (anchor.block == null || focus.block == null)
         return { html: '', text: '' };
 
     const options = buildHtmlOptions(clipboard.muya.options);
-
-    // Handler copy/cut in one block.
-    if (isSelectionInSameBlock) {
-        const begin = Math.min(anchor.offset, focus.offset);
-        const end = Math.max(anchor.offset, focus.offset);
-
-        const text = anchorBlock.text.substring(begin, end);
-
-        return { html: getClipBoardHtml(text, options), text };
-    }
-
-    // Handle select multiple blocks.
-    const order = resolveSelectionOrder(selection);
-
-    const copyState = collectCopyState(order);
-
-    const text = new StateToMarkdown().generate(copyState);
+    const text = serializeTextSelection(selection);
     const html = getClipBoardHtml(text, options);
 
     return { html, text };

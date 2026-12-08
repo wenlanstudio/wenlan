@@ -6,7 +6,7 @@ import type { Listener } from './event/types';
 import type { ILocale } from './i18n/types';
 import type { IReplaceOption, ISearchOption } from './search/types';
 import type { IIndexCursor } from './selection/offsetCursor';
-import type { IHistorySelection, IPublicCursorInput } from './selection/types';
+import type { IHistorySelection, IPublicCursorInput, ISelectionRect } from './selection/types';
 import type { ITocItem } from './state/getTOC';
 import type { IBulletListState, IOrderListState, ITableState, ITaskListState, TState } from './state/types';
 import type { IMuyaOptions, Nullable } from './types';
@@ -656,6 +656,22 @@ export class Muya {
      */
     getSelectedText(): string {
         return this.editor.selection.getSelectedText();
+    }
+
+    /**
+     * Markdown representation of the current selection, including frozen
+     * cross-cell table selections (GFM table markdown) and cross-block ranges.
+     */
+    getSelectedMarkdown(): string {
+        return this.editor.selection.getSelectedMarkdown();
+    }
+
+    /**
+     * Viewport bounding box of the current selection (frozen table rectangle or
+     * native text range inside this editor), or `null` when collapsed/absent.
+     */
+    getSelectionRect(): ISelectionRect | null {
+        return this.editor.selection.getSelectionRect();
     }
 
     /**

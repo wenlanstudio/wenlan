@@ -8,7 +8,7 @@ export { Muya } from './muya';
 export type { TableActionType } from './muya';
 export type { IMatch, IReplaceOption, ISearchOption } from './search/types';
 export type { IIndexCursor } from './selection/offsetCursor';
-export type { IHistorySelection, IPublicCursorInput } from './selection/types';
+export type { IHistorySelection, IPublicCursorInput, ISelectionRect } from './selection/types';
 export type { ITocItem } from './state/getTOC';
 export { MarkdownToHtml } from './state/markdownToHtml';
 export { renderToStaticHTML } from './state/renderToStaticHTML';

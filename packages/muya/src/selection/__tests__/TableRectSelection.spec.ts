@@ -206,3 +206,147 @@ describe('cross-cell table selection — cut', () => {
         expect(muya.editor.selection.table.hasSelection).toBe(false);
     });
 });
+
+describe('cross-cell table selection — selection-change, markdown & rect', () => {
+    it('emits selection-change with kind "table" and table affiliation on drag, selectTable, selectSingleCell and clear', () => {
+        const muya = bootMuya(TABLE_MD);
+        const table = firstTable(muya);
+        const events: Array<Record<string, unknown>> = [];
+        muya.on('selection-change', (payload: unknown) => {
+            events.push(payload as Record<string, unknown>);
+        });
+
+        // A plain press inside one cell must not report a table selection.
+        fireMouse(cellDom(table, 0, 0), 'mousedown');
+        expect(muya.editor.selection.table.hasSelection).toBe(false);
+        fireMouse(cellDom(table, 0, 0), 'mouseup');
+        expect(events.filter(e => e.kind === 'table')).toHaveLength(0);
+
+        // Cross-cell drag emits one table selection-change on mouseup.
+        dragSelect(table, 0, 0, 1, 1);
+        const tableEvents = events.filter(e => e.kind === 'table');
+        expect(tableEvents).toHaveLength(1);
+        expect(tableEvents[0].hasSelection).toBe(true);
+        const aff = tableEvents[0].affiliation as Array<{ type: string; blockName: string }>;
+        expect(aff.some(a => a.type === 'figure' && a.blockName === 'table')).toBe(true);
+
+        // Clearing an active selection emits hasSelection: false once; clearing again is silent.
+        muya.editor.selection.table.clear();
+        muya.editor.selection.table.clear();
+        const afterClear = events.filter(e => e.kind === 'table');
+        expect(afterClear).toHaveLength(2);
+        expect(afterClear[1].hasSelection).toBe(false);
+
+        // Programmatic selectSingleCell and selectTable emit once each.
+        muya.editor.selection.table.selectSingleCell(table.cellAt(0, 0) as TableBodyCell);
+        muya.editor.selection.table.selectTable(table);
+        const afterProgrammatic = events.filter(e => e.kind === 'table');
+        expect(afterProgrammatic).toHaveLength(4);
+        expect(afterProgrammatic[2].hasSelection).toBe(true);
+        expect(afterProgrammatic[3].hasSelection).toBe(true);
+    });
+
+    it('returns GFM markdown from getSelectedMarkdown() for multi-cell and whole-table selections, and plain text for a single frozen cell', () => {
+        const muya = bootMuya(TABLE_MD);
+        const table = firstTable(muya);
+
+        dragSelect(table, 0, 0, 1, 1);
+        const subMd = muya.getSelectedMarkdown();
+        expect(subMd).toContain('a1');
+        expect(subMd).toContain('b2');
+        expect(subMd).not.toContain('c1');
+        expect(subMd).toMatch(/\|\s*-+/);
+
+        muya.editor.selection.table.selectSingleCell(table.cellAt(1, 0) as TableBodyCell);
+        expect(muya.getSelectedMarkdown()).toBe('a2');
+
+        muya.editor.selection.table.selectTable(table);
+        const fullMd = muya.getSelectedMarkdown();
+        expect(fullMd).toContain('a1');
+        expect(fullMd).toContain('c3');
+        expect(fullMd).toMatch(/\|\s*-+/);
+    });
+
+    it('preserves GFM table markdown in getSelectedMarkdown() for cross-block selections spanning a table', () => {
+        const md = `Intro\n\n${TABLE_MD}\nOutro\n`;
+        const muya = bootMuya(md);
+        const first = muya.editor.scrollPage!.firstContentInDescendant()!;
+        const last = muya.editor.scrollPage!.lastContentInDescendant()!;
+        muya.editor.selection.setSelection(
+            { block: first, path: first.path, offset: 0 },
+            { block: last, path: last.path, offset: last.text.length },
+        );
+
+        const selected = muya.getSelectedMarkdown();
+        expect(selected).toContain('Intro');
+        expect(selected).toMatch(/\|\s*a1\s*\|\s*b1\s*\|\s*c1\s*\|/);
+        expect(selected).toContain('Outro');
+    });
+
+    it('computes the union bounding rect across all selected cells in getSelectionRect()', () => {
+        const muya = bootMuya(TABLE_MD);
+        const table = firstTable(muya);
+
+        // Stub layout geometry on cells in the 2x2 sub-rectangle.
+        const mockRect = (left: number, top: number, width: number, height: number): DOMRect =>
+            ({ left, top, right: left + width, bottom: top + height, width, height, x: left, y: top, toJSON: () => ({}) }) as DOMRect;
+
+        vi.spyOn(table.cellAt(0, 0)!.domNode!, 'getBoundingClientRect').mockReturnValue(mockRect(100, 200, 80, 30));
+        vi.spyOn(table.cellAt(0, 1)!.domNode!, 'getBoundingClientRect').mockReturnValue(mockRect(180, 200, 90, 30));
+        vi.spyOn(table.cellAt(1, 0)!.domNode!, 'getBoundingClientRect').mockReturnValue(mockRect(100, 230, 80, 40));
+        vi.spyOn(table.cellAt(1, 1)!.domNode!, 'getBoundingClientRect').mockReturnValue(mockRect(180, 230, 90, 40));
+
+        dragSelect(table, 0, 0, 1, 1);
+
+        expect(muya.getSelectionRect()).toEqual({
+            left: 100,
+            top: 200,
+            right: 270,
+            bottom: 270,
+            width: 170,
+            height: 70,
+        });
+
+        muya.editor.selection.table.clear();
+        expect(muya.getSelectionRect()).toBeNull();
+    });
+
+    it('supports both cross-cell drag selection and single-cell native text selection in readOnly mode (table lens)', () => {
+        const host = document.createElement('div');
+        document.body.appendChild(host);
+        const muya = new Muya(host, {
+            markdown: TABLE_MD,
+            readOnly: true,
+        } as ConstructorParameters<typeof Muya>[1]);
+        muya.init();
+        bootedHosts.push(muya.domNode);
+
+        const table = firstTable(muya);
+        const events: Array<Record<string, unknown>> = [];
+        muya.on('selection-change', (payload: unknown) => {
+            events.push(payload as Record<string, unknown>);
+        });
+
+        // Cross-cell drag works in readOnly mode and emits table selection-change.
+        dragSelect(table, 0, 0, 1, 1);
+        expect(muya.editor.selection.table.hasSelection).toBe(true);
+        expect(events.some(e => e.kind === 'table' && e.hasSelection === true)).toBe(true);
+        expect(muya.getSelectedMarkdown()).toMatch(/\|\s*-+/);
+
+        // Clearing restores empty markdown; a native range inside one cell is still readable.
+        muya.editor.selection.table.clear();
+        expect(muya.getSelectedMarkdown()).toBe('');
+
+        const cellContentDom = cellDom(table, 0, 0);
+        const walker = document.createTreeWalker(cellContentDom, NodeFilter.SHOW_TEXT);
+        const textNode = walker.nextNode()!;
+        const range = document.createRange();
+        range.setStart(textNode, 0);
+        range.setEnd(textNode, textNode.textContent!.length);
+        const sel = document.getSelection()!;
+        sel.removeAllRanges();
+        sel.addRange(range);
+
+        expect(muya.getSelectedMarkdown()).toBe('a1');
+    });
+});

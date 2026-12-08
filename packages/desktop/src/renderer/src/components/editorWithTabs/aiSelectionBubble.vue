@@ -109,18 +109,23 @@ const outsideHandler = (event: MouseEvent) => {
   emit('close')
 }
 
+let unmounted = false
+
 watch(() => props.visible, async visible => {
   if (visible) {
     customOpen.value = false
     customText.value = ''
     await nextTick()
-    document.addEventListener('mousedown', outsideHandler, true)
+    if (!unmounted && props.visible) {
+      document.addEventListener('mousedown', outsideHandler, true)
+    }
   } else {
     document.removeEventListener('mousedown', outsideHandler, true)
   }
-})
+}, { immediate: true })
 
 onBeforeUnmount(() => {
+  unmounted = true
   document.removeEventListener('mousedown', outsideHandler, true)
 })
 

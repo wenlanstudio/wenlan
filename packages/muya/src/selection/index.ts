@@ -1,6 +1,7 @@
 import type TableBodyCell from '../block/gfm/table/cell';
 import type { Muya } from '../muya';
-import type { IAnchorFocusInfo, IImageSelectionData, ISelection } from './types';
+import type { IAnchorFocusInfo, IImageSelectionData, ISelection, ISelectionRect } from './types';
+import { serializeTextSelection } from '../clipboard/copyData';
 import {
     getCursorCoords,
     getCursorYOffset,
@@ -128,6 +129,61 @@ class Selection {
      */
     getSelectedText(): string {
         return this._text.getSelectedText();
+    }
+
+    /**
+     * Markdown representation of the current selection across both text ranges
+     * and frozen rectangular table selections (a multi-cell table range yields
+     * GFM table markdown; a single frozen cell yields its plain text).
+     */
+    getSelectedMarkdown(): string {
+        if (this._table.hasSelection)
+            return this._table.getMarkdown();
+
+        const selection = this._text.getSelection();
+        if (!selection || selection.isCollapsed)
+            return '';
+
+        if (selection.anchor.block.muya !== this._muya || selection.focus.block.muya !== this._muya)
+            return '';
+
+        return serializeTextSelection(selection);
+    }
+
+    /**
+     * Viewport bounding box for the current selection — supporting both frozen
+     * table rectangles and native text ranges inside this editor.
+     */
+    getSelectionRect(): ISelectionRect | null {
+        if (this._table.hasSelection)
+            return this._table.getBoundingClientRect();
+
+        const sel = document.getSelection();
+        if (!sel || !sel.rangeCount || sel.isCollapsed)
+            return null;
+
+        const { anchorNode, focusNode } = sel;
+        if (
+            !anchorNode
+            || !focusNode
+            || !this._muya.domNode.contains(anchorNode)
+            || !this._muya.domNode.contains(focusNode)
+        ) {
+            return null;
+        }
+
+        const rect = sel.getRangeAt(0).getBoundingClientRect();
+        if (!rect.width && !rect.height)
+            return null;
+
+        return {
+            left: rect.left,
+            top: rect.top,
+            right: rect.right,
+            bottom: rect.bottom,
+            width: rect.width,
+            height: rect.height,
+        };
     }
 
     setSelection(anchor: IAnchorFocusInfo, focus: IAnchorFocusInfo): void {

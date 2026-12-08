@@ -126,6 +126,7 @@ import { exportStyledHTML, type HeaderFooterPart } from '@/util/exportHtml'
 import { applyCursor, isIndexCursor, serializeCursor } from '@/util/cursor'
 import EditorSearch from '../search/index.vue'
 import AiSelectionBubble from './aiSelectionBubble.vue'
+import { computeAiBubblePosition } from '@/util/aiBubblePosition'
 import MediaViewer from '../mediaViewer/index.vue'
 import bus from '@/bus'
 import notice from '@/services/notification'
@@ -311,6 +312,9 @@ const aiBubbleAgentId = ref('')
 const aiBubbleAgents = ref<Array<{ id: string; label: string; available: boolean }>>([])
 const aiRoute = useRoute()
 const aiProject = useProjectStore()
+let aiAgentsDetecting = false
+let pointerDownInContainer = false
+let aiBubbleRafId = 0
 
 const updateAiBubble = () => {
   if (aiRoute.path === '/teaching' || sourceCode.value) {
@@ -319,28 +323,30 @@ const updateAiBubble = () => {
   }
   const muya = editor.value
   if (!muya) return
-  const text = muya.getSelectedText() || ''
+  const text = muya.getSelectedMarkdown() || ''
   if (!text.trim()) {
     aiBubbleVisible.value = false
     return
   }
-  const sel = document.getSelection()
-  if (!sel || !sel.rangeCount || sel.isCollapsed) {
+  const rect = muya.getSelectionRect()
+  if (!rect || (!rect.width && !rect.height)) {
     aiBubbleVisible.value = false
     return
   }
-  const rect = sel.getRangeAt(0).getBoundingClientRect()
-  if (!rect.width && !rect.height) {
+  const containerRect = editorRef.value?.getBoundingClientRect() ?? null
+  const pos = computeAiBubblePosition(rect, containerRect)
+  if (!pos) {
     aiBubbleVisible.value = false
     return
   }
-  aiBubbleX.value = rect.left + rect.width / 2
-  aiBubbleY.value = rect.top - 6
+  aiBubbleX.value = pos.x
+  aiBubbleY.value = pos.y
   aiBubbleSelection.value = text
   aiBubbleSource.value = currentFile.value?.pathname || ''
   aiBubbleDir.value = aiProject.GET_ROOT_DIRECTORY() || ''
   // 默认 agent：defaultAgentId 优先，不可用 / 被禁时回退第一个可用项。
-  if (!aiBubbleAgents.value.length) {
+  if (!aiBubbleAgents.value.length && !aiAgentsDetecting) {
+    aiAgentsDetecting = true
     window.electron.ai.detectAgents().then(detections => {
       const configured = preferencesStore.externalAgents
       aiBubbleAgents.value = detections.map(d => ({
@@ -348,11 +354,26 @@ const updateAiBubble = () => {
         label: configured.find(a => a.id === d.id)?.label || d.id
       }))
       applyDefaultAgent()
-    }).catch(() => { /* 探测失败不阻断浮层显示 */ })
-  } else {
+    }).catch(() => { /* 探测失败不阻断浮层显示 */ }).finally(() => {
+      aiAgentsDetecting = false
+    })
+  } else if (aiBubbleAgents.value.length) {
     applyDefaultAgent()
   }
   aiBubbleVisible.value = true
+}
+
+const handleDocumentMouseUp = () => {
+  if (!pointerDownInContainer) return
+  pointerDownInContainer = false
+  // 只读透镜（如「表」透镜）下单格拖选文字不经由 clickHandler 派发 selection-change，
+  // 且用户拖选可能滑出容器边界再松手；下一帧等 TableRectSelection._onMouseUp 与
+  // 原生选区都落定后再同步一次浮层（常规选区同拍幂等）。
+  window.cancelAnimationFrame(aiBubbleRafId)
+  aiBubbleRafId = window.requestAnimationFrame(() => {
+    aiBubbleRafId = 0
+    updateAiBubble()
+  })
 }
 
 const applyDefaultAgent = (): void => {
@@ -575,8 +596,12 @@ watch(
   () => props.lens,
   (lens, prev) => {
     applyLens()
-    if (lens !== prev && isFormLens(lens) && isFormLens(prev)) {
-      restoreLensAnchor()
+    if (lens !== prev) {
+      aiBubbleVisible.value = false
+      editor.value?.editor.selection.table.clear()
+      if (isFormLens(lens) && isFormLens(prev)) {
+        restoreLensAnchor()
+      }
     }
   }
 )
@@ -1218,17 +1243,28 @@ const handleSelectAll = () => {
     return
   }
 
-  if (editor.value && editor.value.hasFocus()) {
-    editor.value.selectAll()
-  } else {
-    const activeElement = document.activeElement as HTMLElement | null
-    const nodeName = activeElement?.nodeName
-    if (nodeName === 'INPUT' || nodeName === 'TEXTAREA') {
-      const selectable = activeElement as HTMLInputElement | HTMLTextAreaElement | null
-      if (selectable && typeof selectable.select === 'function') {
-        selectable.select()
-      }
+  const activeElement = document.activeElement as HTMLElement | null
+  const nodeName = activeElement?.nodeName
+  if (nodeName === 'INPUT' || nodeName === 'TEXTAREA') {
+    const selectable = activeElement as HTMLInputElement | HTMLTextAreaElement | null
+    if (selectable && typeof selectable.select === 'function') {
+      selectable.select()
     }
+    return
+  }
+
+  if (!editor.value) return
+  // 只读透镜（如「表」透镜）下 contenteditable=false，点击单元格不会把
+  // activeElement 移进 domNode；此时若已有表格矩形选区或原生选区落在
+  // 编辑器内，Ctrl+A 仍应驱动 muya.selectAll()（单格 → 整表）。
+  const domNode = editor.value.domNode
+  const selNode = document.getSelection()?.anchorNode ?? null
+  const selectionInsideEditor =
+    editor.value.editor.selection.table.hasSelection ||
+    (selNode != null && domNode.contains(selNode))
+
+  if (editor.value.hasFocus() || selectionInsideEditor) {
+    editor.value.selectAll()
   }
 }
 
@@ -1891,6 +1927,7 @@ const handleFileChange = (payload: unknown) => {
     isReload
   } = (payload ?? {}) as FileChangePayload
   if (!editor.value) return
+  aiBubbleVisible.value = false
   const container = getScrollContainer()
   if (!container) return
 
@@ -2452,10 +2489,14 @@ onMounted(() => {
   // mousedown 后异步派发，立即清位会错过窗口（真机 trace 抓出）；300ms 内
   // 的落光标都算点击发起。**必须捕获阶段**（muya 在自己的 mousedown 处理器
   // 里就地落光标，冒泡监听晚于它）。
-  container.addEventListener('mousedown', () => { clickCursorPending = true }, true)
+  container.addEventListener('mousedown', () => {
+    clickCursorPending = true
+    pointerDownInContainer = true
+  }, true)
   container.addEventListener('mouseup', () => {
     window.setTimeout(() => { clickCursorPending = false }, 600)
   }, true)
+  document.addEventListener('mouseup', handleDocumentMouseUp)
 
   // M0 跳转编辑：只读透镜（栏/表）上双击 → 跳回文的对应块。原生 dblclick
   // 不受引擎 readOnly 事件闸影响；handler 自带透镜判据，文/页透镜零开销早退。
@@ -2575,7 +2616,9 @@ onMounted(() => {
 
     selectionChange.value = changes
     if (!sourceCode.value && editor.value) {
-      setSelectionWordCountFromText(editor.value.getSelectedText())
+      setSelectionWordCountFromText(
+        editor.value.getSelectedText() || editor.value.getSelectedMarkdown()
+      )
     }
     updateAiBubble()
     // Emit cursor position for the status-bar line:column indicator.
@@ -2693,6 +2736,10 @@ onBeforeUnmount(() => {
   bus.off('language-changed', handleLanguageChanged)
 
   document.removeEventListener('keyup', keyup)
+  document.removeEventListener('mouseup', handleDocumentMouseUp)
+  window.cancelAnimationFrame(aiBubbleRafId)
+  aiBubbleRafId = 0
+  pointerDownInContainer = false
   editorStore.SET_SELECTION_WORD_COUNT(null)
 
   // Remove the manual scroll listener; engine `on(...)` listeners are torn down

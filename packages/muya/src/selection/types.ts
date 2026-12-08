@@ -101,3 +101,12 @@ export interface IImageSelectionData {
     imageId: string;
     block: Format;
 }
+
+export interface ISelectionRect {
+    left: number;
+    top: number;
+    right: number;
+    bottom: number;
+    width: number;
+    height: number;
+}
