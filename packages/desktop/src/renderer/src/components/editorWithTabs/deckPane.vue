@@ -469,6 +469,8 @@ const postToDeck = (msg: Record<string, unknown>): void => {
 const deckPlain = (msg: Record<string, unknown>): Record<string, unknown> =>
   JSON.parse(JSON.stringify(msg)) as Record<string, unknown>
 
+const EXEC_FONT_SIZES = [0, 12, 14, 16, 18, 20, 22, 24]
+
 // —— 放映发题·页面注入模式（2026-11-16）：按钮/浮层都在 deck 页面内（exec-present），
 // 宿主只当数据桥：capability（教师进房开页面按钮）与 quiz-state（实况/揭晓投影）两条推送。
 // 实况数据全部来自 teaching store（opened 广播的 classroom.question 为本班显示序选项，
@@ -676,9 +678,10 @@ const fenceBodyOf = (mdLines: string[], line: number, end: number): string => {
 const sendExecCapability = async (): Promise<void> => {
   if (props.leaf !== 'present') return
   const docPath = pathname.value
+  const execFontSize = preferencesStore.execOutputFontSize
   if (!docPath) {
     // 未保存文档不下发 ▶：引擎按 docPath 锚定会话与 documentDir（file= 物化要用）。
-    postToDeck({ type: 'md2s:exec-capability', docPath: '', enabled: false, blocks: [] })
+    postToDeck({ type: 'md2s:exec-capability', docPath: '', enabled: false, blocks: [], execFontSize })
     return
   }
   try {
@@ -702,13 +705,22 @@ const sendExecCapability = async (): Promise<void> => {
         code: fenceBodyOf(mdLines, b.line, b.end)
       }
     })
-    postToDeck(deckPlain({ type: 'md2s:exec-capability', docPath, enabled: true, blocks }))
+    postToDeck(deckPlain({ type: 'md2s:exec-capability', docPath, enabled: true, blocks, execFontSize }))
   } catch (e) {
     // parse 挂了别把放映拖下水：静默降级为无 ▶，只在控制台留痕。
     console.error('[deckPane] mdcode2run parse failed:', e)
-    postToDeck({ type: 'md2s:exec-capability', docPath, enabled: false, blocks: [] })
+    postToDeck({ type: 'md2s:exec-capability', docPath, enabled: false, blocks: [], execFontSize })
   }
 }
+
+// 浮层里点 A-/A+ 后只回传一个数字；偏好落盘由宿主负责（页面侧拿不到 electron-store）。
+// 回写经 watch 再推回页面，让同一应用的多块 deck 共用一份字号。
+watch(
+  () => preferencesStore.execOutputFontSize,
+  fontSize => {
+    postToDeck({ type: 'md2s:exec-font-size', fontSize })
+  }
+)
 
 const onExecRequest = async (data: {
   reqId: string
@@ -966,6 +978,13 @@ const onMessage = (ev: MessageEvent): void => {
     case 'md2s:exec-cancel':
       if (execReq && execReq.reqId === String(data.reqId)) execReq = null
       break
+    case 'md2s:exec-font-change': {
+      const fontSize = Number(data.fontSize)
+      if (EXEC_FONT_SIZES.includes(fontSize)) {
+        preferencesStore.SET_SINGLE_PREFERENCE({ type: 'execOutputFontSize', value: fontSize })
+      }
+      break
+    }
     case 'md2s:link-open': {
       // 链接浮层「↗ 浏览器打开」：iframe 内嵌不了大站时的兜底。只放行 http(s)，
       // 拦掉 javascript:/file: 等——链接文本来自讲义，不能让它借 shell 执行任意东西。

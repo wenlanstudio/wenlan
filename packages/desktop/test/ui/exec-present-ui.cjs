@@ -118,7 +118,7 @@ const buildCapability = md => {
         replayable: first !== undefined && b.line > first,
       }
     })
-    return { docPath: FIXTURE, enabled: true, blocks }
+    return { docPath: FIXTURE, enabled: true, blocks, execFontSize: 0 }
   } finally {
     engine.dispose()
   }
@@ -316,6 +316,44 @@ const main = async () => {
     check("backdrop-filter ≤2px（别把背后代码糊成光斑）", blurPx <= 2, visual.blur)
     check("居中覆盖且不给 section 让位", visual.secPad === "", `paddingBottom=${visual.secPad}`)
     await shot("01-float-default.png")
+
+    // ── A-/A+ 字号：显式档位、宿主回写、0 恢复跟随 ────────────────────
+    const readFs = () => frame.$eval(".md2s-exec-overlay",
+      e => parseFloat(getComputedStyle(e).fontSize))
+    const baselineFs = await readFs()
+    // 先钉一个中间档，避免 fixture 的跟随值已顶到 24 时 A+ 无升档空间。
+    await send({ type: "md2s:exec-font-size", fontSize: 16 })
+    await frame.waitForFunction(
+      () => parseFloat(getComputedStyle(document.querySelector(".md2s-exec-overlay")).fontSize) === 16,
+      { timeout: 3000 })
+    check("宿主下发显式档位立即生效", (await readFs()) === 16, `baseline=${baselineFs}`)
+
+    await frame.click(".md2s-exec-fsplus")
+    await frame.waitForFunction(() => parseFloat(getComputedStyle(
+      document.querySelector(".md2s-exec-overlay")).fontSize) === 18, { timeout: 3000 })
+    await page.waitForFunction(
+      () => window.__hostMsgs.some(m => m.type === "md2s:exec-font-change"), { timeout: 3000 })
+    const fontChange = (await hostMsgs()).filter(m => m.type === "md2s:exec-font-change").pop()
+    check("A+ 升一档并回写宿主", fontChange && fontChange.fontSize === 18,
+      JSON.stringify(fontChange))
+
+    await frame.click(".md2s-exec-fsplus")
+    await frame.waitForFunction(() => parseFloat(getComputedStyle(
+      document.querySelector(".md2s-exec-overlay")).fontSize) === 20, { timeout: 3000 })
+    await shot("06-font-size.png")
+
+    await frame.click(".md2s-exec-fsminus")
+    await frame.waitForFunction(() => parseFloat(getComputedStyle(
+      document.querySelector(".md2s-exec-overlay")).fontSize) === 18, { timeout: 3000 })
+    check("A- 回退一档", (await readFs()) === 18)
+
+    await send({ type: "md2s:exec-font-size", fontSize: 0 })
+    await frame.waitForFunction(
+      n => Math.abs(parseFloat(getComputedStyle(
+        document.querySelector(".md2s-exec-overlay")).fontSize) - n) < 0.1,
+      { timeout: 3000 }, baselineFs)
+    check("宿主下发 0 恢复跟随幻灯片", Math.abs((await readFs()) - baselineFs) < 0.1,
+      `baseline=${baselineFs} follow=${await readFs()}`)
 
     // ── ◐ 三档透明度（真点击） ──────────────────────────────────────────
     const alphas = [alphaOf(visual.bg)]

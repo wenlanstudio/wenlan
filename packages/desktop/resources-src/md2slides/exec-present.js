@@ -28,7 +28,9 @@
  *   页→宿主  md2s:exec { reqId, docPath, line }
  *   宿主→页  md2s:exec-state { reqId, event } / md2s:exec-result { reqId, result }
  *            / md2s:exec-error { reqId, error }
+ *            / md2s:exec-font-size { fontSize } —— 0=跟随幻灯片，其余为 px 档位
  *   页→宿主  md2s:exec-stop { reqId, docPath, jobId } / md2s:exec-cancel { reqId }
+ *            / md2s:exec-font-change { fontSize } —— A-/A+ 的用户选择，由宿主落盘
  *   宿主→页  md2s:export（已有）→ 顺手关浮层，别让结果条留在出片里
  *   宿主→页  md2s:follow { page, locked } —— 课堂跟随：对齐到老师那一页；
  *            locked 时吃掉导航键（学生端只读跟随）。与 ▶ 桥同源：跨源宿主
@@ -41,6 +43,9 @@
 (function () {
   var CSS_ID = "md2s-exec-css";
   var CONFIRM_KEY = "md2s-exec-confirmed";
+  var EXEC_FONT_SIZES = [12, 14, 16, 18, 20, 22, 24];
+  // 0=跟随幻灯片。档位放模块级：deck 重建只换 DOM，用户选择要跨重建保留。
+  var execFontSize = 0;
   var MAX_STREAM = 20000;
   var KIND_LABEL = { figure: "图形", table: "表格", text: "输出", none: "无返回值", job: "作业", echarts: "图表" };
 
@@ -142,6 +147,10 @@
     ".md2s-exec-alphabtn { cursor: pointer; color: #bbb; padding: 0 6px; font-size: 1.1em; }",
     ".md2s-exec-alphabtn:hover { color: #fff; }",
     ".md2s-exec-alphabtn.md2s-exec-on { color: #9cdcfe; }",
+    ".md2s-exec-fsbtn { cursor: pointer; color: #bbb; padding: 0 5px; font-size: 1.1em;",
+    "  font-family: Consolas, monospace; }",
+    ".md2s-exec-fsbtn:hover { color: #fff; }",
+    ".md2s-exec-fsbtn.md2s-exec-on { color: #9cdcfe; }",
     ".md2s-exec-stop { cursor: pointer; color: #f48771; padding: 0 4px; }",
     ".md2s-exec-body { flex: 1 1 auto; overflow: auto; padding: 8px 12px; }",
     ".md2s-exec-body pre { margin: 0 0 8px; font-family: Consolas, monospace;",
@@ -208,6 +217,44 @@
     style.id = CSS_ID;
     style.textContent = EXEC_CSS;
     document.head.appendChild(style);
+  };
+
+  /** 跟随档要从当前幻灯片实测字号起步，避免从 0 直接跳到 12 反而变小。 */
+  var slideFontSize = function () {
+    try {
+      var sample = document.querySelector("section pre");
+      var slideFs = sample ? parseFloat(window.getComputedStyle(sample).fontSize) : 0;
+      return slideFs > 0 ? Math.max(12, Math.min(24, Math.round(slideFs * 0.8))) : 13;
+    } catch (e) { return 13; }
+  };
+
+  var currentFontSize = function () {
+    return EXEC_FONT_SIZES.indexOf(execFontSize) >= 0 ? execFontSize : slideFontSize();
+  };
+
+  /** 跟随态按可见字号就近进入档位；显式档低于 12 时回到跟随，给 A- 一个出口。 */
+  var stepFontSize = function (dir) {
+    var base = currentFontSize();
+    var i = EXEC_FONT_SIZES.indexOf(execFontSize);
+    if (i < 0) {
+      i = dir > 0 ? EXEC_FONT_SIZES.length - 1 : 0;
+      for (var k = 0; k < EXEC_FONT_SIZES.length; k++) {
+        if (dir > 0 && EXEC_FONT_SIZES[k] >= base) { i = k; break; }
+        if (dir < 0 && EXEC_FONT_SIZES[k] <= base) { i = k; }
+      }
+    } else {
+      i += dir;
+    }
+    if (i < 0) return 0;
+    return EXEC_FONT_SIZES[Math.min(EXEC_FONT_SIZES.length - 1, i)];
+  };
+
+  var setExecFontSize = function (size, announce) {
+    var next = EXEC_FONT_SIZES.indexOf(Number(size)) >= 0 ? Number(size) : 0;
+    if (next === execFontSize) return;
+    execFontSize = next;
+    if (overlay && overlay.applyFontSize) overlay.applyFontSize();
+    if (announce) post({ type: "md2s:exec-font-change", fontSize: execFontSize });
   };
 
   /** 表头跟随主题：量 deck 里真实 th 的渲染值，量不到回退深灰。 */
@@ -639,6 +686,7 @@
       enabled: !!cap.enabled,
       blocks: Array.isArray(cap.blocks) ? cap.blocks : []
     };
+    setExecFontSize(cap.execFontSize, false);
     injectCss();
     measureTh();
     if (!capability.enabled) return;
@@ -768,6 +816,8 @@
       '  <span class="md2s-exec-status md2s-exec-busy">准备中…</span>',
       '  <span class="md2s-exec-alphabtn" tabindex="-1" title="切换背景透明度">◐</span>',
       '  <span class="md2s-exec-splitbtn" tabindex="-1" title="切换 居中浮层 / 左右分栏">⇆</span>',
+      '  <span class="md2s-exec-fsbtn md2s-exec-fsminus" tabindex="-1" title="减小输出区字号">A-</span>',
+      '  <span class="md2s-exec-fsbtn md2s-exec-fsplus" tabindex="-1" title="增大输出区字号">A+</span>',
       '  <span class="md2s-exec-close" tabindex="-1" title="关闭（Esc；确定键按下聚焦钮）">✕ 收起</span>',
       '</div>',
       '<div class="md2s-exec-body"></div>'
@@ -775,18 +825,13 @@
     el.querySelector(".md2s-exec-title").textContent = title + " · " + (lang || "code");
     document.body.appendChild(el);
 
-    // 字号跟随幻灯片：投屏上写死 13px 是蚂蚁字；封顶 24 免得大表格爆炸。
-    try {
-      var sample = document.querySelector("section pre");
-      var slideFs = sample ? parseFloat(window.getComputedStyle(sample).fontSize) : 0;
-      if (slideFs > 0) el.style.fontSize = Math.max(12, Math.min(24, Math.round(slideFs * 0.8))) + "px";
-    } catch (e) { /* 保持 CSS 默认 */ }
-
     var statusEl = el.querySelector(".md2s-exec-status");
     var sessionEl = el.querySelector(".md2s-exec-session");
     var body = el.querySelector(".md2s-exec-body");
     var splitBtn = el.querySelector(".md2s-exec-splitbtn");
     var alphaBtn = el.querySelector(".md2s-exec-alphabtn");
+    var fsMinusBtn = el.querySelector(".md2s-exec-fsminus");
+    var fsPlusBtn = el.querySelector(".md2s-exec-fsplus");
     var sec = document.querySelector("section.md2s-current");
     var splitMode = false;
     var alphaLevel = 1;  // 1=68% 默认；0=52% 更透；2=94% 近实心
@@ -798,6 +843,16 @@
       el.classList.add("md2s-exec-alpha-" + alphaLevel);
       alphaBtn.classList.toggle("md2s-exec-on", alphaLevel !== 1);
       alphaBtn.title = "背景透明度：" + ALPHA_LABEL[alphaLevel] + "（点按循环切换）";
+    };
+
+    var applyFontSize = function () {
+      var px = currentFontSize();
+      el.style.fontSize = px + "px";
+      var label = execFontSize ? execFontSize + "px" : "跟随幻灯片 " + px + "px";
+      fsMinusBtn.title = "减小输出区字号（当前：" + label + "）";
+      fsPlusBtn.title = "增大输出区字号（当前：" + label + "）";
+      fsMinusBtn.classList.toggle("md2s-exec-on", execFontSize !== 0);
+      fsPlusBtn.classList.toggle("md2s-exec-on", execFontSize !== 0);
     };
 
     var restoreSec = function () {
@@ -827,6 +882,7 @@
     };
     var applyLayout = function () { return splitMode ? enableSplit() : applyFloat(); };
     applyAlpha();
+    applyFontSize();
 
     el.querySelector(".md2s-exec-close").addEventListener("click", function () { closeOverlay(); });
     alphaBtn.addEventListener("click", function (e) {
@@ -839,6 +895,14 @@
       e.stopPropagation();
       splitMode = !splitMode;
       applyLayout();
+    });
+    fsMinusBtn.addEventListener("click", function (e) {
+      e.stopPropagation();
+      setExecFontSize(stepFontSize(-1), true);
+    });
+    fsPlusBtn.addEventListener("click", function (e) {
+      e.stopPropagation();
+      setExecFontSize(stepFontSize(1), true);
     });
     window.addEventListener("keydown", onKey, true);
     askOthersToDismiss();
@@ -858,6 +922,7 @@
         statusEl.textContent = text;
       },
       applyLayout: applyLayout,
+      applyFontSize: applyFontSize,
       destroy: function () {
         window.removeEventListener("keydown", onKey, true);
         restoreSec();
@@ -1606,6 +1671,9 @@
         break;
       case "md2s:exec-error":
         handleError(d.reqId, d.error);
+        break;
+      case "md2s:exec-font-size":
+        setExecFontSize(d.fontSize, false);
         break;
       case "md2s:follow":
         applyFollow(d);

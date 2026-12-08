@@ -54,6 +54,8 @@ export interface PreferencesState {
   fontSize: number
   lineHeight: number
   codeFontSize: number
+  /** 0 表示放映运行面板字号跟随幻灯片；其余为显式 px 档位。 */
+  execOutputFontSize: number
   codeFontFamily: string
   codeBlockLineNumbers: boolean
   sourceCodeLineNumbers: boolean
@@ -212,6 +214,7 @@ export const usePreferencesStore = defineStore('preferences', {
     fontSize: 16,
     lineHeight: 1.6,
     codeFontSize: 14,
+    execOutputFontSize: 0,
     codeFontFamily: 'DejaVu Sans Mono',
     codeBlockLineNumbers: false,
     sourceCodeLineNumbers: true,
