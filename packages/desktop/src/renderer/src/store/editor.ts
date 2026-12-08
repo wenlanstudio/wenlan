@@ -34,6 +34,7 @@ import type {
 } from '@shared/types/files'
 import { DEFAULT_PLANTUML_SERVER } from '@shared/types/preferences'
 import { RENAME_PAIR_WINDOW_MS } from './treeRenamePair'
+import { isVirtualDocument } from '@shared/virtualDocument'
 
 // ----------------------------------------------------------------------------
 // Local helper types
@@ -594,6 +595,16 @@ export const useEditorStore = defineStore('editor', {
 
     FILE_SAVE_AS(): void {
       if (!this.currentFile) return
+      // 内存型考试卷禁另存为（ASSESSMENT-DELIVERY §4.3）：合成 URI 无落盘语义
+      if (isVirtualDocument(this.currentFile)) {
+        notice.notify({
+          title: '考试卷不可另存为',
+          message: '考试卷为内存文档，不提供本地另存为或导出。',
+          type: 'warning',
+          showConfirm: false
+        })
+        return
+      }
       this.flushActiveEditor()
       const projectStore = useProjectStore()
       const { id, filename, pathname, markdown } = this.currentFile
@@ -1533,7 +1544,8 @@ export const useEditorStore = defineStore('editor', {
       if (isDirty) {
         tab.isSaved = false
         // 代码文件 tab 不进自动保存：只手动 Ctrl+S（物化文件防误改；拍板 12-07）。
-        if (pathname && autoSave && tab.kind !== 'code') {
+        // 内存型考试卷同样不进本地 autosave（草稿由服务端承接，设计 §八）。
+        if (pathname && autoSave && tab.kind !== 'code' && !isVirtualDocument(tab)) {
           const options = getOptionsFromState(tab)
           this.HANDLE_AUTO_SAVE({
             id,
@@ -1630,6 +1642,8 @@ export const useEditorStore = defineStore('editor', {
 
     EXPORT({ type, content, pageOptions }: ExportPayload): void {
       if (this.currentFile === null) return
+      // 内存型考试卷禁一切导出（Word/PDF/PPTX/HTML，设计 §4.3）
+      if (isVirtualDocument(this.currentFile)) return
 
       const { filename, pathname } = this.currentFile
       window.electron.ipcRenderer.send('mt::response-export', {
@@ -1646,6 +1660,7 @@ export const useEditorStore = defineStore('editor', {
     // mode CodeMirror writes straight to it, so `engine.getMarkdown()` would be stale (#5379).
     async EXPORT_PANDOC(target: string): Promise<void> {
       if (this.currentFile === null) return
+      if (isVirtualDocument(this.currentFile)) return
 
       this.flushActiveEditor()
       const { pathname, markdown } = this.currentFile
@@ -2214,7 +2229,11 @@ const createBufferedEditorState = (state: unknown): BufferedEditorState | null =
 
   return {
     currentFileId: s.currentFileId || s.currentFile?.id || null,
-    tabs: (s.tabs as Array<Partial<IFileState> & { id: string }>).map(createBufferedTabState),
+    // 内存型考试卷不进会话恢复（ASSESSMENT-DELIVERY §4.3）：合成 URI 无盘路径，
+    // 崩溃后靠服务端草稿重拉，不靠本地 buffer（设计 §八）。
+    tabs: (s.tabs as Array<Partial<IFileState> & { id: string }>)
+      .filter((tab) => !isVirtualDocument(tab))
+      .map(createBufferedTabState),
     restoreWarnings: Array.isArray(s.restoreWarnings)
       ? (s.restoreWarnings as RestoreWarning[])
         .map(createBufferedRestoreWarning)

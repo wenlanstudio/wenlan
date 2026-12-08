@@ -1,6 +1,7 @@
 import type { IFileState } from '@shared/types/files'
 import { wordCount as getWordCount } from '@muyajs/core'
 import { getUniqueId, deepClone } from '../util'
+import { makeExamUri } from '@shared/virtualDocument'
 
 // Helper module (NOT a Pinia store): defaults and factories for the editor
 // document state objects.
@@ -84,6 +85,7 @@ const documentStateKeys = [
   'filename',
   'markdown',
   'kind',
+  'virtual',
   'encoding',
   'lineEnding',
   'trimTrailingNewline',
@@ -138,6 +140,26 @@ export const getBlankFileState = (
     // to this baseline, even before the document has ever been saved.
     lastSavedHistoryId: 0
   }) as IFileState
+}
+
+/**
+ * 内存型考试卷文档状态（ASSESSMENT-DELIVERY §4.3）：合成 URI 作 pathname，
+ * virtual=true 让所有排除链（恢复/导出/autosave/quick open/最近文件）识别。
+ * markdown 来自服务端变体拉取（学生版，已剥答案），崩溃恢复靠服务端草稿重拉。
+ */
+export const getVirtualExamFileState = (
+  sessionId: string | number,
+  materialId: string | number,
+  markdown: string,
+  filename: string = '考试卷'
+): IFileState => {
+  const state = getBlankFileState([], defaultFileStateWithoutId.encoding.encoding,
+    defaultFileStateWithoutId.lineEnding, markdown)
+  state.pathname = makeExamUri(sessionId, materialId)
+  state.filename = filename
+  state.virtual = true
+  state.isSaved = true // 内存文档永不走本地保存链
+  return state
 }
 
 /**

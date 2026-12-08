@@ -77,6 +77,13 @@ export interface IFileState {
   markdown: string
   /** 文档种类：'md'=讲义（默认，缺省即 md），'code'=代码/文本文件（CM6 视图）。 */
   kind?: 'md' | 'code'
+  /**
+   * 内存型考试卷（ASSESSMENT-DELIVERY §4.3）：true = 无盘路径，pathname 是合成 URI
+   * `wenlan-exam://<sessionId>/<materialId>`。整链排除：会话恢复/文件树/watcher/
+   * 搜索/quick open/最近文件/另存为与导出/自动保存。判定的唯一来源是
+   * `isVirtualDocument()`（store/help.ts）。
+   */
+  virtual?: boolean
   isSaved: boolean
   encoding: FileEncoding
   lineEnding: LineEnding | string

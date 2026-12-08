@@ -10,9 +10,11 @@ import { ensureWindowPosition, zoomIn, zoomOut } from './utils'
 import { TITLE_BAR_HEIGHT, editorWinOptions, isLinux, isOsx, isWindows } from '../config'
 import { showEditorContextMenu } from '../contextMenu/editor'
 import { loadMarkdownFile, loadCliMarkdownFile } from '../filesystem/markdown'
+import type { MarkdownDocumentRaw } from '../filesystem/markdown'
 import { switchLanguage } from '../spellchecker'
 import { t } from '../i18n'
 import fs from 'fs'
+import { isVirtualDocument, makeExamUri } from '@shared/virtualDocument'
 
 type RawMarkdownDocument = Awaited<ReturnType<typeof loadMarkdownFile>>
 
@@ -302,6 +304,42 @@ class EditorWindow extends BaseWindow {
     // TODO: Don't allow new files if quitting.
     if (this.lifecycle === WindowLifecycle.QUITTED) return
     this.openTabs([{ filePath, options, selected }])
+  }
+
+  /**
+   * 打开内存型考试卷（ASSESSMENT-DELIVERY §4.3）：markdown 已由服务端变体拉取，
+   * 不读盘、不写盘、不注册 watcher/最近文件。合成 URI 由 makeExamUri 生成。
+   * 崩溃恢复靠服务端草稿重拉，不走本窗口的 buffer 链。
+   */
+  openVirtualTab(
+    sessionId: string | number,
+    materialId: string | number,
+    markdown: string,
+    options: Record<string, unknown> = {},
+    selected: boolean = true
+  ): string {
+    if (this.lifecycle === WindowLifecycle.QUITTED) {
+      throw new Error('Editor window is quitting')
+    }
+    const { browserWindow } = this
+    const uri = makeExamUri(sessionId, materialId)
+    const rawDocument: MarkdownDocumentRaw = {
+      pathname: uri,
+      filename: `考试卷-${sessionId}`,
+      markdown,
+      virtual: true,
+      encoding: { encoding: 'utf8', isBom: false },
+      lineEnding: 'lf',
+      adjustLineEndingOnSave: false,
+      trimTrailingNewline: 2,
+      isMixedLineEndings: false
+    }
+    if (this.lifecycle === WindowLifecycle.READY) {
+      this._doOpenTab(rawDocument, options, selected)
+    } else {
+      this._filesToOpen!.push({ doc: rawDocument, options, selected })
+    }
+    return uri
   }
 
   /**
@@ -617,11 +655,17 @@ class EditorWindow extends BaseWindow {
       return
     }
 
-    if (!rawDocument.isPendingCreation) {
-      ipcMain.emit('watcher-watch-file', browserWindow, pathname)
-      appMenu.addRecentlyUsedDocument(pathname)
+    // 内存型考试卷（ASSESSMENT-DELIVERY §4.3）：不注册 watcher、不记最近文件、
+    // 不入 _openedFiles 的磁盘路径记忆——合成 URI 无盘路径，整链排除从这里起。
+    if (!isVirtualDocument(rawDocument)) {
+      if (!rawDocument.isPendingCreation) {
+        ipcMain.emit('watcher-watch-file', browserWindow, pathname)
+        appMenu.addRecentlyUsedDocument(pathname)
+      }
+      if (!_openedFiles!.includes(pathname)) _openedFiles!.push(pathname)
+    } else {
+      log.info(`[virtual-exam] skip watcher/recent for ${pathname}`)
     }
-    if (!_openedFiles!.includes(pathname)) _openedFiles!.push(pathname)
     // 主进程按扩展名统一打 kind（单一事实源——树点击/对话框/拖拽/恢复各入口
     // 都汇到这里，渲染层不自判）。kind 缺省 'md'（createDocumentState 默认）。
     const kind = hasCodeFileExtension(pathname) ? 'code' : 'md'

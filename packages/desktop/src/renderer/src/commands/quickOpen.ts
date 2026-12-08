@@ -4,6 +4,7 @@ import FileSearcher from '@/node/fileSearcher'
 import type { EditorState } from '@/store/editor'
 import getCommandDescriptionById from './descriptions'
 import { t } from '../i18n'
+import { isExamUri, isVirtualDocument } from '@shared/virtualDocument'
 
 const SPECIAL_CHARS = /[\[\]\\^$.\|\?\*\+\(\)\/]{1}/g // eslint-disable-line no-useless-escape
 
@@ -89,6 +90,9 @@ class QuickOpenCommand {
     }
 
     this.subcommands = _editorState.tabs
+      // 内存型考试卷不进 quick open（ASSESSMENT-DELIVERY §4.3）：合成 URI 不该
+      // 被当磁盘文件重开；考试卷只能通过教学 Tab 按场次拉取。
+      .filter((tab) => !isVirtualDocument(tab))
       .map((tab) => tab.pathname)
       // Filter untitled tabs
       .filter((tabPath: string | null | undefined) => !!tabPath)
@@ -106,6 +110,8 @@ class QuickOpenCommand {
   }
 
   executeSubcommand = async(id: string): Promise<void> => {
+    // 深度防御：即便 UI 漏过滤，合成 URI 也绝不走磁盘打开链
+    if (isExamUri(id)) return
     const { windowId } = window.marktext!.env!
     window.electron.ipcRenderer.send('mt::open-file-by-window-id', windowId, id)
   }

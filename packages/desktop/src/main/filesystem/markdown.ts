@@ -17,8 +17,10 @@ interface MarkdownDocumentOptions {
   encoding: Encoding
 }
 
-interface MarkdownDocumentRaw {
+export interface MarkdownDocumentRaw {
   isPendingCreation?: boolean
+  /** 内存型考试卷：无盘路径，pathname 是合成 URI（ASSESSMENT-DELIVERY §4.3） */
+  virtual?: boolean
   markdown: string
   filename: string
   pathname: string
