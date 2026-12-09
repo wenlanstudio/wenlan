@@ -8,15 +8,15 @@
  * （runners/shell-session.js）。没有会话上下文（无文档路径）或显式关闸
  * （config/fm 的 shell.SESSION=false，存量讲义逃生口）退回一次性执行。
  *
- * **一次性（非交互）的原有语义保留**：job 块仍走 startJob（作业有独立生命周期，
- * 不进会话）；兼容路径逐字不动。会话族的身份键 = 文档 × 语言族（index.js ctxOf），
- * 一篇 md 一个 notebook。
+ * **一次性（非交互）的原有语义保留**：job 块走 startJob / startRemoteJob（作业有独立
+ * 生命周期，不进会话）；兼容路径逐字不动。会话族的身份键 = 文档 × 语言族（index.js
+ * ctxOf），一篇 md 一个 notebook。
  *
  * 纯 Node：不依赖 DOM。
  */
 
 const { runShell, prepareScript, resolveTarget, parseFrontMatter, findLocalShell } = require("../runners/shell")
-const { startJob } = require("../runners/job")
+const { startJob, startRemoteJob } = require("../runners/job")
 const { createShellSession } = require("../runners/shell-session")
 const { SessionManager } = require("../sessions")
 const { sessionRun, chapterWorkdir } = require("../session-run")
@@ -63,14 +63,18 @@ const create = ({ config = {} } = {}) => {
         return { ok: false, kind: "none", stdout: "", text: "", error: "代码块为空（剥掉提示符后没有可执行的命令）" }
       }
       const frontMatter = parseFrontMatter(doc.md ?? "")
-      // job 模式（```bash job）：异步启动本机长任务，立即返回句柄——日志持续外发，
-      // 终止按钮是消费者的 UI 事。作业跑在章工作目录（file= 物化的材料就在那里）；
-      // 远端作业是 tunnel×job 的合流，杀 ssh 连接是假终止，v1 不做、如实报错。
+      // job 模式（```bash job）：异步启动长任务，立即返回句柄——日志持续外发，终止按钮
+      // 是消费者的 UI 事。本机作业跑在章工作目录（file= 物化的材料就在那里），走
+      // startJob（taskkill 树杀）；远端作业走 startRemoteJob（专用 ssh2 连接 + setsid
+      // 进程组，kill -- -pgid 真杀树，不是断连接的假终止）。
       // 作业不进会话：作业有自己的生命周期（attachJob），会话代管是假终止。
       if (opts.meta?.job) {
         const target = resolveTarget({ raw: source, config, frontMatter })
+        if (target.error) {
+          return { ok: false, kind: "none", stdout: "", text: "", error: target.error }
+        }
         if (target.mode === "remote") {
-          return { ok: false, kind: "none", stdout: "", text: "", error: "作业模式暂只支持本机执行——远端作业请去掉 job 标注按一次性执行（终止远端进程是假终止）" }
+          return startRemoteJob({ script, target, config, onLog: opts.onChunk })
         }
         const workdir = opts.session?.workdirKey ? chapterWorkdir(opts.session.workdirKey) : doc.dir
         return startJob({ script, config, cwd: workdir, onLog: opts.onChunk })

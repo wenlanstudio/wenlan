@@ -172,10 +172,14 @@ class Code extends Parent {
                     return;
                 }
 
+                // The info string is part of the fence identity: several blocks
+                // can share the same body (e.g. three identical zoo.cfg files for
+                // different hosts), and only `file=user@host:/path` tells them apart.
+                const info = this.parent?.meta?.lang ?? '';
                 this.domNode!.dispatchEvent(new CustomEvent(CODE_RUN_EVENT, {
                     bubbles: true,
                     composed: true,
-                    detail: { text: codeContent.text },
+                    detail: { text: codeContent.text, info },
                 }));
             });
         }

@@ -2,12 +2,13 @@ import { describe, expect, it } from 'vitest'
 import type { Md2rBlockInfo } from '@shared/types/mdcode2run'
 import { codeSlice, findFenceByCode } from '@/util/fenceRun'
 
-// Issue #4 — muya's run button only carries the code text; the host has to
-// resolve it back to a 0-based fence line for mdcode2run.run().
+// Issue #4 — muya's run button carries the code text plus the fence info string;
+// the host has to resolve them back to a 0-based fence line for mdcode2run.run().
 
 const block = (over: Partial<Md2rBlockInfo> = {}): Md2rBlockInfo => ({
   index: 0,
   lang: 'python',
+  info: 'python',
   family: 'python',
   supported: true,
   runnable: true,
@@ -67,6 +68,30 @@ describe('fenceRun — findFenceByCode', () => {
     ]
     const md = ['```python', 'print(1)', '```', '', '```bash', 'print(1)', '```', ''].join('\n')
     expect(findFenceByCode(md, same, 'print(1)')?.line).toBe(4)
+  })
+
+  it('uses the info string to pick the right block when identical bodies write to different hosts', () => {
+    const infos = [
+      'properties file=zhangsan@node1:/opt/zoo.cfg',
+      'properties file=zhangsan@node2:/opt/zoo.cfg',
+      'properties file=zhangsan@node3:/opt/zoo.cfg'
+    ]
+    const md = infos.flatMap((info) => [`\`\`\`${info}`, 'tickTime=2000', '```', '']).join('\n')
+    const blocks = infos.map((info, index) => block({
+      index,
+      line: index * 4,
+      end: index * 4 + 3,
+      lang: 'properties',
+      info,
+      family: 'file',
+      role: 'file',
+      runnable: true
+    }))
+
+    expect(findFenceByCode(md, blocks, 'tickTime=2000', infos[1])?.line).toBe(4)
+    expect(findFenceByCode(md, blocks, 'tickTime=2000', infos[2])?.line).toBe(8)
+    expect(findFenceByCode(md, blocks, 'tickTime=2000')?.line).toBe(0)
+    expect(findFenceByCode(md, blocks, 'tickTime=2000', 'unknown info')?.line).toBe(0)
   })
 
   it('still returns a non-runnable block (the caller decides not to run it)', () => {

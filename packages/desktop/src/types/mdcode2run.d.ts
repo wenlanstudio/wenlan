@@ -27,6 +27,8 @@ declare module 'mdcode2run' {
   /** 引擎内部围栏对象（含 code 正文，不可过 IPC）。 */
   export interface MdcodeFence {
     lang: string
+    /** 完整 info-string（含 file= 等标注），用于区分正文相同的块。 */
+    info: string
     code: string
     meta: { role: string; job?: boolean; file?: string; fileScope?: 'chapter' | 'document'; problems: string[] }
     line: number

@@ -84,8 +84,9 @@ python train.py --epochs 50
 （`result.job`），日志持续外发，可终止。语义见 `runners/job.js`（树杀）。
 
 - 与 `demo` / `setup` / `file` 互斥。
-- **仅本机**：远端作业（`MODE=remote` 或块内含 `[user@host ~]$` 提示符）带 `job`
-  会直接报错——杀 ssh 连接是假终止，v1 不做。
+- **本机与远端**：块内含 `[user@host ~]$` 提示符（或 `MODE=remote`）时作业跑在远端
+  ——每作业一条专用 ssh2 连接，`setsid` 起新进程组、按组 `kill` 真杀树（不是断连接的
+  假终止）；连接意外断开时作业已脱离会话、可能仍在远端运行，`done` 如实回报。
 - 重放**跳过作业块**（重放须幂等安全，重启作业是手动 ▶ 的事）。
 
 ### `todo` —— TODO 占位块（仅 mr project 档，TEACHING-SPEC §3.5）
@@ -241,7 +242,7 @@ hadoop jar wc.jar WordCount input.txt output/
 | -------- | -------------------------------- | --------- | -------------------------------------- |
 | python   | `python` `py`                    | eval      | 常驻解释器，同章共享命名空间           |
 | java     | `jshell` `java`                  | eval      | 常驻 JShell，标本用 `java` 标注        |
-| shell    | `bash` `sh` `shell`              | exec / job / tunnel | 本机 Git Bash 或 WSL；tunnel 路由靠**块内提示符**，不是 lang |
+| shell    | `bash` `sh` `shell`              | exec / job / tunnel | 本机 Git Bash 或 WSL；远端路由（一次性与 job 皆可）靠**块内提示符**，不是 lang |
 | powershell | `powershell` `pwsh` `ps1`      | exec      | 本机 Windows PowerShell / PowerShell 7；不接远端、不接 job |
 | mysql    | `sql` `mysql`                    | session/query | 常驻连接，→ rows                  |
 | hive     | `hive` `hql` `hiveql` `sparksql` | session/query | Thrift 常驻会话，回退 beeline      |

@@ -91,6 +91,7 @@ const main = async () => {
   await test("parse：expect 标注进块视图；expect 与 file= 冲突 → invalid 不可执行", () => {
     const md = "# 章\n```python expect=42\n1 + 2\n```\n```text file=a.txt expect=@a\nx\n```"
     const parsed = engine.parse(md)
+    assert.strictEqual(parsed.blocks[0].info, "python expect=42")
     assert.strictEqual(parsed.blocks[0].expect, "42")
     assert.strictEqual(parsed.blocks[0].runnable, true)
     assert.strictEqual(parsed.blocks[1].role, "invalid")

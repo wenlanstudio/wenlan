@@ -11,6 +11,8 @@ export interface Md2rBlockInfo {
   index: number
   /** 围栏 info-string 的语言标签（原样小写）。 */
   lang: string
+  /** 围栏 info-string 全文（原样，如 `properties file=user@node2:/abs/path`）。 */
+  info: string
   /** 语言族（python/java/shell/mysql/hive），不支持为 null。 */
   family: string | null
   /** 语言是否受支持（family 非空）。 */

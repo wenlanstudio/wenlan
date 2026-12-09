@@ -8,6 +8,18 @@
   >
     <div class="ai-bubble-actions">
       <button
+        type="button"
+        class="ai-bubble-btn"
+        :title="t('ai.copy')"
+        @click="onCopy"
+      >
+        {{ t('ai.copy') }}
+      </button>
+      <span
+        class="ai-bubble-divider"
+        aria-hidden="true"
+      />
+      <button
         v-for="item in intents"
         :key="item.id"
         type="button"
@@ -102,6 +114,21 @@ const intents: Array<{ id: AiTaskIntent; labelKey: string }> = [
   { id: 'explain', labelKey: 'ai.explain' },
   { id: 'custom', labelKey: 'ai.custom' }
 ]
+
+/** 纯复制选区：不写任务文件、不拉起外部 AI，也不依赖工作目录与 agent。 */
+const onCopy = async () => {
+  if (busy.value || !props.selection) return
+  busy.value = true
+  try {
+    await window.electron.clipboard.writeText(props.selection)
+    ElMessage.success(t('ai.copied'))
+    emit('close')
+  } catch {
+    ElMessage.warning(t('ai.copyFailed'))
+  } finally {
+    busy.value = false
+  }
+}
 
 const outsideHandler = (event: MouseEvent) => {
   if (!props.visible || !bubbleRef.value) return
@@ -238,6 +265,13 @@ const onCustomConfirm = async() => {
 
 .ai-bubble-btn:hover {
   background: var(--el-fill-color-light, #f5f7fa);
+}
+
+.ai-bubble-divider {
+  width: 1px;
+  align-self: stretch;
+  margin: 2px 3px;
+  background: var(--el-border-color-light, #e4e7ed);
 }
 
 .ai-bubble-btn--icon {

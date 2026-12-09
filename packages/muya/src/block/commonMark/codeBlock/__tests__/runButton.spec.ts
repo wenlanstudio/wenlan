@@ -32,19 +32,40 @@ function bootMuya(markdown: string): Muya {
 }
 
 describe('code-block run button', () => {
-    it('is rendered on a fenced code block and dispatches the raw code text', () => {
+    it('is rendered on a fenced code block and dispatches the code text plus its info string', () => {
         const muya = bootMuya('```js\nconst a = 1\nconst b = 2\n```\n');
         const button = muya.domNode.querySelector<HTMLElement>('a.mu-code-run');
         expect(button).not.toBeNull();
 
-        const events: Array<{ text: string }> = [];
+        const events: Array<{ text: string; info: string }> = [];
         document.addEventListener(CODE_RUN_EVENT, (event) => {
-            events.push((event as CustomEvent<{ text: string }>).detail);
+            events.push((event as CustomEvent<{ text: string; info: string }>).detail);
         });
 
         button!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 
-        expect(events).toEqual([{ text: 'const a = 1\nconst b = 2' }]);
+        expect(events).toEqual([{ text: 'const a = 1\nconst b = 2', info: 'js' }]);
+    });
+
+    it('keeps each block\'s own info string when bodies are identical', () => {
+        const muya = bootMuya(
+            '```properties file=zhangsan@node1:/opt/zoo.cfg\ntickTime=2000\n```\n\n' +
+            '```properties file=zhangsan@node2:/opt/zoo.cfg\ntickTime=2000\n```\n'
+        );
+        const buttons = muya.domNode.querySelectorAll<HTMLElement>('a.mu-code-run');
+        expect(buttons).toHaveLength(2);
+
+        const events: Array<{ text: string; info: string }> = [];
+        document.addEventListener(CODE_RUN_EVENT, (event) => {
+            events.push((event as CustomEvent<{ text: string; info: string }>).detail);
+        });
+
+        buttons[1].dispatchEvent(new MouseEvent('click', { bubbles: true }));
+
+        expect(events).toEqual([{
+            text: 'tickTime=2000',
+            info: 'properties file=zhangsan@node2:/opt/zoo.cfg'
+        }]);
     });
 
     it('does not also trigger the copy action', () => {

@@ -237,14 +237,20 @@
     var base = currentFontSize();
     var i = EXEC_FONT_SIZES.indexOf(execFontSize);
     if (i < 0) {
-      i = dir > 0 ? EXEC_FONT_SIZES.length - 1 : 0;
-      for (var k = 0; k < EXEC_FONT_SIZES.length; k++) {
-        if (dir > 0 && EXEC_FONT_SIZES[k] >= base) { i = k; break; }
-        if (dir < 0 && EXEC_FONT_SIZES[k] <= base) { i = k; }
+      // 跟随态必须跨到「严格更大 / 更小」的档位：跟随值贴着 12 或 24 档端点时，
+      // 用 >= / <= 会算出同一个档位，首次点 A-/A+ 看起来完全没反应。
+      if (dir > 0) {
+        for (i = 0; i < EXEC_FONT_SIZES.length; i++) {
+          if (EXEC_FONT_SIZES[i] > base) return EXEC_FONT_SIZES[i];
+        }
+        return EXEC_FONT_SIZES[EXEC_FONT_SIZES.length - 1];
       }
-    } else {
-      i += dir;
+      for (i = EXEC_FONT_SIZES.length - 1; i >= 0; i--) {
+        if (EXEC_FONT_SIZES[i] < base) return EXEC_FONT_SIZES[i];
+      }
+      return 0;
     }
+    i += dir;
     if (i < 0) return 0;
     return EXEC_FONT_SIZES[Math.min(EXEC_FONT_SIZES.length - 1, i)];
   };

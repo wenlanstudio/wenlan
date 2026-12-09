@@ -489,14 +489,22 @@ export class Editor {
         if (muya.options.readOnly && source === 'user')
             return;
 
-        // ot-json1 no-op (`null`) is forwarded to dispatch — JSONState
-        // short-circuits internally so listeners still see a json-change
-        // event for the no-op.
-        this.jsonState.dispatch(operations, source);
+        // Apply the op to the json state but WITHHOLD the `json-change` emit:
+        // listeners derive their snapshots from the live block tree, which only
+        // settles after the pick/drop walk below. Emitting first would hand them
+        // the PRE-undo document (e.g. the desktop outline snapshots an empty TOC
+        // when undoing a select-all delete, and its equal-guard then never
+        // refreshes). The emit also stays inside history's `_ignoreChange`
+        // window, which wraps this whole call.
+        const emitChange = this.jsonState.deferDispatch(operations, source);
 
         // Codes bellow are copy from `ot-json1.apply` and modified.
-        if (operations === null)
+        if (operations === null) {
+            // ot-json1 no-op (`null`): JSONState short-circuits internally, but
+            // listeners still see a json-change event for the no-op.
+            emitChange();
             return;
+        }
 
         try {
             const snapshot = pick(this.scrollPage as BlockNode, operations);
@@ -512,6 +520,9 @@ export class Editor {
             debug.error(`updateContents incremental apply failed; rebuilding from state: ${String(error)}`);
             this.scrollPage!.updateState(this.jsonState.getState());
             this._restoreSelection(selection, true);
+        }
+        finally {
+            emitChange();
         }
     }
 
@@ -578,7 +589,9 @@ export class Editor {
         if (this._muya.options.readOnly && source === 'user')
             return;
 
-        this.jsonState.dispatch(operations, source);
+        // Same deferred emit as `updateContents`: the wholesale rebuild below
+        // must land before listeners snapshot the document.
+        const emitChange = this.jsonState.deferDispatch(operations, source);
 
         const state = this.jsonState.getState();
         this.scrollPage!.updateState(state);
@@ -586,6 +599,8 @@ export class Editor {
         // The tree was rebuilt wholesale, so the selection's cached block
         // references are stale — resolve the caret from paths instead.
         this._restoreSelection(selection, true);
+
+        emitChange();
     }
 
     setContent(content: TState[] | string, autoFocus = false) {

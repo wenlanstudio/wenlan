@@ -235,6 +235,34 @@ class JSONState {
         });
     }
 
+    /**
+     * `dispatch` with the `json-change` emit withheld. Applies the op to the
+     * authoritative state immediately and returns the deferred emit; the caller
+     * fires it once the VIEW side of the document (the live block tree) has
+     * caught up.
+     *
+     * Used by undo/redo (`Editor.updateContents` / `rebuildContents`): there the
+     * state is applied first and the block tree is rebuilt afterwards, so an
+     * immediate emit would hand listeners a half-mutated document — the desktop
+     * outline, for example, derives its TOC from the live tree and would snapshot
+     * the PRE-undo headings (empty after undoing a select-all delete) even though
+     * `getMarkdown` (json state) already reports the restored content.
+     */
+    deferDispatch(op: JSONOp, source = 'user' /* user, api */): () => void {
+        const prevDoc = this.getState();
+        this._apply(op);
+        const doc = this.getState();
+        debug.log(JSON.stringify(op));
+        return () => {
+            this._muya.eventCenter.emit('json-change', {
+                op,
+                source,
+                prevDoc,
+                doc,
+            });
+        };
+    }
+
     getState(): TState[] {
         return deepClone(this._state);
     }

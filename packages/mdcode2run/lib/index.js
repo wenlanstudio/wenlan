@@ -188,7 +188,7 @@ const createEngine = ({ config = {}, techs = {}, courses = {}, documentPath = ""
       const mrOwned = isJob && (stage !== null || !!f.meta.job)
       const isFile = f.meta.role === "file"
       return {
-        index, lang: f.lang, family: isFile ? FILE_FAMILY : family, supported: isFile || !!family,
+        index, lang: f.lang, info: f.info ?? "", family: isFile ? FILE_FAMILY : family, supported: isFile || !!family,
         // file 块的语言标记（text/xml/csv/java）只管高亮，执行走自物化，不受 familyOf 约束
         runnable: (isFile || !!family) && !mrOwned && RUNNABLE_ROLES.has(f.meta.role) && f.meta.problems.length === 0,
         line: f.line, end: f.end,

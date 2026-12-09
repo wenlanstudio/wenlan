@@ -65,7 +65,7 @@ engine.dispose()                          // 宿主关文档时回收全部常�
 | exec | 本地 bash 或远端 ssh，一次性跑完即断 | bash/sh/shell | `languages/shell.js` |
 | exec | 本机 PowerShell，一次性跑完即断（不走 ssh / job） | powershell/pwsh/ps1 | `languages/powershell.js` |
 | query | SQL → 结构化行列（rows） | mysql、hive/beeline（` ```hive ` · ` ```hql ` · ` ```hiveql ` · ` ```sparksql `） | `languages/mysql.js`、`languages/hive.js` |
-| job | 异步长任务：句柄 + 日志流 + 可终止（` ```bash job `） | — | shell 模块路由 |
+| job | 异步长任务：句柄 + 日志流 + 可终止（` ```bash job `）；本机 bash 或远端 ssh（进程组真杀树） | — | shell 模块路由 |
 | tunnel | 远端集群操作（`[user@host ~]$` 提示符自动路由 ssh） | hdfs / hadoop | shell 模块路由 |
 
 ## 块角色词汇表（fence info-string）

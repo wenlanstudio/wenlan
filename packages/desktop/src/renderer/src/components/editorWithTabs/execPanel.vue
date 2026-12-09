@@ -685,12 +685,13 @@ const runBlock = async (line: number, opts: { reveal?: boolean } = {}): Promise<
 }
 
 /**
- * 「文」视图围栏 ▶（issue #4）：muya 只带来块体原文，这里按原文反查开栏行，
- * 展开面板后复用 runBlock 的完整链路（逐块输出 / stale / 反向定位）。
+ * 「文」视图围栏 ▶（issue #4）：muya 带来块体原文 + info-string，这里按两者
+ * 反查开栏行（同正文不同 file= 目标也能分清），再复用 runBlock 的完整链路
+ * （逐块输出 / stale / 反向定位）。
  * 面板原先只在首次 parse 出可跑块时自动展开一次，手动执行不会展开。
  */
-const runFenceByText = (text: string): boolean => {
-  const target = findFenceByCode(props.markdown, blocks.value, text)
+const runFenceByText = (text: string, info = ''): boolean => {
+  const target = findFenceByCode(props.markdown, blocks.value, text, info)
   if (!target) return false
   selectedLine.value = target.line
   if (target.runnable) void runBlock(target.line, { reveal: false })
@@ -703,12 +704,15 @@ const runFenceByText = (text: string): boolean => {
  * 调 revealBlock——光标本来就是用户亲手放进去的，任何编辑区滚动都是干扰。
  */
 const handleFenceSelectRequest = (payload: unknown): void => {
-  const text = (payload as { text?: string } | null)?.text ?? ''
+  const source = payload as { text?: string; info?: string } | null
+  const text = source?.text ?? ''
+  const info = source?.info ?? ''
   if (!text) return
-  if (text === lastSelectedFenceText) return
-  const target = findFenceByCode(props.markdown, blocks.value, text)
+  const key = `${text}\n${info}`
+  if (key === lastSelectedFenceKey) return
+  const target = findFenceByCode(props.markdown, blocks.value, text, info)
   if (!target) return
-  lastSelectedFenceText = text
+  lastSelectedFenceKey = key
   if (selectedLine.value === target.line) return
   selectedLine.value = target.line
   void nextTick(() => {
@@ -716,19 +720,21 @@ const handleFenceSelectRequest = (payload: unknown): void => {
   })
 }
 
-/** 上一次反向联动命中的块体原文：同一块内反复按键/移动光标不重查。 */
-let lastSelectedFenceText = ''
+/** 上一次反向联动命中的块身份（正文 + info）：同一块内反复按键不重查，同正文不同目标的块仍可切换。 */
+let lastSelectedFenceKey = ''
 
 const handleFenceRunRequest = (payload: unknown): void => {
   if (!isCodeRunSurface.value) return
-  const text = (payload as { text?: string } | null)?.text ?? ''
+  const source = payload as { text?: string; info?: string } | null
+  const text = source?.text ?? ''
+  const info = source?.info ?? ''
   panel.setOpen(true) // 先给可见反馈，后面的反查失败也不能让按钮像坏了一样
-  if (!text || runFenceByText(text)) return
+  if (!text || runFenceByText(text, info)) return
 
   // refresh() 有 300ms 防抖：刚打开文档 / 刚改完代码块就点 ▶ 时 blocks 还是
   // 旧快照，按块体原文反查必然落空。强制同步重解析一次再试，别让用户再点一遍。
   void refresh().then(() => {
-    runFenceByText(text)
+    runFenceByText(text, info)
   })
 }
 

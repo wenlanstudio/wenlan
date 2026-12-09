@@ -1529,8 +1529,8 @@ const contentPathAt = (target: Element): (string | number)[] | null => {
 }
 
 // —— 码透镜点块定位（视图模型 §6.3）：单击代码块 → 执行窗打开并定位该块 ——
-// 取文本走 muya 块对象（与围栏 ▶ 的 detail.text 同源），面板侧 findFenceByCode
-// 按原文精确反查才不落空；高亮走 mdcode2run-select-fence——绝不 revealBlock，
+// 取文本/info 走 muya 块对象（与围栏 ▶ 的 detail 同源），面板侧 findFenceByCode
+// 按原文 + info 精确反查才不落空；高亮走 mdcode2run-select-fence——绝不 revealBlock，
 // 透镜里没有光标可扰。▶/复制按钮自带 stopPropagation，点它们不会进这里；
 // 双击仍由 handleLensDblClick 跳回编辑面（面板已开不碍事）。
 const handleLensCodeBlockClick = (event: MouseEvent): void => {
@@ -1546,8 +1546,11 @@ const handleLensCodeBlockClick = (event: MouseEvent): void => {
   const content = 'firstContentInDescendant' in block ? block.firstContentInDescendant() : block
   const text = (content as { text?: string } | null)?.text ?? ''
   if (!text.trim()) return
+  const info = (block as { meta?: { lang?: string } }).meta?.lang
+    ?? (block as { parent?: { meta?: { lang?: string } } }).parent?.meta?.lang
+    ?? ''
   execPanelStore.setOpen(true)
-  bus.emit('mdcode2run-select-fence', { text })
+  bus.emit('mdcode2run-select-fence', { text, info })
 }
 
 const handleLensDblClick = (event: MouseEvent): void => {
@@ -2152,8 +2155,10 @@ const handleCodeRunRequest = (event: Event): void => {
   const target = event.target as Element | null
   if (!target || !target.closest('.editor-component') || target.closest('.leaf-projection')) return
 
-  const text = (event as CustomEvent<{ text?: string }>).detail?.text ?? ''
-  bus.emit('mdcode2run-run-fence', { text })
+  const detail = (event as CustomEvent<{ text?: string; info?: string }>).detail
+  const text = detail?.text ?? ''
+  const info = detail?.info ?? ''
+  bus.emit('mdcode2run-run-fence', { text, info })
 }
 
 onMounted(() => {
@@ -2670,7 +2675,8 @@ onMounted(() => {
     // codeblock.content 且祖先链上是 code-block——frontmatter 的内容叶与代码
     // 内容叶同名（见 codeBlockContent 的容器判断），靠祖先链区分，frontmatter
     // 不该点亮任何块行。块体原文与围栏 ▶ 的 detail.text 同源（focus 叶 text），
-    // 面板侧按原文反查行号；此处绝不滚动编辑区。
+    // info 取祖先 code-block 的 meta.lang；面板侧按原文 + info 反查行号，
+    // 此处绝不滚动编辑区。
     const focusLeafName = (changes.focusBlockInfo as { blockName?: string } | null)?.blockName
     if (
       focusLeafName === 'codeblock.content' &&
@@ -2679,8 +2685,12 @@ onMounted(() => {
       ) &&
       !sourceCode.value
     ) {
-      const fenceText = (changes.focusBlock as { text?: string } | null)?.text
-      if (fenceText) bus.emit('mdcode2run-select-fence', { text: fenceText })
+      const focusBlock = changes.focusBlock as { text?: string; parent?: { meta?: { lang?: string } } } | null
+      const fenceText = focusBlock?.text
+      if (fenceText) {
+        const fenceInfo = focusBlock?.parent?.meta?.lang ?? ''
+        bus.emit('mdcode2run-select-fence', { text: fenceText, info: fenceInfo })
+      }
     }
   })
 
