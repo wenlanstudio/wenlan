@@ -576,6 +576,35 @@ const audit = async input => {
     })
   }
 
+  // outro-spill：满页核心 + 结束语（2026-12-10 拍板「排不下就分割到下一页」）。
+  // 核心本页放得下、尾上的引用段放不下 → 引用段整块搬续页（（续）标题克隆），
+  // 不许原样溢出打红标——红标只留给真救不了的形状（第四出口，overflow.js）。
+  if (deck.name === "outro-spill") {
+    console.log("结束语溢出兜底（outro-spill 专用）")
+    await check("满页核心 + 结束语：零红标（第四出口接住了）", () => {
+      assert.strictEqual(s.honestOverflow, 0, `不应有红标页，实际 ${s.honestOverflow}`)
+      assert.ok(
+        !r.console.some(l => l.includes("已按原样保留")),
+        "诚实溢出警告不该出现；实际 [md2slides] 日志：" +
+          r.console.filter(l => l.includes("md2slides")).join(" | "),
+      )
+    })
+    await check("结束语独占续页，带（续）标题克隆", () => {
+      assert.strictEqual(s.total, 3, `封面 + 核心页 + 结束语续页 = 3 页，实际 ${s.total}`)
+      const cont = report.pages.filter(p => p.contMarks >= 1)
+      assert.strictEqual(cont.length, 1, `应恰 1 张（续）页，实际 ${cont.length}`)
+      const slides = ir.ir?.slides ?? []
+      const last = slides[slides.length - 1]
+      const texts = (last?.blocks ?? []).map(b =>
+        (b.runs ?? []).map(x => x.text ?? "").join(""))
+      assert.ok(
+        texts.some(t => t.includes("收尾一句")),
+        `结束语应独占末页，末页块：${texts.join(" ┃ ").slice(0, 200)}`,
+      )
+      assert.ok(texts.some(t => t.includes("（续）")), "续页没有（续）标题克隆")
+    })
+  }
+
   // wide-table：超宽表格横向拟合（2026-11-24）。五列长 code 片（nowrap）min-content
   // 超版心 → 缩字号拟合；窄参数表不许被殃及；触底仍超宽 → 诚实溢出红标。
   if (deck.name === "wide-table") {

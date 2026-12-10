@@ -692,6 +692,17 @@ function splitSection(section, opts) {
       if (room > 0 && canSplit(movable[c].el)) remainder = splitBlock(movable[c].el, room, opts)
       if (remainder) cut = c
       else if (unit.intro >= 0) cut = c   // 核心不可切 → 引语独占本页、核心整块去新页
+      else if (movable[c].bottom <= budget && c + 1 < movable.length) {
+        // 第四出口（2026-12-10 拍板：排不下就分割到下一页）：核心本页放得下，
+        // 放不下的是它尾上的流内容（结束语/引用段）。此前这条腿只在 unit.start === 0
+        // 分支里有（下方「17 行：核心放得下 → 结束语独占下页」），核心顶着标题的
+        // 形状（furnitureOnly / 整组超高）漏了它——「满页核心 + 尾随引用段」整组
+        // 搬裸页必失败（合起来≈一整页）、核心又无需切（splitBlock 对放得下的块
+        // 返回 null）、标题不能当引语，三路全堵死只能红标。核心留下、尾部块整块
+        // 搬续页（（续）标题克隆在 appendContinuationMarker），与 17 行同款语义；
+        // 只搬尾部不搬中间块，无 YARN 式乱序风险。
+        cut = c + 1
+      }
       else {
         // 裸页被拒（原页会成空壳）且核心不可切：图片仍可原位等比缩（2026-11-17 拍板，
         // 缩图标给览视图）；文本/公式不再缩字号——诚实溢出，红标交给作者。
