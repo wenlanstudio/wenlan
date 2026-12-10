@@ -74,7 +74,7 @@ test('a second instance started with --user-data-dir opens its file in the runni
   // A host IDE can leak ELECTRON_RUN_AS_NODE=1 (as this test runner's sandbox
   // does). If passed through, the second Electron boots as bare Node and dies
   // on `electron.app.isPackaged`. Mirror launchElectron(): strip it out.
-  const env = { ...process.env, PERF_TESTING: 'true' }
+  const env: Record<string, string | undefined> = { ...process.env, PERF_TESTING: 'true' }
   delete env.ELECTRON_RUN_AS_NODE
   // Use the real electron executable, not the electron.cmd shim: with shell:true
   // the .cmd wrapper swallowed arguments and the child never signalled exit.
