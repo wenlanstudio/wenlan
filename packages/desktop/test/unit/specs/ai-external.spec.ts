@@ -137,6 +137,45 @@ describe('external AI bridge P0', () => {
     expect(content).toContain('按 AGENTS.md 的文览写作规范改写')
   })
 
+  it('console AI writes the corresponding code block and output context', async() => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-console-task-'))
+    const write = await getHandler('mt::ai::write-task')
+    const result = await write({ sender: {} }, {
+      dir,
+      intent: 'ask',
+      selection: 'bash: foo: command not found',
+      source: path.join(dir, 'doc', '8-1-ZooKeeper.md'),
+      codeBlock: 'ls -la\nfoo',
+      execContext: { line: 6, end: 9, lang: 'bash', output: 'bash: foo: command not found' }
+    }) as { ok: boolean; path: string }
+    expect(result.ok).toBe(true)
+    const content = fs.readFileSync(result.path, 'utf8')
+    expect(content).toContain('line: 6')
+    expect(content).toContain('end: 9')
+    expect(content).toContain('lang: bash')
+    expect(content).toContain('## 对应代码块')
+    expect(content).toContain('```bash\nls -la\nfoo\n```')
+    expect(content).toContain('## 运行输出')
+    expect(content).toContain('bash: foo: command not found')
+  })
+
+  it('console AI truncates long output to the tail', async() => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-console-tail-'))
+    const write = await getHandler('mt::ai::write-task')
+    const result = await write({ sender: {} }, {
+      dir,
+      intent: 'ask',
+      selection: 'tail',
+      source: path.join(dir, 'doc.md'),
+      codeBlock: 'echo long',
+      execContext: { line: 1, lang: 'bash', output: `${'X'.repeat(20000)}TAILMARK` }
+    }) as { path: string }
+    const content = fs.readFileSync(result.path, 'utf8')
+    expect(content).toContain('仅保留尾部 20000 字符')
+    expect(content).toContain('TAILMARK')
+    expect(content).not.toContain('X'.repeat(19999))
+  })
+
   it('project-model v2: only a course marker anchors nested AI calls', async() => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-task-root-'))
     const nested = path.join(dir, 'doc', 'chapter')

@@ -230,6 +230,19 @@ export const buildSpecTemplate = (): string => {
   }
 }
 
+/** 控制台输出可能很长；任务文件只带尾部，并显式标注截断。 */
+const EXEC_OUTPUT_TAIL_LIMIT = 20000
+
+const tailOf = (text: string, limit = EXEC_OUTPUT_TAIL_LIMIT): { text: string; truncated: boolean } => {
+  const value = String(text ?? '')
+  return value.length > limit
+    ? { text: value.slice(-limit), truncated: true }
+    : { text: value, truncated: false }
+}
+
+const fenceLangOf = (lang?: string): string =>
+  lang && /^[A-Za-z0-9_+-]+$/.test(lang) ? lang : 'text'
+
 /** 覆盖写任务文件（单发，不留历史）；.wenlan/ 建在工作目录内。 */
 const writeTaskFile = (payload: AiWriteTaskPayload): AiWriteTaskResult => {
   const requestedDir = payload.dir
@@ -243,14 +256,22 @@ const writeTaskFile = (payload: AiWriteTaskPayload): AiWriteTaskResult => {
     ? (payload.customText || '（用户未填写自定义意图）')
     : INTENT_INSTRUCTIONS[payload.intent]
   const now = new Date()
-  const content = [
+  const execContext = payload.execContext
+  const frontmatter = [
     '---',
     `task-id: ${now.getTime()}`,
     `created: ${now.toISOString()}`,
     `intent: ${payload.intent}`,
     `source: ${payload.source || ''}`,
     'anchor: ',
-    'spec: AGENTS.md',
+    'spec: AGENTS.md'
+  ]
+  if (Number.isFinite(execContext?.line)) frontmatter.push(`line: ${execContext?.line}`)
+  if (Number.isFinite(execContext?.end)) frontmatter.push(`end: ${execContext?.end}`)
+  if (execContext?.lang) frontmatter.push(`lang: ${execContext.lang}`)
+
+  const content = [
+    ...frontmatter,
     '---',
     '',
     '## 选区',
@@ -258,15 +279,31 @@ const writeTaskFile = (payload: AiWriteTaskPayload): AiWriteTaskResult => {
     '```markdown',
     payload.selection || '',
     '```',
-    '',
-    '## 任务',
-    '',
-    instruction,
     ''
-  ].join('\n')
+  ]
+  if (payload.codeBlock) {
+    content.push(
+      '## 对应代码块',
+      '',
+      '```' + fenceLangOf(execContext?.lang),
+      payload.codeBlock,
+      '```',
+      ''
+    )
+  }
+  if (execContext?.output) {
+    const tail = tailOf(execContext.output)
+    content.push('## 运行输出', '')
+    if (tail.truncated) {
+      content.push(`（输出过长，仅保留尾部 ${EXEC_OUTPUT_TAIL_LIMIT} 字符）`, '')
+    }
+    content.push('```text', tail.text, '```', '')
+  }
+  content.push('## 任务', '', instruction, '')
+  const taskContent = content.join('\n')
   try {
     fs.mkdirSync(wenlanDir, { recursive: true })
-    fs.writeFileSync(taskPath, content, 'utf8')
+    fs.writeFileSync(taskPath, taskContent, 'utf8')
     return { ok: true, path: taskPath }
   } catch (err) {
     log.error('ai.writeTask failed:', err)

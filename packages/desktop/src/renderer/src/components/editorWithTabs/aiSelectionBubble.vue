@@ -80,7 +80,7 @@
 import { ref, watch, nextTick, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
-import type { AiTaskIntent } from '@shared/types/ai'
+import type { AiExecContext, AiTaskIntent } from '@shared/types/ai'
 import { useProjectStore } from '@/store/project'
 
 const props = defineProps<{
@@ -94,6 +94,10 @@ const props = defineProps<{
   agentId: string
   /** 可用 agent 列表（含 label），供浮层直接切换默认。 */
   agents: Array<{ id: string; label: string; available: boolean }>
+  /** 从控制台发起时带上产生输出的源代码块。 */
+  codeBlock?: string
+  /** 从控制台发起时带上块位置与输出摘录。 */
+  execContext?: AiExecContext
 }>()
 
 const emit = defineEmits<{
@@ -177,6 +181,8 @@ const run = async(intent: AiTaskIntent, customTextValue?: string) => {
       selection: props.selection,
       source: props.source,
       customText: customTextValue,
+      codeBlock: props.codeBlock,
+      execContext: props.execContext,
       ensureSpec: projectStore.IS_WORKSPACE_ROOT()
     })
     if (!result.ok) {

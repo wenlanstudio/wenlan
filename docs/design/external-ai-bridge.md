@@ -195,11 +195,23 @@ intent: rewrite
 source: D:\WenlanProjects\大数据\doc\3-HDFS.md
 anchor: 块序或标题锚点（P0 可留空）
 spec: AGENTS.md
+# 以下三行仅在从控制台发起 AI 时出现
+line: 6
+end: 12
+lang: bash
 ---
 
 ## 选区
 
-（用户选中的原文，代码块包裹）
+（用户选中的原文或控制台输出，代码块包裹）
+
+## 对应代码块
+
+（仅从控制台发起时出现：产生这段输出的围栏体原文，代码块包裹）
+
+## 运行输出
+
+（可选：当前块的 stdout/stderr 摘录，尾部截断会注明）
 
 ## 任务
 
@@ -210,6 +222,8 @@ spec: AGENTS.md
 - **风险**：部分 harness 默认不扫隐藏目录——对策是 `AGENTS.md` 里明写
   「任务文件固定在 `.wenlan/ai-task.md`」，AI 被指令直取路径，不靠扫描。
 - 剪贴板兜底：选区文本同时写入剪贴板，harness 不读任务文件时用户可直接粘贴。
+- 从控制台发起时，`codeBlock` 是必须上下文，`execContext.output` 可选；任务文件按
+  `line / end / lang` 定位块。运行输出超过 20000 字符时只保留尾部并注明截断。
 - **通道分层**（按 harness 能力递进，均不强制）：
   - Tier 0（保底）：剪贴板粘贴；
   - Tier 1（契约，默认）：读 `.wenlan/ai-task.md`；

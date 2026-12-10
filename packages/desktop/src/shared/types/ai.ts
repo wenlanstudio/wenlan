@@ -37,6 +37,20 @@ export interface AiLaunchResult {
 /** 选区浮动菜单的意图（external-ai-bridge.md §4.1）。 */
 export type AiTaskIntent = 'ask' | 'rewrite' | 'explain' | 'custom'
 
+/** 从执行面板/控制台发起 AI 时附带的上下文。 */
+export interface AiExecContext {
+  /** 代码块在文档中的 0 基起始行。 */
+  line?: number
+  /** 代码块结束行（0 基，不含）。 */
+  end?: number
+  /** 围栏语言，如 bash / python。 */
+  lang?: string
+  /** 围栏 info-string（含参数）。 */
+  info?: string
+  /** 当前块的最终输出摘录，过长时由 main 截断。 */
+  output?: string
+}
+
 /** 写任务文件的载荷：renderer 传选区与来源，main 落 .wenlan/ai-task.md。 */
 export interface AiWriteTaskPayload {
   /** 工作目录（项目根），任务文件写在其中的 .wenlan/ 下。 */
@@ -50,6 +64,10 @@ export interface AiWriteTaskPayload {
   customText?: string
   /** 是否允许自动生成 AI 规范；直接打开的 md 传 false。默认 true。 */
   ensureSpec?: boolean
+  /** 从控制台发起时，产生这段输出的对应代码块源码。 */
+  codeBlock?: string
+  /** 从控制台发起时，补充块位置、语言与输出摘录。 */
+  execContext?: AiExecContext
 }
 
 export interface AiWriteTaskResult {

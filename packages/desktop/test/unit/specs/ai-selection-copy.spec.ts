@@ -30,7 +30,7 @@ const makeDeps = () => ({
   useProjectStore: () => ({ IS_WORKSPACE_ROOT: () => false })
 })
 
-const loadOnCopy = (overrides: Record<string, unknown> = {}) => {
+const loadBubble = (overrides: Record<string, unknown> = {}) => {
   const src = readFileSync(vuePath, 'utf8')
   const { descriptor } = parse(src)
   const compiled = compileScript(descriptor, { id: 'test' })
@@ -53,7 +53,14 @@ const loadOnCopy = (overrides: Record<string, unknown> = {}) => {
     deps: Record<string, unknown>,
     exports: object,
     module: object
-  ) => { default: { setup: (props: unknown, ctx: unknown) => { onCopy: () => Promise<void> } } }
+  ) => {
+    default: {
+      setup: (props: unknown, ctx: unknown) => {
+        onCopy: () => Promise<void>
+        run: (intent: string, customText?: string) => Promise<void>
+      }
+    }
+  }
   const mod = { exports: {} as Record<string, unknown> }
   const component = factory(makeDeps(), mod.exports, mod).default
   const props = {
@@ -67,14 +74,16 @@ const loadOnCopy = (overrides: Record<string, unknown> = {}) => {
     agents: [],
     ...overrides
   }
-  return component.setup(props, { expose: () => {}, emit }).onCopy
+  return component.setup(props, { expose: () => {}, emit })
 }
 
 describe('AI selection bubble "Copy" action', () => {
   beforeEach(() => {
     writeText.mockReset()
     writeTask.mockReset()
+    writeTask.mockResolvedValue({ ok: true, path: '/tmp/ai-task.md' })
     launchExternal.mockReset()
+    launchExternal.mockResolvedValue({ ok: true })
     success.mockReset()
     warning.mockReset()
     emit.mockReset()
@@ -86,7 +95,7 @@ describe('AI selection bubble "Copy" action', () => {
   })
 
   it('copies only the selection and closes the bubble', async() => {
-    await loadOnCopy()()
+    await loadBubble().onCopy()
 
     expect(writeText).toHaveBeenCalledExactlyOnceWith('selected text')
     expect(writeTask).not.toHaveBeenCalled()
@@ -96,7 +105,7 @@ describe('AI selection bubble "Copy" action', () => {
   })
 
   it('does not require a workspace or agent', async() => {
-    await loadOnCopy({ dir: '', agentId: '' })()
+    await loadBubble({ dir: '', agentId: '' }).onCopy()
 
     expect(writeText).toHaveBeenCalledExactlyOnceWith('selected text')
     expect(writeTask).not.toHaveBeenCalled()
@@ -106,9 +115,25 @@ describe('AI selection bubble "Copy" action', () => {
   it('keeps the bubble open and warns when clipboard write fails', async() => {
     writeText.mockRejectedValueOnce(new Error('denied'))
 
-    await loadOnCopy()()
+    await loadBubble().onCopy()
 
     expect(warning).toHaveBeenCalledWith('ai.copyFailed')
     expect(emit).not.toHaveBeenCalled()
+  })
+
+  it('passes console code block context into writeTask', async() => {
+    const bubble = loadBubble({
+      codeBlock: 'ls -la\nfoo',
+      execContext: { line: 6, end: 9, lang: 'bash', output: 'boom' }
+    })
+
+    await bubble.run('ask')
+
+    expect(writeTask).toHaveBeenCalledWith(expect.objectContaining({
+      selection: 'selected text',
+      codeBlock: 'ls -la\nfoo',
+      execContext: expect.objectContaining({ line: 6, end: 9, lang: 'bash', output: 'boom' })
+    }))
+    expect(launchExternal).toHaveBeenCalled()
   })
 })

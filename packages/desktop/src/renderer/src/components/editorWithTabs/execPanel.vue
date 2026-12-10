@@ -31,6 +31,21 @@
         <path d="M6 6l12 12M18 6L6 18" />
       </svg>
     </button>
+    <ai-selection-bubble
+      v-if="aiBubbleVisible"
+      :visible="aiBubbleVisible"
+      :x="aiBubbleX"
+      :y="aiBubbleY"
+      :selection="aiBubbleSelection"
+      :source="aiBubbleSource"
+      :dir="aiBubbleDir"
+      :agent-id="aiBubbleAgentId"
+      :agents="aiBubbleAgents"
+      :code-block="aiBubbleCodeBlock"
+      :exec-context="aiBubbleExecContext"
+      @agent-change="onAiBubbleAgentChange"
+      @close="aiBubbleVisible = false"
+    />
     <div
       class="panel-body"
       :style="{ height: `${panel.height}px` }"
@@ -426,7 +441,10 @@ import bus from '@/bus'
 import { useEditorStore } from '@/store/editor'
 import { useEditorViewStore } from '@/store/editorView'
 import { useExecPanelStore, PANEL_MIN_HEIGHT, PANEL_DEFAULT_HEIGHT } from '@/store/execPanel'
+import { usePreferencesStore } from '@/store/preferences'
+import { useProjectStore } from '@/store/project'
 import { useTeachingStore } from '@/store/teaching'
+import type { AiExecContext } from '@shared/types/ai'
 import type {
   Md2rBlockInfo,
   Md2rEchartsPayload,
@@ -437,6 +455,8 @@ import type {
 } from '@shared/types/mdcode2run'
 import { diagramTypeOfLang } from '@muyajs/core'
 import { codeSlice, findFenceByCode } from '@/util/fenceRun'
+import { computeAiBubblePosition } from '@/util/aiBubblePosition'
+import AiSelectionBubble from './aiSelectionBubble.vue'
 import ExecChart from './execChart.vue'
 
 /**
@@ -461,8 +481,24 @@ const editorViewStore = useEditorViewStore()
 const { currentFile } = storeToRefs(editorStore)
 const { isCodeRunSurface } = storeToRefs(editorViewStore)
 const panel = useExecPanelStore()
+const aiProject = useProjectStore()
+const preferencesStore = usePreferencesStore()
 
 const docPath = computed(() => currentFile.value?.pathname ?? '')
+
+// —— 控制台选区 → AI 浮窗（issue #46）——
+const aiBubbleVisible = ref(false)
+const aiBubbleX = ref(0)
+const aiBubbleY = ref(0)
+const aiBubbleSelection = ref('')
+const aiBubbleSource = ref('')
+const aiBubbleDir = ref('')
+const aiBubbleAgentId = ref('')
+const aiBubbleAgents = ref<Array<{ id: string; label: string; available: boolean }>>([])
+const aiBubbleCodeBlock = ref('')
+const aiBubbleExecContext = ref<AiExecContext | undefined>(undefined)
+let aiAgentsDetecting = false
+let aiBubbleRafId = 0
 
 // —— 状态：块清单 / 每块输出 / 每块结果 / 运行中标记 ——
 const blocks = ref<Md2rBlockInfo[]>([])
@@ -1132,7 +1168,146 @@ const tableNote = computed<string>(() => {
   return (results.value[selectedLine.value]?.text ?? '').trim()
 })
 
+// —— 控制台输出选区 / AI 浮窗（issue #46）——
+const selectedBlock = computed(() => blocks.value.find(b => b.line === selectedLine.value) ?? null)
+
+const OUTPUT_HOST_SELECTOR = '.output-text, .output-table-wrap, .mr-report, .panel-error'
+
+/** 选区锚点所属的输出容器；不在本面板输出区时返回 null，避免抢编辑器浮窗。 */
+const outputHostOf = (node: Node | null): HTMLElement | null => {
+  if (!node) return null
+  const el = node.nodeType === Node.ELEMENT_NODE ? (node as Element) : node.parentElement
+  const host = el?.closest<HTMLElement>(OUTPUT_HOST_SELECTOR)
+  return host?.closest('.exec-panel') ? host : null
+}
+
+const codeBlockOfSelected = (): string => {
+  const b = selectedBlock.value
+  return b ? codeSlice(props.markdown, b) : ''
+}
+
+const applyAiDefaultAgent = (): void => {
+  const configured = preferencesStore.externalAgents
+  const usable = (id: string): boolean =>
+    Boolean(configured.find(a => a.id === id)?.enabled) &&
+    Boolean(aiBubbleAgents.value.find(a => a.id === id)?.available)
+  const wanted = aiBubbleAgents.value.find(
+    a => a.id === preferencesStore.defaultAgentId && usable(a.id)
+  ) || aiBubbleAgents.value.find(a => usable(a.id))
+  aiBubbleAgentId.value = wanted?.id || ''
+}
+
+const updateExecAiBubble = (): void => {
+  const selection = window.getSelection()
+  if (!selection || selection.isCollapsed || !selection.rangeCount) {
+    aiBubbleVisible.value = false
+    return
+  }
+  const text = selection.toString()
+  const range = selection.getRangeAt(0)
+  const host = outputHostOf(range.startContainer)
+  if (!text.trim() || !host) {
+    aiBubbleVisible.value = false
+    return
+  }
+  const pos = computeAiBubblePosition(
+    range.getBoundingClientRect(),
+    host.getBoundingClientRect()
+  )
+  if (!pos) {
+    aiBubbleVisible.value = false
+    return
+  }
+  aiBubbleX.value = pos.x
+  aiBubbleY.value = pos.y
+  aiBubbleSelection.value = text
+  aiBubbleSource.value = docPath.value
+  aiBubbleDir.value = aiProject.GET_ROOT_DIRECTORY() || ''
+  aiBubbleCodeBlock.value = codeBlockOfSelected()
+  const b = selectedBlock.value
+  aiBubbleExecContext.value = selectedLine.value === null
+    ? undefined
+    : {
+        line: b?.line ?? selectedLine.value,
+        end: b?.end,
+        lang: b?.lang || fenceLangOf(b?.info ?? ''),
+        output: finalOutputOf(selectedLine.value)
+      }
+  if (!aiBubbleAgents.value.length && !aiAgentsDetecting) {
+    aiAgentsDetecting = true
+    window.electron.ai.detectAgents().then(detections => {
+      aiBubbleAgents.value = detections.map(d => ({
+        ...d,
+        label: preferencesStore.externalAgents.find(a => a.id === d.id)?.label || d.id
+      }))
+      applyAiDefaultAgent()
+    }).catch(() => { /* 探测失败不阻断浮层显示 */ }).finally(() => {
+      aiAgentsDetecting = false
+    })
+  } else if (aiBubbleAgents.value.length) {
+    applyAiDefaultAgent()
+  }
+  aiBubbleVisible.value = true
+}
+
+/** document mouseup：拖选可能滑出输出区再松手，下一帧再取选区更稳。 */
+const onDocMouseUp = (): void => {
+  window.cancelAnimationFrame(aiBubbleRafId)
+  aiBubbleRafId = window.requestAnimationFrame(() => {
+    aiBubbleRafId = 0
+    updateExecAiBubble()
+  })
+}
+
+/** 选当前输出容器。main 进程把 ctrl+a 注册为局部快捷键，会在 DOM 之前截走，
+ *  所以除了 keydown 兜底，还要接 renderer 的 selectAll bus（见 onMounted）。 */
+const selectAllOutput = (): void => {
+  // 正文编辑区有焦点时完全让行：Electron 的 Ctrl+A 会经 main 的 selectAll bus
+  // 广播到所有监听器，执行面板不能抢走 muya 的全选。
+  const active = document.activeElement as HTMLElement | null
+  if (active?.closest('.editor-component')) return
+  const selection = window.getSelection()
+  const host = outputHostOf(selection?.anchorNode ?? null)
+  if (!selection || !host) return
+  const range = document.createRange()
+  range.selectNodeContents(host)
+  selection.removeAllRanges()
+  selection.addRange(range)
+}
+
+/** ctrl+c / cmd+c 兜底（普通 ctrl+c 走 main 的 nativeCopy）；只在本面板输出区生效。 */
+const onExecKeyDown = (event: KeyboardEvent): void => {
+  if (!(event.ctrlKey || event.metaKey)) return
+  if ((document.activeElement as HTMLElement | null)?.closest('.editor-component')) return
+  const key = event.key.toLowerCase()
+  if (key !== 'a' && key !== 'c') return
+  const selection = window.getSelection()
+  const host = outputHostOf(selection?.anchorNode ?? null)
+  if (!selection || !host) return
+  if (key === 'a') {
+    selectAllOutput()
+    event.preventDefault()
+    return
+  }
+  const text = selection.toString()
+  if (!text.trim()) return
+  void window.electron.clipboard.writeText(text)
+  event.preventDefault()
+}
+
+const onAiBubbleAgentChange = (id: string): void => {
+  preferencesStore.SET_SINGLE_PREFERENCE({ type: 'defaultAgentId', value: id })
+  aiBubbleAgentId.value = id
+}
+
+watch([selectedLine, () => panel.open], () => {
+  aiBubbleVisible.value = false
+})
+
 onMounted(() => {
+  document.addEventListener('mouseup', onDocMouseUp)
+  document.addEventListener('keydown', onExecKeyDown, true)
+  bus.on('selectAll', selectAllOutput)
   offEvent = window.mdcode2run.onEvent(handleEvent)
   bus.on('mdcode2run-run-fence', handleFenceRunRequest)
   bus.on('mdcode2run-select-fence', handleFenceSelectRequest)
@@ -1254,6 +1429,10 @@ onBeforeUnmount(() => {
     parseTimer = null
   }
   window.removeEventListener('resize', onWindowResize)
+  document.removeEventListener('mouseup', onDocMouseUp)
+  document.removeEventListener('keydown', onExecKeyDown, true)
+  bus.off('selectAll', selectAllOutput)
+  window.cancelAnimationFrame(aiBubbleRafId)
   endResize()
   // 状态栏是共享的：本组件卸载（切视图/关文档）时把可见性收回，别留一个能点
   // 但打不开任何东西的按钮。
