@@ -990,7 +990,8 @@
   },
   "common": {
     "cancel": "キャンセル",
-    "ok": "OK"
+    "ok": "OK",
+    "showInFolder": "Show in folder"
   },
   "dialog": {
     "moveToTrash": "「{name}」をごみ箱に移動しますか？",
@@ -1137,7 +1138,13 @@
     "rowCap": "{total} rows total (showing first {shown})",
     "sessionOf": "セッション {ran}/{total}",
     "sessionStale": "期限切れ {n}",
-    "sessionReset": "セッションを破棄（ブロック間状態をリセット、次回実行で再構築）"
+    "sessionReset": "セッションを破棄（ブロック間状態をリセット、次回実行で再構築）",
+    "outputSize": "{n} chars",
+    "outputSizeHint": "Output is large — save it to a file to browse comfortably",
+    "saveOutput": "Save full output to file",
+    "outputSaved": "Output saved",
+    "outputSaveFailed": "Failed to save output",
+    "textFiles": "Text files"
   },
   "view": {
     "slidesView": "Slides View",

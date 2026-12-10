@@ -27,12 +27,21 @@ const fillTemplate = (type: NotificationType, title: string, message: string): s
     .replace(/\{\{message\}\}/, sanitize(message, EXPORT_DOMPURIFY_CONFIG))
 }
 
+export interface NotifyAction {
+  label: string
+  onClick: () => void
+  /** 点击后是否关闭通知；默认保留（用户主动关闭）。 */
+  closeAfterClick?: boolean
+}
+
 export interface NotifyOptions {
   time?: number
   title?: string
   message?: string
   type?: NotificationType
   showConfirm?: boolean
+  /** 自定义操作按钮（如「打开文件位置」）；按钮点击不冒泡到通知的关闭逻辑。 */
+  actions?: NotifyAction[]
 }
 
 interface NoticeCacheEntry {
@@ -59,7 +68,8 @@ const notification: NotificationService = {
     title = '',
     message = '',
     type = 'primary', // primary, error, warning or info
-    showConfirm = false
+    showConfirm = false,
+    actions = []
   }: NotifyOptions): Promise<void> {
     let rs: (() => void) | undefined
     let rj: (() => void) | undefined
@@ -74,8 +84,39 @@ const notification: NotificationService = {
     const contentContainer = noticeContainer.querySelector('.content') as HTMLElement
     const fluent = noticeContainer.querySelector('.fluent') as HTMLElement
     const close = noticeContainer.querySelector('.close') as HTMLElement
+    const actionsContainer = noticeContainer.querySelector('.actions') as HTMLElement
     const { offsetHeight } = noticeContainer
     let target: HTMLElement = noticeContainer
+
+    // 常驻通知（time <= 0）：关闭按钮常显，否则它只在 hover 时出现，用户不知道怎么关。
+    if (typeof time !== 'number' || time <= 0) {
+      noticeContainer.classList.add('mt-persistent')
+    }
+
+    // 动作按钮用 DOM API 创建（label 走 textContent，不拼进 innerHTML 避免注入）。
+    // 点击必须 stopPropagation：showConfirm=false 时 target 就是整个 noticeContainer，
+    // 不拦截会把通知一起关掉，用户看不到「已保存」的 persisted 状态。
+    const actionCleanups: Array<() => void> = []
+    for (const action of actions) {
+      const btn = document.createElement('button')
+      btn.type = 'button'
+      btn.className = 'notice-action'
+      btn.textContent = action.label
+      const click = (event: MouseEvent): void => {
+        event.preventDefault()
+        event.stopPropagation()
+        action.onClick()
+        if (action.closeAfterClick) notification.noticeCache[id]?.remove()
+      }
+      btn.addEventListener('click', click)
+      actionsContainer.appendChild(btn)
+      actionCleanups.push(() => btn.removeEventListener('click', click))
+    }
+
+    if (actions.length > 0) {
+      // 有动作按钮时让消息文本可收缩，否则固定 width:100% 会把按钮挤出可视区。
+      noticeContainer.classList.add('mt-has-actions')
+    }
 
     if (showConfirm) {
       noticeContainer.classList.add('mt-confirm')
@@ -163,6 +204,7 @@ const notification: NotificationService = {
         noticeContainer.removeEventListener('mouseleave', mouseleaveHandler)
         target.removeEventListener('click', clickHandler)
         close.removeEventListener('click', closeHandler)
+        actionCleanups.forEach((cleanup) => cleanup())
         noticeContainer.remove()
         rePositionNotices()
         if (notification.noticeCache[id]) {

@@ -990,7 +990,8 @@
   },
   "common": {
     "cancel": "İptal",
-    "ok": "Tamam"
+    "ok": "Tamam",
+    "showInFolder": "Show in folder"
   },
   "dialog": {
     "moveToTrash": "\"{name}\" öğesini çöp kutusuna taşımak istediğinizden emin misiniz?",
@@ -1137,7 +1138,13 @@
     "rowCap": "{total} rows total (showing first {shown})",
     "sessionOf": "oturum {ran}/{total}",
     "sessionStale": "bayat {n}",
-    "sessionReset": "Oturumu sıfırla (bloklar arası durum temizlendi, sonraki çalıştırmada yeniden oluşturulur)"
+    "sessionReset": "Oturumu sıfırla (bloklar arası durum temizlendi, sonraki çalıştırmada yeniden oluşturulur)",
+    "outputSize": "{n} chars",
+    "outputSizeHint": "Output is large — save it to a file to browse comfortably",
+    "saveOutput": "Save full output to file",
+    "outputSaved": "Output saved",
+    "outputSaveFailed": "Failed to save output",
+    "textFiles": "Text files"
   },
   "view": {
     "slidesView": "Slides View",

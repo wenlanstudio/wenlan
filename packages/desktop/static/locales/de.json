@@ -990,7 +990,8 @@
   },
   "common": {
     "cancel": "Abbrechen",
-    "ok": "OK"
+    "ok": "OK",
+    "showInFolder": "Show in folder"
   },
   "dialog": {
     "moveToTrash": "Möchtest du \"{name}\" wirklich in den Papierkorb verschieben?",
@@ -1137,7 +1138,13 @@
     "rowCap": "{total} rows total (showing first {shown})",
     "sessionOf": "Sitzung {ran}/{total}",
     "sessionStale": "veraltet {n}",
-    "sessionReset": "Sitzung zurücksetzen (blockübergreifender Zustand gelöscht, beim nächsten Lauf neu aufgebaut)"
+    "sessionReset": "Sitzung zurücksetzen (blockübergreifender Zustand gelöscht, beim nächsten Lauf neu aufgebaut)",
+    "outputSize": "{n} chars",
+    "outputSizeHint": "Output is large — save it to a file to browse comfortably",
+    "saveOutput": "Save full output to file",
+    "outputSaved": "Output saved",
+    "outputSaveFailed": "Failed to save output",
+    "textFiles": "Text files"
   },
   "view": {
     "slidesView": "Slides View",

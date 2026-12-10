@@ -1000,7 +1000,8 @@
   },
   "common": {
     "cancel": "Cancel",
-    "ok": "OK"
+    "ok": "OK",
+    "showInFolder": "Show in folder"
   },
   "dialog": {
     "moveToTrash": "Are you sure you want to move \"{name}\" to trash?",
@@ -1147,7 +1148,13 @@
     "rowCap": "{total} rows total (showing first {shown})",
     "sessionOf": "session {ran}/{total}",
     "sessionStale": "stale {n}",
-    "sessionReset": "Reset session (cross-block state cleared, rebuilt on next run)"
+    "sessionReset": "Reset session (cross-block state cleared, rebuilt on next run)",
+    "outputSize": "{n} chars",
+    "outputSizeHint": "Output is large — save it to a file to browse comfortably",
+    "saveOutput": "Save full output to file",
+    "outputSaved": "Output saved",
+    "outputSaveFailed": "Failed to save output",
+    "textFiles": "Text files"
   },
   "account": {
     "account": "Account",

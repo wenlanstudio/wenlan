@@ -990,7 +990,8 @@
   },
   "common": {
     "cancel": "取消",
-    "ok": "確定"
+    "ok": "確定",
+    "showInFolder": "在資料夾中顯示"
   },
   "dialog": {
     "moveToTrash": "確定要將「{name}」移到垃圾桶嗎？",
@@ -1137,7 +1138,13 @@
     "rowCap": "{total} rows total (showing first {shown})",
     "sessionOf": "會話 {ran}/{total}",
     "sessionStale": "過期 {n}",
-    "sessionReset": "銷毀會話（跨區塊狀態歸零，下次執行重建）"
+    "sessionReset": "銷毀會話（跨區塊狀態歸零，下次執行重建）",
+    "outputSize": "{n} 字元",
+    "outputSizeHint": "輸出較大 —— 可儲存至檔案後從容檢視",
+    "saveOutput": "儲存完整輸出至檔案",
+    "outputSaved": "輸出已儲存",
+    "outputSaveFailed": "儲存輸出失敗",
+    "textFiles": "文字檔"
   },
   "view": {
     "slidesView": "Slides View",

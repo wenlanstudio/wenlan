@@ -1000,7 +1000,8 @@
   },
   "common": {
     "cancel": "取消",
-    "ok": "确定"
+    "ok": "确定",
+    "showInFolder": "在文件夹中显示"
   },
   "dialog": {
     "moveToTrash": "确定要将“{name}”移到回收站吗？",
@@ -1147,7 +1148,13 @@
     "rowCap": "共 {total} 行（已显示前 {shown}）",
     "sessionOf": "会话 {ran}/{total}",
     "sessionStale": "过期 {n}",
-    "sessionReset": "销毁会话（跨块状态归零，下次运行重建）"
+    "sessionReset": "销毁会话（跨块状态归零，下次运行重建）",
+    "outputSize": "{n} 字符",
+    "outputSizeHint": "输出较大 —— 可保存到文件后从容查看",
+    "saveOutput": "保存完整输出到文件",
+    "outputSaved": "输出已保存",
+    "outputSaveFailed": "保存输出失败",
+    "textFiles": "文本文件"
   },
   "account": {
     "account": "账户",

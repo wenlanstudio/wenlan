@@ -990,7 +990,8 @@
   },
   "common": {
     "cancel": "취소",
-    "ok": "확인"
+    "ok": "확인",
+    "showInFolder": "Show in folder"
   },
   "dialog": {
     "moveToTrash": "\"{name}\"을(를) 휴지통으로 이동하시겠습니까?",
@@ -1137,7 +1138,13 @@
     "rowCap": "{total} rows total (showing first {shown})",
     "sessionOf": "세션 {ran}/{total}",
     "sessionStale": "만료 {n}",
-    "sessionReset": "세션 재설정 (블록 간 상태 초기화, 다음 실행 시 재구축)"
+    "sessionReset": "세션 재설정 (블록 간 상태 초기화, 다음 실행 시 재구축)",
+    "outputSize": "{n} chars",
+    "outputSizeHint": "Output is large — save it to a file to browse comfortably",
+    "saveOutput": "Save full output to file",
+    "outputSaved": "Output saved",
+    "outputSaveFailed": "Failed to save output",
+    "textFiles": "Text files"
   },
   "view": {
     "slidesView": "Slides View",

@@ -208,7 +208,21 @@
                 v-if="sessionHudOf(selectedLine)"
                 class="session-hud"
               >{{ sessionHudOf(selectedLine) }}</span>
+              <span
+                v-if="outputSizeOf(selectedLine)"
+                class="output-size"
+                :title="t('execPanel.outputSizeHint')"
+              >{{ outputSizeOf(selectedLine) }}</span>
               <span class="toolbar-flex" />
+              <!-- 完整输出落盘：面板如实保留全部输出，大日志可倒出去细看。 -->
+              <button
+                v-if="rawOutputOf(selectedLine)"
+                class="save-output-btn"
+                :title="t('execPanel.saveOutput')"
+                @click="saveSelectedOutput"
+              >
+                ↓
+              </button>
               <!-- ⟳ 销毁会话：跨块状态（变量/cwd/env）归零，下次运行重建。 -->
               <button
                 v-if="selectedIsSessionFamily && !isRunning(selectedLine)"
@@ -437,6 +451,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, watchEffect } from 'vue'
 import { storeToRefs } from 'pinia'
 import { t } from '@/i18n'
+import notice from '@/services/notification'
 import bus from '@/bus'
 import { useEditorStore } from '@/store/editor'
 import { useEditorViewStore } from '@/store/editorView'
@@ -505,7 +520,7 @@ const blocks = ref<Md2rBlockInfo[]>([])
 /** parse 失败原因（引擎挂了 / IPC 断了都要让人看见，不能静默隐藏面板）。 */
 const parseError = ref('')
 const selectedLine = ref<number | null>(null)
-/** 块行号 → 实时累计的 chunk 文本（上限截尾防内存膨胀）。 */
+/** 块行号 → 实时累计的 chunk 文本（如实保留引擎推送的全部输出）。 */
 const outputs = ref<Record<number, string>>({})
 /** 块行号 → 最终结果（同步执行 = invoke 返回值；job = job-done 前无最终值）。 */
 const results = ref<Record<number, Md2rRunResult>>({})
@@ -523,9 +538,6 @@ const mrRunning = ref(false)
 const mrOutput = ref('')
 /** RunReport 终值（runDocument invoke 返回；事件 done 只负责熄运行灯）。 */
 const mrReport = ref<Md2rRunReport | null>(null)
-
-/** 累计输出上限：截尾保留尾部（尾部才是最新进展）。 */
-const MAX_OUTPUT_CHARS = 1_000_000
 
 const runnableBlocks = computed(() => blocks.value.filter((b) => b.runnable))
 const runningCount = computed(() => Object.keys(running.value).length)
@@ -624,9 +636,7 @@ watch(
 let offEvent: (() => void) | null = null
 
 const appendChunk = (line: number, text: string): void => {
-  const prev = outputs.value[line] ?? ''
-  const next = prev + text
-  outputs.value[line] = next.length > MAX_OUTPUT_CHARS ? next.slice(-MAX_OUTPUT_CHARS) : next
+  outputs.value[line] = (outputs.value[line] ?? '') + text
 }
 
 const handleEvent = (event: Md2rEvent): void => {
@@ -637,8 +647,7 @@ const handleEvent = (event: Md2rEvent): void => {
       mrRunning.value = true
       mrOutput.value = ''
     } else if (event.type === 'chunk') {
-      const next = mrOutput.value + event.text
-      mrOutput.value = next.length > MAX_OUTPUT_CHARS ? next.slice(-MAX_OUTPUT_CHARS) : next
+      mrOutput.value += event.text
     } else if (event.type === 'done') {
       mrRunning.value = false
     }
@@ -1111,23 +1120,69 @@ const resetSelected = async (): Promise<void> => {
 
 const langOf = (line: number): string => blocks.value.find((x) => x.line === line)?.lang ?? ''
 
-const finalOutputOf = (line: number): string => {
-  if (isRunning(line)) {
-    return outputs.value[line] || t('execPanel.running')
-  }
+/** 块的真实输出（无占位文案）；保存文件与体量提示都用它，避免把 "No output yet" 写进文件。 */
+const rawOutputOf = (line: number): string => {
+  if (isRunning(line)) return outputs.value[line] ?? ''
   const result = results.value[line]
-  if (!result) {
-    const acc = outputs.value[line]
-    return acc || t('execPanel.empty')
+  if (!result) return outputs.value[line] ?? ''
+  if (!result.ok) return result.error || result.stdout || result.text || ''
+  if (result.job) return outputs.value[line] ?? ''
+  return result.stdout || result.text || ''
+}
+
+const finalOutputOf = (line: number): string => {
+  const raw = rawOutputOf(line)
+  if (raw) return raw
+  if (isRunning(line)) return t('execPanel.running')
+  if (results.value[line]?.ok === false) return t('execPanel.failed')
+  return t('execPanel.empty')
+}
+
+/** 输出体量提示：仅在超过阈值时显示，让长输出可感知（IDEA 式 cycle buffer 的"可见"那一半）。 */
+const OUTPUT_SIZE_NOTICE_AT = 100_000
+const outputSizeOf = (line: number): string => {
+  const n = rawOutputOf(line).length
+  return n >= OUTPUT_SIZE_NOTICE_AT ? t('execPanel.outputSize', { n }) : ''
+}
+
+/** 把当前块完整输出落盘——面板不限长，但给用户一个把大日志倒出去细看的出口。 */
+const saveSelectedOutput = async (): Promise<void> => {
+  const line = selectedLine.value
+  if (line === null) return
+  const text = rawOutputOf(line)
+  if (!text) return
+  try {
+    const lang = langOf(line) || 'txt'
+    const ext = /^[a-z0-9+#-]+$/.test(lang) ? lang : 'txt'
+    const filePath = await window.electron.dialog.showSave({
+      title: t('execPanel.saveOutput'),
+      defaultPath: `output-L${line + 1}.${ext}.txt`,
+      filters: [{ name: t('execPanel.textFiles'), extensions: ['txt', 'log'] }]
+    })
+    if (!filePath) return
+    await window.fileUtils.writeFile(filePath, text)
+    notice.notify({
+      type: 'primary',
+      title: t('execPanel.outputSaved'),
+      message: filePath,
+      // 常驻直到用户主动关闭；附「打开文件位置」出口，与导出类操作同一交互。
+      time: 0,
+      showConfirm: true,
+      actions: [
+        {
+          label: t('common.showInFolder'),
+          onClick: () => window.electron.shell.showItemInFolder(filePath)
+        }
+      ]
+    })
+  } catch (err) {
+    notice.notify({
+      type: 'error',
+      title: t('execPanel.outputSaveFailed'),
+      message: err instanceof Error ? err.message : String(err),
+      showConfirm: true
+    })
   }
-  if (!result.ok) {
-    return result.error || result.stdout || result.text || t('execPanel.failed')
-  }
-  if (result.job) {
-    // 作业：终值 = 累计 chunk 流（run 结果的 stdout 为空是契约设计）
-    return outputs.value[line] || t('execPanel.empty')
-  }
-  return result.stdout || result.text || t('execPanel.empty')
 }
 
 // —— query 原型的表格视图（rows 契约：{columns, cells}；类型层只标 unknown）——
@@ -1691,6 +1746,26 @@ onBeforeUnmount(() => {
 .session-hud {
   color: var(--editorColor50);
   font-size: 11px;
+}
+
+.output-size {
+  color: var(--editorColor50);
+  font-size: 11px;
+}
+
+.save-output-btn {
+  padding: 1px 7px;
+  border: 1px solid var(--editorColor20);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--editorColor);
+  cursor: pointer;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.save-output-btn:hover {
+  border-color: var(--editorColor40);
 }
 
 .reset-btn {

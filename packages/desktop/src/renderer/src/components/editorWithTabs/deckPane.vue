@@ -224,6 +224,8 @@ import { storeToRefs } from 'pinia'
 import { diagramTypeOfLang } from '@muyajs/core'
 import type { Md2rEvent } from '@shared/types/mdcode2run'
 import { DEFAULT_PLANTUML_SERVER } from '@shared/types/preferences'
+import { t } from '@/i18n'
+import notice from '@/services/notification'
 import { useEditorStore } from '@/store/editor'
 import { useEditorViewStore } from '@/store/editorView'
 import { usePreferencesStore } from '@/store/preferences'
@@ -1108,6 +1110,20 @@ const onExport = async (kind: 'image' | 'editable'): Promise<void> => {
     })
     if (!result.ok) throw new Error(result.error)
     status.value = `已导出：${out}${result.warnings?.length ? `（${result.warnings.length} 条待查项）` : ''}`
+    // 与执行窗 ↓ 落盘同一交互：成功通知常驻、带「打开文件位置」出口，等用户主动关。
+    notice.notify({
+      type: 'primary',
+      title: t('store.editor.exportSuccessTitle'),
+      message: out,
+      time: 0,
+      showConfirm: true,
+      actions: [
+        {
+          label: t('common.showInFolder'),
+          onClick: () => window.electron.shell.showItemInFolder(out)
+        }
+      ]
+    })
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e)
   } finally {

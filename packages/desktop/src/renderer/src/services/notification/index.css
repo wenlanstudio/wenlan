@@ -157,3 +157,39 @@
     display: flex;
   }
 }
+
+/* 有动作按钮时消息文本可收缩（原 .left-text 固定 width:100% 会把按钮挤出）。 */
+.mt-notification.mt-has-actions .content .body .left-text {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+}
+
+/* 动作按钮（如「打开文件位置」）：点击只执行回调，不触发通知的关闭逻辑。 */
+.mt-notification .content .body .actions {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  margin-left: 7px;
+
+  & .notice-action {
+    padding: 3px 8px;
+    border: 1px solid var(--editorColor20, rgba(255, 255, 255, 0.4));
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.1);
+    color: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  & .notice-action:hover {
+    background: rgba(255, 255, 255, 0.25);
+  }
+}
+
+/* 常驻通知（time <= 0）：关闭按钮常显，用户随时可主动关掉。 */
+.mt-notification.mt-persistent .content .title .close {
+  opacity: 1;
+  transform: scale(1);
+}
