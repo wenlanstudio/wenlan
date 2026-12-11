@@ -13,6 +13,12 @@ export const BLOCK_DOM_PROPERTY = '__MUYA_BLOCK__';
 export const CODE_RUN_EVENT = 'muya:code-run';
 
 /**
+ * `selectAll` 只完成了一级局部选中（单元格 / 整表 / 整块）时通知宿主，
+ * 宿主可提示用户「再按一次 Ctrl+A 选整篇」。已经到整篇的终点分支不发。
+ */
+export const SELECT_ALL_PARTIAL_EVENT = 'select-all-partial';
+
+/**
  * [genUpper2LowerKeyHash generate constants map hash, the value is lowercase of the key,
  * also translate `_` to `-`]
  */

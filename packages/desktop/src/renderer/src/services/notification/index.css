@@ -4,17 +4,24 @@
      this inline as notices stack up — keep the two in step. */
   z-index: 10100;
   overflow: hidden;
-  border-radius: 5px;
-  max-width: 350px;
-  min-width: 280px;
+  border-radius: 8px;
+  min-width: 300px;
+  max-width: 380px;
+  border: 1px solid var(--el-border-color-light, var(--editorColor10, rgba(0, 0, 0, 0.08)));
+  background: var(--el-bg-color-overlay, var(--editorBgColor, #fff));
+  color: var(--el-text-color-primary, var(--editorColor, #303133));
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
   transition: all 0.2s ease;
-  box-shadow: 0px 12px 0px 0px rgba(0, 0, 0, 0);
   backface-visibility: hidden;
   right: 15px;
   bottom: 15px;
 
+  /* Conventional notification colors (blue / green / amber / red icon on a
+     neutral card) — not derived from the app theme. */
+  --notice-accent: #409eff;
+
   & > .notice-bg {
-    background: #000;
+    background: rgba(127, 127, 127, 0.1);
     width: 0;
     height: 0;
     position: absolute;
@@ -31,56 +38,99 @@
 
   & .content {
     z-index: 100;
-    color: #fff;
     position: relative;
+    color: inherit;
+
     & .icon-wrapper {
-      width: 28px;
-      height: 28px;
+      width: 24px;
+      height: 24px;
+      flex: none;
       border-radius: 50%;
       display: flex;
-      justify-content: space-around;
       align-items: center;
-      background: rgba(255, 255, 255, 0.2);
+      justify-content: center;
+      background: var(--notice-accent);
+      color: #fff;
+
+      & svg.icon {
+        width: 14px;
+        height: 14px;
+        fill: #fff;
+      }
     }
-    & .title {
+
+    & .head {
       display: flex;
       align-items: center;
-      padding: 12px 8px 4px;
-      & svg.icon {
-        width: 0.85em;
-        height: 0.85em;
-      }
-      & span {
+      gap: 10px;
+      padding: 12px 14px 10px;
+
+      & .headline {
         flex: 1;
-        margin-left: 10px;
+        min-width: 0;
+        font-size: 13px;
+        font-weight: 600;
+        line-height: 1.4;
+        word-break: break-word;
       }
+
       & .close {
-        margin-right: 2px;
+        width: 14px;
+        height: 14px;
+        flex: none;
+        fill: var(--el-text-color-placeholder, var(--editorColor40, #909399));
         opacity: 0;
         transition: all 0.2s ease;
-        transform: scale(0);
+        transform: scale(0.8);
         cursor: pointer;
         transform-origin: center;
       }
     }
+
     & .body {
-      display: flex;
-      align-items: center;
-      font-size: 14px;
-      padding: 0 8px 12px;
+      padding: 0 14px 10px 48px;
+      font-size: 13px;
+      line-height: 1.6;
+
       & .left-text {
-        overflow: hidden;
-        word-wrap: break-word;
-        box-sizing: border-box;
-        width: 100%;
+        word-break: break-word;
+        white-space: pre-wrap;
       }
+    }
+
+    /* Actions and the confirm button live on their own row so a long message
+       (e.g. a saved file path) never competes with them for horizontal space. */
+    & .actions-row {
+      display: none;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      padding: 0 14px 12px 48px;
+
+      & .actions {
+        display: flex;
+        gap: 6px;
+
+        & .notice-action {
+          padding: 4px 10px;
+          border: 1px solid var(--el-border-color, var(--editorColor20, rgba(0, 0, 0, 0.2)));
+          border-radius: 4px;
+          background: var(--el-fill-color-blank, transparent);
+          color: inherit;
+          font-size: 12px;
+          cursor: pointer;
+          white-space: nowrap;
+        }
+
+        & .notice-action:hover {
+          background: rgba(127, 127, 127, 0.1);
+          border-color: var(--notice-accent);
+        }
+      }
+
       & .confirm {
+        order: 1;
         display: none;
-        /* flex 容器内长路径换行会压缩宽度但高度固定 30px → 压成竖椭圆。 */
-        flex: none;
-        margin-left: 7px;
-        width: 30px;
-        height: 30px;
         cursor: pointer;
       }
     }
@@ -92,9 +142,10 @@
     position: absolute;
     z-index: 40;
     display: block;
-    top: 0px;
-    left: 0px;
+    top: 0;
+    left: 0;
   }
+
   & .fluent {
     position: absolute;
     z-index: 50;
@@ -106,92 +157,66 @@
       opacity 1s ease,
       width 0.4s ease,
       height 0.4s ease;
-    background: rgba(255, 255, 255, 0.2);
+    background: rgba(127, 127, 127, 0.12);
     opacity: 0;
     filter: blur(22px);
   }
 
-  &:hover .content .title .close {
+  &:hover .content .head .close {
     opacity: 1;
     transform: scale(1);
   }
 
-  /* Notification style colors */
-  &.mt-primary {
-    & > .notice-bg {
-      background: var(--notificationPrimaryBg);
+  /* No title: the message becomes the headline, so there is no empty row. */
+  &.mt-inline {
+    & .content .head {
+      padding: 12px 14px;
     }
-    & > .content {
-      color: var(--notificationPrimaryColor);
+    & .content .head .headline {
+      font-size: 13px;
+      font-weight: 400;
     }
-  }
-  &.mt-info {
-    & > .notice-bg {
-      background: var(--notificationInfoBg);
-    }
-    & > .content {
-      color: var(--notificationInfoColor);
+    & .content .body {
+      display: none;
     }
   }
-  &.mt-warn {
-    & > .notice-bg {
-      background: var(--notificationWarningBg);
-    }
-    & > .content {
-      color: var(--notificationWarningColor);
-    }
-  }
-  &.mt-error {
-    & > .notice-bg {
-      background: var(--notificationErrorBg);
-    }
-    & > .content {
-      color: var(--notificationErrorColor);
-    }
-  }
-}
-.mt-notification.mt-confirm .content .body {
-  & .left-text {
-    width: calc(100% - 45px);
-  }
-  & .confirm {
+
+  &.mt-has-actions .content .actions-row,
+  &.mt-confirm .content .actions-row {
     display: flex;
   }
-}
+  &.mt-confirm .content .confirm {
+    display: flex;
+  }
 
-/* 有动作按钮时消息文本可收缩（原 .left-text 固定 width:100% 会把按钮挤出）。 */
-.mt-notification.mt-has-actions .content .body .left-text {
-  flex: 1 1 auto;
-  width: auto;
-  min-width: 0;
-}
+  /* With actions, the message spans the full card width and is centered —
+     the 48px icon indent would otherwise push it off-center. */
+  &.mt-has-actions .content .body {
+    padding: 0 14px 10px;
+  }
 
-/* 动作按钮（如「打开文件位置」）：点击只执行回调，不触发通知的关闭逻辑。 */
-.mt-notification .content .body .actions {
-  display: flex;
-  flex: none;
-  gap: 6px;
-  margin-left: 7px;
-
-  & .notice-action {
-    flex: none;
-    padding: 3px 8px;
-    border: 1px solid var(--editorColor20, rgba(255, 255, 255, 0.4));
-    border-radius: 3px;
-    background: rgba(255, 255, 255, 0.1);
-    color: inherit;
+  /* File paths / log-like messages: monospace on a faint inset, like the
+     execution panel output. */
+  &.mt-has-actions .content .body .left-text {
+    text-align: center;
+    font-family: var(--codeFontFamily, ui-monospace, SFMono-Regular, Consolas, monospace);
     font-size: 12px;
-    cursor: pointer;
-    white-space: nowrap;
+    background: var(--el-fill-color-light, rgba(127, 127, 127, 0.1));
+    padding: 6px 8px;
+    border-radius: 4px;
   }
 
-  & .notice-action:hover {
-    background: rgba(255, 255, 255, 0.25);
-  }
-}
+  /* Semantic colors */
+  /* Conventional notification semantics: blue info, green success,
+     amber warning, red error. */
+  &.mt-primary { --notice-accent: #52c41a; }
+  &.mt-info { --notice-accent: #1890ff; }
+  &.mt-warn { --notice-accent: #fa8c16; }
+  &.mt-error { --notice-accent: #f5222d; }
 
-/* 常驻通知（time <= 0）：关闭按钮常显，用户随时可主动关掉。 */
-.mt-notification.mt-persistent .content .title .close {
-  opacity: 1;
-  transform: scale(1);
+  /* Persistent notices (time <= 0): keep the close affordance visible. */
+  &.mt-persistent .content .head .close {
+    opacity: 1;
+    transform: scale(1);
+  }
 }

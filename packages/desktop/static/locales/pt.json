@@ -1061,6 +1061,7 @@
     "unexpectedError": "Erro inesperado do corretor ortográfico"
   },
   "editor": {
+    "selectAllPartialHint": "Pressione Ctrl+A novamente para selecionar todo o documento",
     "export": {
       "error": "Erro de exportação",
       "errorExporting": "Erro ao exportar arquivo {type}",

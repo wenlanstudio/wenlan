@@ -1061,6 +1061,7 @@
     "unexpectedError": "意外的拼字檢查錯誤"
   },
   "editor": {
+    "selectAllPartialHint": "再按一次 Ctrl+A 可選取整篇文件",
     "export": {
       "error": "匯出錯誤",
       "errorExporting": "匯出 {type} 檔案時發生錯誤",

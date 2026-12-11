@@ -1061,6 +1061,7 @@
     "unexpectedError": "予期しないスペルチェックエラー"
   },
   "editor": {
+    "selectAllPartialHint": "Ctrl+A をもう一度押すと文書全体を選択できます",
     "export": {
       "error": "エクスポートエラー",
       "errorExporting": "{type} ファイルのエクスポートエラー",

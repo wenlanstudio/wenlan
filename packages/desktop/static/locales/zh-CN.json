@@ -1071,6 +1071,7 @@
     "unexpectedError": "意外的拼写检查器错误"
   },
   "editor": {
+    "selectAllPartialHint": "再按一次 Ctrl+A 可选中整篇文档",
     "insertTable": {
       "title": "插入表格",
       "rows": "行",

@@ -1061,6 +1061,7 @@
     "unexpectedError": "Onverwachte fout in spellingcontrole"
   },
   "editor": {
+    "selectAllPartialHint": "Druk opnieuw op Ctrl+A om het hele document te selecteren",
     "export": {
       "error": "Exportfout",
       "errorExporting": "Fout bij exporteren van {type}-bestand",

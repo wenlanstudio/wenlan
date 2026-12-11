@@ -1061,6 +1061,7 @@
     "unexpectedError": "Непредвиденная ошибка проверки орфографии"
   },
   "editor": {
+    "selectAllPartialHint": "Нажмите Ctrl+A ещё раз, чтобы выделить весь документ",
     "export": {
       "error": "Ошибка экспорта",
       "errorExporting": "Ошибка экспорта файла {type}",

@@ -1071,6 +1071,7 @@
     "unexpectedError": "Unexpected spellchecker error"
   },
   "editor": {
+    "selectAllPartialHint": "Press Ctrl+A again to select the whole document",
     "export": {
       "error": "Export error",
       "errorExporting": "Error exporting {type} file",

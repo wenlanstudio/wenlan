@@ -108,6 +108,7 @@ import {
   ParagraphQuickInsertMenu,
   TableChessboard,
   CODE_RUN_EVENT,
+  SELECT_ALL_PARTIAL_EVENT,
   wordCount as muyaWordCount,
   type IHistorySelection,
   type IPreviewDiagramPayload,
@@ -315,6 +316,12 @@ const aiProject = useProjectStore()
 let aiAgentsDetecting = false
 let pointerDownInContainer = false
 let aiBubbleRafId = 0
+
+/**
+ * Ctrl+A 只选中局部（单元格 / 整表 / 整块）时，用户容易误以为不支持全选。
+ * 引擎每次局部升级都发 select-all-partial，这里每次会话最多提示 3 次。
+ */
+let selectAllHintCount = 0
 
 const updateAiBubble = () => {
   if (aiRoute.path === '/teaching' || sourceCode.value) {
@@ -2571,6 +2578,18 @@ onMounted(() => {
       },
       payload.label
     )
+  })
+
+  // Ctrl+A 渐进选区：只到单元格 / 整表 / 整块时给一条「再按一次」提示，
+  // 避免用户以为不支持全选。最多 3 次，之后不再打扰（#48 撤销后的体验补偿）。
+  editor.value.on(SELECT_ALL_PARTIAL_EVENT, () => {
+    if (selectAllHintCount >= 3) return
+    selectAllHintCount += 1
+    void notice.notify({
+      type: 'info',
+      message: t('editor.selectAllPartialHint'),
+      time: 2500
+    })
   })
 
   editor.value.on('selection-change', (changes: MuyaChange) => {

@@ -2,6 +2,7 @@ import type TableBodyCell from '../block/gfm/table/cell';
 import type { Muya } from '../muya';
 import type { IAnchorFocusInfo, IImageSelectionData, ISelection, ISelectionRect } from './types';
 import { serializeTextSelection } from '../clipboard/copyData';
+import { SELECT_ALL_PARTIAL_EVENT } from '../config';
 import {
     getCursorCoords,
     getCursorYOffset,
@@ -203,6 +204,7 @@ class Selection {
             }
             else {
                 tableSelection.selectWholeTable();
+                this._muya.eventCenter.emit(SELECT_ALL_PARTIAL_EVENT, { stage: 'table' });
             }
             return;
         }
@@ -226,6 +228,7 @@ class Selection {
                 const cellBlock = anchorBlock.closestBlock('table.cell') as TableBodyCell | null;
                 if (cellBlock) {
                     tableSelection.selectSingleCell(cellBlock);
+                    this._muya.eventCenter.emit(SELECT_ALL_PARTIAL_EVENT, { stage: 'cell' });
                     return;
                 }
             }
@@ -238,6 +241,7 @@ class Selection {
                     { offset: 0, block: anchorBlock, path },
                     { offset: anchorBlock.text.length, block: anchorBlock, path },
                 );
+                this._muya.eventCenter.emit(SELECT_ALL_PARTIAL_EVENT, { stage: 'block' });
                 return;
             }
         }

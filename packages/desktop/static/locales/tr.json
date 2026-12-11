@@ -1061,6 +1061,7 @@
     "unexpectedError": "Beklenmeyen yazım denetleyici hatası"
   },
   "editor": {
+    "selectAllPartialHint": "Tüm belgeyi seçmek için Ctrl+A'ya tekrar basın",
     "export": {
       "error": "Dışa aktarma hatası",
       "errorExporting": "{type} dosyası dışa aktarılırken hata",

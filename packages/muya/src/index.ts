@@ -1,4 +1,5 @@
 export { CODE_RUN_EVENT } from './config';
+export { SELECT_ALL_PARTIAL_EVENT } from './config';
 export { PREVIEW_DOMPURIFY_CONFIG } from './config';
 export type { ISerializedHistory } from './history';
 
@@ -16,15 +17,14 @@ export type { IRenderToStaticHTMLOptions } from './state/renderToStaticHTML';
 export type { TState } from './state/types';
 
 export type { IMuyaOptions } from './types';
-export type { IQuizAnswerPayload, IQuizInteractionOptions } from './utils/diagram/quizCard';
 export { CodeBlockLanguageSelector } from './ui/codeBlockLanguageSelector';
 // Export ui tools.
 export { EmojiSelector } from './ui/emojiSelector';
 export { FootnoteTool } from './ui/footnoteTool';
 export { ImageEditTool } from './ui/imageEditTool';
 export { ImagePathPicker } from './ui/imagePicker';
-
 export type { IImagePathSuggestion } from './ui/imagePicker';
+
 export { ImageToolBar } from './ui/imageToolbar';
 export { InlineFormatToolbar } from './ui/inlineFormatToolbar';
 export { default as LinkTools } from './ui/linkTools';
@@ -51,6 +51,7 @@ export {
 export type { ColumnAnalysis, ColumnDiagnostic, ColumnGroup, ColumnMarkerInfo, ColumnRule, StructToken } from './utils/columns/syntax';
 export { drawioEmbedUrl, exportDrawio, loadDrawioDiagram, renderDrawio } from './utils/diagram/drawio';
 export { diagramLangs, diagramTypeOfLang } from './utils/diagram/fence';
+export type { IQuizAnswerPayload, IQuizInteractionOptions } from './utils/diagram/quizCard';
 export { renderDiagramForExport } from './utils/diagram/render';
 export type { IExportRenderOptions, IRenderOptions } from './utils/diagram/render';
 // DOM → block lookup: every rendered element carries its owning block via

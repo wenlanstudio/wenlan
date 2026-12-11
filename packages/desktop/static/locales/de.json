@@ -1061,6 +1061,7 @@
     "unexpectedError": "Unerwarteter Rechtschreibprüfungsfehler"
   },
   "editor": {
+    "selectAllPartialHint": "Erneut Strg+A drücken, um das gesamte Dokument auszuwählen",
     "export": {
       "error": "Export-Fehler",
       "errorExporting": "Fehler beim Exportieren der {type}-Datei",

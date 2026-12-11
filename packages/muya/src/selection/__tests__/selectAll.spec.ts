@@ -4,6 +4,7 @@ import type Content from '../../block/base/content';
 import type Table from '../../block/gfm/table';
 import type { ISelection } from '../types';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { SELECT_ALL_PARTIAL_EVENT } from '../../config';
 import { Muya } from '../../muya';
 import { SelectionCaretType, SelectionDirection } from '../types';
 
@@ -320,5 +321,41 @@ describe('selection.selectAll honors the live selection over stale cache', () =>
         expect(selection.focusBlock).toBe(second);
         expect(selection.anchor!.offset).toBe(0);
         expect(selection.focus!.offset).toBe(second.text.length);
+    });
+});
+
+describe('selection.selectAll partial-selection hint event', () => {
+    it('notifies the host for cell and table escalations, but not the final whole-document step', () => {
+        const muya = bootMuya(TABLE_MD);
+        const table = getTable(muya);
+        const { selection } = muya.editor;
+        const emit = vi.spyOn(muya.eventCenter, 'emit');
+
+        cellContent(table, 0, 0).setCursor(0, 0, false);
+        selection.selectAll();
+        expect(emit).toHaveBeenCalledWith(SELECT_ALL_PARTIAL_EVENT, { stage: 'cell' });
+
+        emit.mockClear();
+        selection.selectAll();
+        expect(emit).toHaveBeenCalledWith(SELECT_ALL_PARTIAL_EVENT, { stage: 'table' });
+
+        emit.mockClear();
+        selection.selectAll();
+        expect(emit.mock.calls.filter(call => call[0] === SELECT_ALL_PARTIAL_EVENT)).toEqual([]);
+    });
+
+    it('notifies the host for a block growing, but not for the whole-document endpoint', () => {
+        const muya = bootMuya('hello world\n\nsecond line\n');
+        const first = muya.editor.scrollPage!.firstContentInDescendant()!;
+        const { selection } = muya.editor;
+        const emit = vi.spyOn(muya.eventCenter, 'emit');
+
+        first.setCursor(0, 0, false);
+        selection.selectAll();
+        expect(emit).toHaveBeenCalledWith(SELECT_ALL_PARTIAL_EVENT, { stage: 'block' });
+
+        emit.mockClear();
+        selection.selectAll();
+        expect(emit.mock.calls.filter(call => call[0] === SELECT_ALL_PARTIAL_EVENT)).toEqual([]);
     });
 });

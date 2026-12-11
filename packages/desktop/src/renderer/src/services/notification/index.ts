@@ -20,11 +20,20 @@ const TYPE_HASH: Record<NotificationType, string> = {
   info: 'mt-info'
 }
 
+/**
+ * A notice without a title used to reserve an empty title row and push the
+ * message to the bottom. Put the message in the headline slot instead, so the
+ * icon and text share one balanced row (`.mt-inline` hides the body).
+ */
 const fillTemplate = (type: NotificationType, title: string, message: string): string => {
+  const safeTitle = sanitize(title, EXPORT_DOMPURIFY_CONFIG)
+  const safeMessage = sanitize(message, EXPORT_DOMPURIFY_CONFIG)
+  const inline = !safeTitle.trim()
+
   return template
     .replace(/\{\{icon\}\}/, INON_HASH[type])
-    .replace(/\{\{title\}\}/, sanitize(title, EXPORT_DOMPURIFY_CONFIG))
-    .replace(/\{\{message\}\}/, sanitize(message, EXPORT_DOMPURIFY_CONFIG))
+    .replace(/\{\{headline\}\}/, inline ? safeMessage : safeTitle)
+    .replace(/\{\{message\}\}/, inline ? '' : safeMessage)
 }
 
 export interface NotifyAction {
@@ -85,8 +94,10 @@ const notification: NotificationService = {
     const fluent = noticeContainer.querySelector('.fluent') as HTMLElement
     const close = noticeContainer.querySelector('.close') as HTMLElement
     const actionsContainer = noticeContainer.querySelector('.actions') as HTMLElement
-    const { offsetHeight } = noticeContainer
     let target: HTMLElement = noticeContainer
+
+    // No title: message becomes the headline, body row is hidden by `.mt-inline`.
+    if (!title.trim()) noticeContainer.classList.add('mt-inline')
 
     // 常驻通知（time <= 0）：关闭按钮常显，否则它只在 hover 时出现，用户不知道怎么关。
     if (typeof time !== 'number' || time <= 0) {
@@ -126,9 +137,6 @@ const notification: NotificationService = {
     noticeContainer.classList.add(TYPE_HASH[type])
     contentContainer.classList.add(TYPE_HASH[type])
     bgNotice.classList.add(TYPE_HASH[type])
-
-    fluent.style.height = offsetHeight * 2 + 'px'
-    fluent.style.width = offsetHeight * 2 + 'px'
 
     const setCloseTimer = (): void => {
       if (typeof time === 'number' && time > 0) {
@@ -229,6 +237,11 @@ const notification: NotificationService = {
     setCloseTimer()
 
     document.body.prepend(noticeContainer, document.body.firstChild as Node)
+    // Measure after insertion: the detached fragment reports 0 height, which
+    // used to leave the hover glow at zero size.
+    const noticeHeight = noticeContainer.offsetHeight
+    fluent.style.height = noticeHeight * 2 + 'px'
+    fluent.style.width = noticeHeight * 2 + 'px'
 
     return new Promise<void>((resolve, reject) => {
       rs = resolve
