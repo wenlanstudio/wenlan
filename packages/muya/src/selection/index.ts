@@ -1,3 +1,4 @@
+import type TableBodyCell from '../block/gfm/table/cell';
 import type { Muya } from '../muya';
 import type { IAnchorFocusInfo, IImageSelectionData, ISelection, ISelectionRect } from './types';
 import { serializeTextSelection } from '../clipboard/copyData';
@@ -190,10 +191,58 @@ class Selection {
     }
 
     selectAll(): void {
-        // One ctrl+a means "select everything", everywhere in the document.
-        // A frozen table selection would otherwise keep rendering its own
-        // highlight over the text selection, so clear it first.
-        this._table.clear();
+        const tableSelection = this._table;
+
+        // A frozen rectangular table selection escalates: the whole table jumps
+        // to the whole document; any partial rectangle (a single cell included)
+        // grows to the whole table first.
+        if (tableSelection.hasSelection) {
+            if (tableSelection.isWholeTableSelected()) {
+                tableSelection.clear();
+                this._text.selectAllContent();
+            }
+            else {
+                tableSelection.selectWholeTable();
+            }
+            return;
+        }
+
+        // Read the live DOM selection so the caret the user actually sees is
+        // honored. selectAll is driven from the application menu, so the cached
+        // endpoints may be stale — e.g. after a whole-document selection blurred
+        // the editor and the user clicked back into a single block.
+        const live = this.getSelection();
+        const anchorBlock = live ? live.anchor.block : this._text.anchorBlock;
+        const focusBlock = live ? live.focus.block : this._text.focusBlock;
+        const anchorOffset = live ? live.anchor.offset : this._text.anchor?.offset;
+        const focusOffset = live ? live.focus.offset : this._text.focus?.offset;
+
+        // A caret or selection contained in a single content block. The cached
+        // block can be one that undo removed from the document, since undoing
+        // the first edit restores no caret (#5387).
+        if (anchorBlock?.outMostBlock && anchorBlock === focusBlock && anchorOffset != null && focusOffset != null) {
+            // Inside one table cell: freeze it as a 1x1 rectangle.
+            if (anchorBlock.blockName === 'table.cell.content') {
+                const cellBlock = anchorBlock.closestBlock('table.cell') as TableBodyCell | null;
+                if (cellBlock) {
+                    tableSelection.selectSingleCell(cellBlock);
+                    return;
+                }
+            }
+
+            // A partial selection grows to the whole block; a full-block
+            // selection falls through to the whole document.
+            if (Math.abs(focusOffset - anchorOffset) < anchorBlock.text.length) {
+                const path = anchorBlock.path;
+                this._text.setSelection(
+                    { offset: 0, block: anchorBlock, path },
+                    { offset: anchorBlock.text.length, block: anchorBlock, path },
+                );
+                return;
+            }
+        }
+
+        // Spanning multiple blocks, or a single block already fully selected.
         this._text.selectAllContent();
     }
 }
