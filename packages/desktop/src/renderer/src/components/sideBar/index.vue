@@ -119,6 +119,9 @@ onMounted(() => {
     const mouseUpHandler = (): void => {
       document.removeEventListener('mousemove', mouseMoveHandler, false)
       document.removeEventListener('mouseup', mouseUpHandler, false)
+      document.body.style.cursor = ''
+      document.body.style.userSelect = ''
+      dragBarEl.classList.remove('dragging')
       const width = Math.min(Math.max(currentSideBarWidth, 220), 480)
       layoutStore.CHANGE_SIDE_BAR_WIDTH(width)
     }
@@ -130,8 +133,14 @@ onMounted(() => {
     }
 
     const mouseDownHandler = (event: MouseEvent): void => {
+      // 透明手柄的 mousedown 不拦默认行为会在下方侧栏内容里起原生文本选区；
+      // 拦掉 + 拖拽期间禁选，松手恢复（与右栏拖拽手柄一致）。
+      event.preventDefault()
       startX = event.clientX
       startWidth = +sideBarWidth.value
+      document.body.style.cursor = 'col-resize'
+      document.body.style.userSelect = 'none'
+      dragBarEl.classList.add('dragging')
       document.addEventListener('mousemove', mouseMoveHandler, false)
       document.addEventListener('mouseup', mouseUpHandler, false)
     }
@@ -228,7 +237,21 @@ const handleTabClick = (id: SidebarTab): void => {
   cursor: col-resize;
 }
 
-.drag-bar:hover {
-  border-right: 2px solid var(--iconColor);
+/* 与右栏拖拽手柄同一套视觉：一条渐显的细线，hover / dragging 都高亮。
+   原来用的是 border-right + 无过渡，与右栏的半透明色块手感不一致。 */
+.drag-bar::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: transparent;
+  transition: background 0.15s ease;
+}
+
+.drag-bar:hover::after,
+.drag-bar.dragging::after {
+  background: var(--themeColor, #409eff);
 }
 </style>

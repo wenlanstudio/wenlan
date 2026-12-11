@@ -455,6 +455,10 @@ const onSend = (): void => {
 
 const onDragStart = (event: MouseEvent): void => {
   // 右栏在窗口右侧：向左拖（clientX 减小）变宽。
+  // 手柄是透明 div，mousedown 不拦截默认行为就会在下面的右栏内容里起一次
+  // 原生文本选区——拖完一片文字被选中。拦掉默认 + 拖拽期间禁选，松手恢复。
+  event.preventDefault()
+  const dragEl = event.currentTarget as HTMLElement
   const startX = event.clientX
   const startWidth = Number(layoutStore.aiChatWidth)
   let currentWidth = startWidth
@@ -467,9 +471,13 @@ const onDragStart = (event: MouseEvent): void => {
     document.removeEventListener('mousemove', onMouseMove, false)
     document.removeEventListener('mouseup', onMouseUp, false)
     document.body.style.cursor = ''
+    document.body.style.userSelect = ''
+    dragEl.classList.remove('dragging')
     layoutStore.SET_AI_CHAT_WIDTH(currentWidth)
   }
   document.body.style.cursor = 'col-resize'
+  document.body.style.userSelect = 'none'
+  dragEl.classList.add('dragging')
   document.addEventListener('mousemove', onMouseMove, false)
   document.addEventListener('mouseup', onMouseUp, false)
 }
@@ -905,7 +913,9 @@ const onDragStart = (event: MouseEvent): void => {
   font-size: 11px;
 }
 
-/* 拖拽手柄贴在左边缘，与左栏 drag-bar 对称；8px 命中区 + hover 高亮。 */
+/* 拖拽手柄贴在左边缘，与左栏 drag-bar 对称；8px 命中区 + 一条渐显的细线。
+   原来用的是整块半透明色块，与左栏的 border 细线手感不一致——现在两侧
+   统一走 ::after 细线 + 0.15s 过渡 + hover/dragging 同款高亮。 */
 .ai-chat-drag {
   position: absolute;
   top: 0;
@@ -916,9 +926,20 @@ const onDragStart = (event: MouseEvent): void => {
   z-index: 20;
 }
 
-.ai-chat-drag:hover {
+.ai-chat-drag::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: transparent;
+  transition: background 0.15s ease;
+}
+
+.ai-chat-drag:hover::after,
+.ai-chat-drag.dragging::after {
   background: var(--themeColor, #409eff);
-  opacity: 0.35;
 }
 
 /* miniMarkdown 渲染的气泡内元素（scoped 下用 :deep 穿透）。 */
