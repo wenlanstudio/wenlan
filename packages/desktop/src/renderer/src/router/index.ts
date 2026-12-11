@@ -14,14 +14,7 @@ import Keybindings from '@/prefComponents/keybindings/index.vue'
 import Account from '@/prefComponents/account/index.vue'
 import CodeExec from '@/prefComponents/codeexec/index.vue'
 import ExternalAI from '@/prefComponents/ai/index.vue'
-
-const parseSettingsPage = (type: string | null | undefined): string => {
-  let pageUrl = '/preference'
-  if (type && /\/spelling$/.test(type)) {
-    pageUrl += '/spelling'
-  }
-  return pageUrl
-}
+import { parseSettingsPage } from '@/util/settingsRoute'
 
 const routes = (type: string | null | undefined): RouteRecordRaw[] => [
   {

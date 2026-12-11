@@ -168,6 +168,7 @@ const COMMAND_KEY_MAP: Record<string, string> = {
   // ============================================
   // UI toggles
   'view.toggle-sidebar': 'commands.view.toggleSidebar',
+  'view.toggle-ai-chat': 'commands.view.toggleAiChat',
   'view.toggle-toc': 'commands.view.toggleToc',
 
   // Edit modes

@@ -654,6 +654,12 @@ const commands: CommandDescriptor[] = [
       bus.emit('view:toggle-layout-entry', 'showSideBar')
     }
   },
+  {
+    id: 'view.toggle-ai-chat',
+    execute: async() => {
+      bus.emit('view:toggle-layout-entry', 'showAiChat')
+    }
+  },
 
   {
     id: 'view.text-direction',

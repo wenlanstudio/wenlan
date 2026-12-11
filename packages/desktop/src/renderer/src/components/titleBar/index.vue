@@ -86,6 +86,38 @@
             </svg>
           </div>
         </div>
+        <!-- AI 右栏开关（ZCode 同款行位：开关居窗口控件行最左）。
+             圆角方框 + 右侧分隔线（右栏在右，镜像 ZCode 的左分隔线版式）；
+             开启时描边转主题色。row-reverse 行里 DOM 末位 = 视觉最左。 -->
+        <div
+          v-if="layoutStore.aiChatAvailable"
+          class="frameless-titlebar-button frameless-titlebar-sidebar"
+          :class="{ 'frameless-titlebar-sidebar--active': layoutStore.showAiChat }"
+          :title="t('ai.chatToggle')"
+          @click.stop="layoutStore.TOGGLE_AI_CHAT()"
+        >
+          <div>
+            <svg
+              width="10"
+              height="10"
+              viewBox="0 0 10 10"
+            >
+              <rect
+                x="0.5"
+                y="0.5"
+                width="9"
+                height="9"
+                rx="2"
+              />
+              <line
+                x1="6.5"
+                y1="1"
+                x2="6.5"
+                y2="9"
+              />
+            </svg>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -93,6 +125,8 @@
 
 <script setup lang="ts">
 import { usePreferencesStore } from '@/store/preferences.js'
+import { useLayoutStore } from '@/store/layout.js'
+import { useI18n } from 'vue-i18n'
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { storeToRefs } from 'pinia'
 import { minimizePath, restorePath, maximizePath, closePath } from '../../assets/window-controls.js'
@@ -113,7 +147,9 @@ const props = defineProps<{
   isSaved?: boolean
 }>()
 
+const { t } = useI18n()
 const preferencesStore = usePreferencesStore()
+const layoutStore = useLayoutStore()
 
 const isOsx = isOsxPlatform
 const windowIconMinimize = minimizePath
@@ -363,5 +399,20 @@ div.title > .save-dot {
 }
 .frameless-titlebar-close:hover svg {
   fill: #ffffff;
+}
+/* AI 右栏开关：描边图标（fill 会填满方框，必须清掉），active 转主题色。 */
+.frameless-titlebar-sidebar:hover {
+  background-color: rgba(0, 0, 0, 0.08);
+}
+.frameless-titlebar-sidebar svg {
+  fill: none;
+  stroke: var(--editorColor50, #888);
+  stroke-width: 1;
+}
+.frameless-titlebar-sidebar--active {
+  background-color: rgba(0, 0, 0, 0.06);
+}
+.frameless-titlebar-sidebar--active svg {
+  stroke: var(--themeColor, #409eff);
 }
 </style>

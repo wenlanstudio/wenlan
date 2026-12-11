@@ -16,6 +16,8 @@
  */
 
 import { spawn, execFileSync, type ExecException } from 'child_process'
+import crypto from 'crypto'
+import keytar from 'keytar'
 import fs from 'fs'
 import path from 'path'
 import { app, BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent } from 'electron'
@@ -32,9 +34,17 @@ import { samplesFile } from '../samples'
 import { t } from '../i18n'
 import {
   DEFAULT_AGENTS,
+  DEFAULT_AI_PROVIDER,
   type ExternalAgent,
   type ExternalAgentDetection,
+  type AiAskChunk,
+  type AiAskPayload,
+  type AiAskResult,
+  type AiCapabilities,
+  type AiChatIntent,
   type AiLaunchResult,
+  type AiProviderConfig,
+  type AiProviderResult,
   type AiWriteTaskPayload,
   type AiWriteTaskResult,
   type AiSpecResult,
@@ -212,8 +222,34 @@ const INTENT_INSTRUCTIONS: Record<AiTaskIntent, string> = {
   ask: '解释并回答所选内容；若涉及文览语法，按 AGENTS.md 的规范说明。',
   rewrite: '按 AGENTS.md 的文览写作规范改写所选段落，保持原意，输出可直接替换的 markdown。',
   explain: '面向学生的口径解释所选内容：先给结论，再分步说明，术语首次出现给出定义。',
+  translate: '把所选内容翻译成中文（若原文已是中文则译成英文），保留 markdown 结构与代码块，只输出译文。',
   custom: ''
 }
+
+/**
+ * 站内问答意图 → system 指令。立场契约：立场由意图决定，不由模型猜——
+ * 解释/回答/翻译=读者视角（选区是课文内容，语法鉴别不是任务）；
+ * 改写=作者视角（按规范输出可替换 markdown）；
+ * 语法提问走 custom，由 SYNTAX_HINT_RE 路由后附规范。
+ * 外部轨（writeTask→INTENT_INSTRUCTIONS）语义不变，只改站内问答这一层。
+ */
+const CHAT_STANCE_READER =
+  '选区默认是用户文档的正文内容，按内容本身的含义处理；不要分析它是不是文览语法' +
+  '——仅当选区明显是文览语法标记（代码围栏行、front-matter 键值、<!-- --> 注释指令、quiz 标记行等）时，' +
+  '先简述其语法作用再处理内容含义。'
+
+const CHAT_INTENT_INSTRUCTIONS: Record<AiChatIntent, string> = {
+  ask: `解释并回答所选内容。${CHAT_STANCE_READER}`,
+  rewrite: INTENT_INSTRUCTIONS.rewrite,
+  explain: `面向学生的口径解释所选内容：先给结论，再分步说明，术语首次出现给出定义。${CHAT_STANCE_READER}` +
+    '若按内容和按语法两种理解都成立且无法判定，先按内容解释，末尾补一句「若你想问的是文览语法，告诉我」。',
+  translate: `${INTENT_INSTRUCTIONS.translate}选区默认是文档正文内容；仅当选区明显是文览语法标记（注释指令、quiz 标记行等）时，说明其作用而不是硬翻标记文本。`,
+  custom: '按用户最后一句提问作答。'
+}
+
+/** custom 意图的语法路由：问题命中才附 AUTHORING-SPEC（读者问题省 28KB token）。 */
+const SYNTAX_HINT_RE =
+  /(语法|格式|文览|写法|标记|围栏|quiz|front.?matter|注释指令|pagebreak|分页|markdown)/i
 
 /**
  * AI 写作规范：直接读 samples/AUTHORING-SPEC.md 原文（唯一源）。
@@ -437,6 +473,187 @@ const isTeachingWindow = (e: IpcMainInvokeEvent): boolean => {
   return Boolean(win && (win as unknown as { type?: string }).type === WindowType.TEACHING)
 }
 
+/* ------------------------------------------------------------------ *
+ * 简单轨 v0.5（§4.5）：main 唯一出网点 + SSE 逐帧广播 + keytar 密钥
+ * ------------------------------------------------------------------ */
+
+const KEYTAR_SERVICE = 'marktext'
+const KEYTAR_ACCOUNT = 'ai-provider-api-key'
+/** 单请求中断器：requestId → AbortController；窗口关闭时统一清理。 */
+const askControllers = new Map<string, AbortController>()
+
+const readProvider = (): AiProviderConfig => {
+  try {
+    const prefsPath = path.join(app.getPath('userData'), 'preferences.json')
+    if (!fs.existsSync(prefsPath)) return { ...DEFAULT_AI_PROVIDER }
+    const all = JSON.parse(fs.readFileSync(prefsPath, 'utf8')) as Record<string, unknown>
+    const saved = all.aiProvider as Partial<AiProviderConfig> | undefined
+    if (!saved || typeof saved !== 'object') return { ...DEFAULT_AI_PROVIDER }
+    return {
+      enabled: typeof saved.enabled === 'boolean' ? saved.enabled : DEFAULT_AI_PROVIDER.enabled,
+      baseURL: typeof saved.baseURL === 'string' ? saved.baseURL : DEFAULT_AI_PROVIDER.baseURL,
+      model: typeof saved.model === 'string' ? saved.model : DEFAULT_AI_PROVIDER.model
+    }
+  } catch (err) {
+    log.debug('ai.readProvider failed, using defaults:', err)
+    return { ...DEFAULT_AI_PROVIDER }
+  }
+}
+
+const getApiKey = async(): Promise<string> => {
+  try {
+    const stored = await keytar.getPassword(KEYTAR_SERVICE, KEYTAR_ACCOUNT)
+    if (stored) return stored
+  } catch (err) {
+    log.debug('ai.getApiKey keytar read failed:', err)
+  }
+  // 环境变量回退（用户拍板 2026-12-11）：本机已导出 DEEPSEEK_API_KEY 时直接
+  // 复用，免重复粘贴；keytar 手填值优先于 env。只读不写，不落任何文件。
+  return process.env.DEEPSEEK_API_KEY || ''
+}
+
+const setApiKey = async(key: string): Promise<AiProviderResult> => {
+  try {
+    await keytar.setPassword(KEYTAR_SERVICE, KEYTAR_ACCOUNT, key)
+    return { ok: true, hasKey: true }
+  } catch (err) {
+    log.error('ai.setApiKey failed:', err)
+    return { ok: false, message: String(err instanceof Error ? err.message : err), hasKey: false }
+  }
+}
+
+/** 统一拼 chat/completions 地址：容忍 baseURL 末尾斜杠与已含端点的写法。 */
+const chatCompletionsUrl = (baseURL: string): string => {
+  const base = baseURL.trim().replace(/\/+$/, '')
+  if (/\/chat\/completions$/.test(base)) return base
+  return `${base}/chat/completions`
+}
+
+/**
+ * 组装站内问答 messages。规范全文按意图分档注入：改写=作者立场必附；
+ * custom 命中语法关键词才附；读者类（解释/回答/翻译）不附——28KB 规范
+ * 每问必附是「解释先排查语法」偏置的根源，也是无谓的 token 开销。
+ * 选区包裹同样分立场：读者用裸围栏（去掉 ```markdown 的源码暗示），
+ * 作者保留 markdown 围栏。
+ */
+export const buildAskMessages = (payload: AiAskPayload, spec: string): Array<{ role: 'system' | 'user' | 'assistant'; content: string }> => {
+  const intent = payload.intent || 'ask'
+  const instruction = CHAT_INTENT_INSTRUCTIONS[intent]
+  const system = [
+    '你是文览（MarkText 衍生 Markdown 编辑器）内置的写作助手。回答使用用户提问的语言，',
+    '使用简洁的 markdown，必要时给代码块；不要声称能写回文档。',
+    instruction
+  ]
+  const needsSpec =
+    intent === 'rewrite' ||
+    (intent === 'custom' && SYNTAX_HINT_RE.test(String(payload.text || '')))
+  if (needsSpec) {
+    system.push(
+      '',
+      '以下是文览的 AUTHORING-SPEC（唯一规范源），回答涉及文览语法时按它说明：',
+      spec || '（规范源暂不可用，按通用 markdown 回答。）'
+    )
+  }
+  const parts: string[] = []
+  // 文档信息（front-matter 元数据）：读者立场的领域锚点——「Follower」配上
+  // book=大数据技术原理与应用，才不会当英文单词查词典。放选区之前。
+  const meta = payload.docMeta
+  if (meta && typeof meta === 'object') {
+    const metaLines: string[] = []
+    if (meta.book) metaLines.push(`- 书名：${meta.book}`)
+    if (meta.title) metaLines.push(`- 标题：${meta.title}`)
+    if (meta.subtitle) metaLines.push(`- 副标题：${meta.subtitle}`)
+    if (meta.keywords) metaLines.push(`- 关键词：${meta.keywords}`)
+    if (metaLines.length) {
+      parts.push('## 文档信息（选区所在文档的 front-matter，理解选区领域时优先参考）', '', ...metaLines, '')
+    }
+  }
+  if (payload.selection) {
+    if (intent === 'rewrite') {
+      parts.push('## 选区（markdown 源码）', '', '```markdown', payload.selection, '```', '')
+    } else {
+      parts.push('## 选区（文档正文原文）', '', '```', payload.selection, '```', '')
+    }
+  }
+  if (payload.text) parts.push(payload.text)
+  else if (payload.selection) parts.push(instruction)
+  const history = (payload.history || []).slice(-12).map(item => ({
+    role: item.role === 'assistant' ? 'assistant' as const : 'user' as const,
+    content: String(item.content ?? '').slice(0, 8000)
+  }))
+  return [
+    { role: 'system', content: system.join('\n') },
+    ...history,
+    { role: 'user', content: parts.join('\n').slice(0, 20000) }
+  ]
+}
+
+/** OpenAI-compatible SSE 逐帧读：按行取 `data:`，忽略非 JSON 的心跳帧。 */
+const streamChat = async(
+  provider: AiProviderConfig,
+  apiKey: string,
+  messages: ReturnType<typeof buildAskMessages>,
+  signal: AbortSignal,
+  onDelta: (text: string) => void
+): Promise<void> => {
+  const res = await fetch(chatCompletionsUrl(provider.baseURL), {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {})
+    },
+    body: JSON.stringify({ model: provider.model, messages, stream: true }),
+    signal
+  })
+  if (!res.ok) {
+    const detail = await res.text().catch(() => '')
+    throw new Error(`HTTP ${res.status}: ${detail.slice(0, 500)}`)
+  }
+  if (!res.body) throw new Error('Empty response stream.')
+  const reader = res.body.getReader()
+  const decoder = new TextDecoder('utf-8')
+  let buffer = ''
+  while (true) {
+    const { value, done } = await reader.read()
+    if (done) break
+    buffer += decoder.decode(value, { stream: true })
+    const lines = buffer.split('\n')
+    buffer = lines.pop() || ''
+    for (const line of lines) {
+      const trimmed = line.trim()
+      if (!trimmed.startsWith('data:')) continue
+      const data = trimmed.slice(5).trim()
+      if (!data || data === '[DONE]') continue
+      try {
+        const payload = JSON.parse(data) as { choices?: Array<{ delta?: { content?: string } }> }
+        const text = payload.choices?.[0]?.delta?.content
+        if (text) onDelta(text)
+      } catch {
+        log.debug('ai.stream: skip non-json frame')
+      }
+    }
+  }
+}
+
+const testProvider = async(): Promise<AiProviderResult> => {
+  const provider = readProvider()
+  if (!provider.enabled) return { ok: false, message: 'In-app AI chat is disabled.' }
+  const apiKey = await getApiKey()
+  if (!apiKey) return { ok: false, message: 'API key is not configured.', hasKey: false }
+  try {
+    const res = await fetch(chatCompletionsUrl(provider.baseURL), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+      body: JSON.stringify({ model: provider.model, messages: [{ role: 'user', content: 'ping' }], stream: false, max_tokens: 4 }),
+      signal: AbortSignal.timeout(15000)
+    })
+    if (!res.ok) return { ok: false, message: `HTTP ${res.status}`, hasKey: true }
+    return { ok: true, message: 'Connection OK.', hasKey: true }
+  } catch (err) {
+    return { ok: false, message: String(err instanceof Error ? err.message : err), hasKey: true }
+  }
+}
+
 export const registerAiHandlers = (): void => {
   ipcMain.handle('mt::ai::detect-agents', (e) => {
     if (isTeachingWindow(e)) return []
@@ -509,5 +726,88 @@ export const registerAiHandlers = (): void => {
       log.error('ai.launch failed:', err)
       return { ok: false, message: String(err instanceof Error ? err.message : err) }
     }
+  })
+
+  // —— 简单轨 v0.5：站内问答（§4.5）——
+  ipcMain.handle('mt::ai::capabilities', (e): AiCapabilities => ({
+    chatAvailable: !isTeachingWindow(e)
+  }))
+
+  ipcMain.handle('mt::ai::get-provider', (e) => {
+    if (isTeachingWindow(e)) return { ...DEFAULT_AI_PROVIDER, enabled: false }
+    return readProvider()
+  })
+
+  ipcMain.handle('mt::ai::set-api-key', async(e, key: string): Promise<AiProviderResult> => {
+    if (isTeachingWindow(e)) return { ok: false, message: 'Not available in teaching window.' }
+    const value = typeof key === 'string' ? key.trim() : ''
+    if (!value) return { ok: false, message: 'API key is empty.', hasKey: false }
+    return setApiKey(value)
+  })
+
+  ipcMain.handle('mt::ai::has-api-key', async(e): Promise<AiProviderResult> => {
+    if (isTeachingWindow(e)) return { ok: false, hasKey: false }
+    return { ok: true, hasKey: Boolean(await getApiKey()) }
+  })
+
+  ipcMain.handle('mt::ai::test-provider', async(e): Promise<AiProviderResult> => {
+    if (isTeachingWindow(e)) return { ok: false, message: 'Not available in teaching window.' }
+    return testProvider()
+  })
+
+  ipcMain.handle('mt::ai::ask', async(e, payload: AiAskPayload): Promise<AiAskResult> => {
+    if (isTeachingWindow(e)) {
+      return { ok: false, message: 'Not available in teaching window.' }
+    }
+    const provider = readProvider()
+    if (!provider.enabled) return { ok: false, message: 'In-app AI chat is disabled.' }
+    const apiKey = await getApiKey()
+    if (!apiKey) return { ok: false, message: 'API key is not configured.' }
+    if (!payload || typeof payload !== 'object') return { ok: false, message: 'Invalid payload.' }
+
+    const requestId = crypto.randomUUID()
+    const controller = new AbortController()
+    askControllers.set(requestId, controller)
+    const sender = e.sender
+    const sendChunk = (chunk: AiAskChunk): void => {
+      if (!sender.isDestroyed()) sender.send('mt::ai::ask-chunk', chunk)
+    }
+    // 窗口关闭时清掉控制器，避免泄漏；正常结束也会 delete。
+    const onDestroyed = (): void => {
+      controller.abort()
+      askControllers.delete(requestId)
+    }
+    sender.once('destroyed', onDestroyed)
+
+    // invoke 立即返回 requestId，实际回答走 ask-chunk 逐帧推送。
+    void (async() => {
+      try {
+        const messages = buildAskMessages(payload, buildSpecTemplate())
+        await streamChat(provider, apiKey, messages, controller.signal, text => {
+          sendChunk({ requestId, text, done: false })
+        })
+        sendChunk({ requestId, text: '', done: true })
+      } catch (err) {
+        if (!controller.signal.aborted) {
+          const message = err instanceof Error ? err.message : String(err)
+          log.error('ai.ask failed:', err)
+          sendChunk({ requestId, text: `[AI error] ${message}`, done: true })
+        }
+      } finally {
+        askControllers.delete(requestId)
+        sender.removeListener('destroyed', onDestroyed)
+      }
+    })()
+
+    return { ok: true, requestId }
+  })
+
+  ipcMain.handle('mt::ai::ask-cancel', (e, requestId: string): AiAskResult => {
+    if (isTeachingWindow(e)) return { ok: false, message: 'Not available in teaching window.' }
+    const controller = askControllers.get(String(requestId || ''))
+    if (!controller) return { ok: false, message: 'Request not found or already finished.' }
+    controller.abort()
+    askControllers.delete(String(requestId))
+    return { ok: true }
   })
 }

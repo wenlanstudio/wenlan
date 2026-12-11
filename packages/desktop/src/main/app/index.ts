@@ -526,9 +526,9 @@ class App {
   /**
    * Create a new setting window.
    */
-  private _createSettingWindow(category?: string | null): void {
+  private _createSettingWindow(category?: string | null, anchor?: string | null): void {
     const setting = new SettingWindow(this._accessor)
-    setting.createWindow(category ?? null)
+    setting.createWindow(category ?? null, anchor ?? null)
     this._windowManager.add(setting)
     if (this._windowManager.windowCount === 1) {
       this._accessor.menu.setActiveWindow(setting.id!)
@@ -682,12 +682,15 @@ class App {
     pathsToOpen.length = 0
   }
 
-  private _openSettingsWindow(category?: string | null): void {
+  private _openSettingsWindow(category?: string | null, anchor?: string | null): void {
     const settingWins = this._windowManager.getWindowsByType(WindowType.SETTINGS)
     if (settingWins.length >= 1) {
       // A setting window is already created
       const browserSettingWindow = settingWins[0].win.browserWindow!
       browserSettingWindow.webContents.send('settings::change-tab', category)
+      if (anchor) {
+        browserSettingWindow.webContents.send('settings::focus-anchor', anchor)
+      }
       if (isLinux) {
         browserSettingWindow.focus()
       } else {
@@ -695,7 +698,7 @@ class App {
       }
       return
     }
-    this._createSettingWindow(category)
+    this._createSettingWindow(category, anchor)
   }
 
   private _listenForIpcMain(): void {
@@ -862,8 +865,11 @@ class App {
       }
     })
 
-    ipcMain.on('mt::open-setting-window', () => {
-      this._openSettingsWindow()
+    ipcMain.on('mt::open-setting-window', (_e, category?: string, anchor?: string) => {
+      this._openSettingsWindow(
+        typeof category === 'string' && category ? category : null,
+        typeof anchor === 'string' && anchor ? anchor : null
+      )
     })
 
     // 极客模式：命令面板触发「示例与文档」（帮助菜单的等价入口）。

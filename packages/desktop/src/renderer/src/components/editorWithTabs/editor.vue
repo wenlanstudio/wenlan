@@ -78,6 +78,7 @@
       :dir="aiBubbleDir"
       :agent-id="aiBubbleAgentId"
       :agents="aiBubbleAgents"
+      :doc-meta="aiBubbleDocMeta"
       @agent-change="onAiBubbleAgentChange"
       @close="aiBubbleVisible = false"
     />
@@ -87,6 +88,7 @@
 <script setup lang="ts">
 import {
   ref,
+  computed,
   shallowRef,
   reactive,
   watch,
@@ -121,6 +123,7 @@ import {
 import { saveDraft, submitAnswer, loadDrafts, debounceByQuestion } from '@/node/assessmentBridge'
 import { useTeachingStore } from '@/store/teaching'
 import { getMuyaLocale } from '@/util/muyaLocale'
+import { parseDocMeta } from '@/util/docMeta'
 import { DEFAULT_PLANTUML_SERVER } from '@shared/types/preferences'
 import { buildMuyaViewOptions, resolveCodeFont, resolveEditorFont } from '@/util/muyaViewOptions'
 import { exportStyledHTML, type HeaderFooterPart } from '@/util/exportHtml'
@@ -311,6 +314,10 @@ const aiBubbleSource = ref('')
 const aiBubbleDir = ref('')
 const aiBubbleAgentId = ref('')
 const aiBubbleAgents = ref<Array<{ id: string; label: string; available: boolean }>>([])
+// 文档元数据（front-matter 的 title/book/keywords 等）：站内问答读者立场的
+// 领域锚点，随浮窗意图进 ask payload——「Follower」配上 book=大数据技术
+// 原理与应用，模型才不会当英文单词查词典。
+const aiBubbleDocMeta = computed(() => parseDocMeta(props.markdown ?? ''))
 const aiRoute = useRoute()
 const aiProject = useProjectStore()
 let aiAgentsDetecting = false

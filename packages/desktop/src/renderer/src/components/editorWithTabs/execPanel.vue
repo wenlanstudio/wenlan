@@ -1306,12 +1306,43 @@ const updateExecAiBubble = (): void => {
 }
 
 /** document mouseup：拖选可能滑出输出区再松手，下一帧再取选区更稳。 */
-const onDocMouseUp = (): void => {
+const onDocMouseUp = (event: MouseEvent): void => {
+  // 点浮窗按钮时选区仍停在输出里，但此时重算会与按钮点击抢同一帧，表现为
+  // 「按钮点不动」；浮窗内部的 mouseup 直接放行给按钮自己处理。
+  const target = event.target
+  if (target instanceof Element && target.closest('.ai-selection-bubble')) return
   window.cancelAnimationFrame(aiBubbleRafId)
   aiBubbleRafId = window.requestAnimationFrame(() => {
     aiBubbleRafId = 0
     updateExecAiBubble()
   })
+}
+
+/** 输出区禁掉原生文本拖拽（issue #46「按钮点不动」的真正根因）：选区还在时
+ *  在选区内再次按下拖动，Chromium 不做新选区而是发起「拖动已选文本」的
+ *  原生 DnD——拖拽会话会吞掉 mouseup，onDocMouseUp 永不执行，浮窗从此
+ *  不再出现（浮窗按钮不清选区，用户二次拖选必然踩中）。
+ *  主防线：mousedown 捕获层先把输出区里的旧选区塌陷到按点，手势退化成
+ *  一次全新的普通选区；shift 扩选与双击选词不走此路。 */
+const onDocMouseDown = (event: MouseEvent): void => {
+  if (event.button !== 0 || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return
+  const target = event.target
+  if (!(target instanceof Element) || !outputHostOf(target)) return
+  const selection = window.getSelection()
+  if (!selection || selection.isCollapsed || !selection.rangeCount) return
+  if (!outputHostOf(selection.anchorNode)) return
+  const caret = document.caretRangeFromPoint(event.clientX, event.clientY)
+  if (!caret) return
+  selection.removeAllRanges()
+  selection.addRange(caret)
+}
+
+/** 兜底防线：万一仍有 dragstart 漏出（如按点落在 padding 等文本 rect 外），
+ *  直接拦掉——只读控制台输出没有合法的文本拖放目标。 */
+const onDocDragStart = (event: DragEvent): void => {
+  if (event.target instanceof Element && outputHostOf(event.target)) {
+    event.preventDefault()
+  }
 }
 
 /** 选当前输出容器。main 进程把 ctrl+a 注册为局部快捷键，会在 DOM 之前截走，
@@ -1361,6 +1392,8 @@ watch([selectedLine, () => panel.open], () => {
 
 onMounted(() => {
   document.addEventListener('mouseup', onDocMouseUp)
+  document.addEventListener('mousedown', onDocMouseDown, true)
+  document.addEventListener('dragstart', onDocDragStart)
   document.addEventListener('keydown', onExecKeyDown, true)
   bus.on('selectAll', selectAllOutput)
   offEvent = window.mdcode2run.onEvent(handleEvent)
@@ -1485,6 +1518,8 @@ onBeforeUnmount(() => {
   }
   window.removeEventListener('resize', onWindowResize)
   document.removeEventListener('mouseup', onDocMouseUp)
+  document.removeEventListener('mousedown', onDocMouseDown, true)
+  document.removeEventListener('dragstart', onDocDragStart)
   document.removeEventListener('keydown', onExecKeyDown, true)
   bus.off('selectAll', selectAllOutput)
   window.cancelAnimationFrame(aiBubbleRafId)

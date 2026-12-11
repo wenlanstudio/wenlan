@@ -33,7 +33,14 @@ import type {
 } from './files'
 import type { BufferedState as BufferedStateType } from './bufferedState'
 import type {
+  AiAskChunk,
+  AiAskPayload,
+  AiAskResult,
+  AiCapabilities,
   AiLaunchResult,
+  AiProviderConfig,
+  AiProviderResult,
+
   AiSpecResult,
   AiWriteTaskPayload,
   AiWriteTaskResult,
@@ -180,6 +187,14 @@ export interface IpcInvokeChannels {
     args: [dir: string, upgrade?: boolean]
     ret: AiSpecResult
   }
+  // 简单轨 v0.5（§4.5）：main 唯一出网点 + 逐帧广播；key 永不进渲染端。
+  'mt::ai::capabilities': { args: []; ret: AiCapabilities }
+  'mt::ai::ask': { args: [payload: AiAskPayload]; ret: AiAskResult }
+  'mt::ai::ask-cancel': { args: [requestId: string]; ret: AiAskResult }
+  'mt::ai::get-provider': { args: []; ret: AiProviderConfig }
+  'mt::ai::set-api-key': { args: [key: string]; ret: AiProviderResult }
+  'mt::ai::has-api-key': { args: []; ret: AiProviderResult }
+  'mt::ai::test-provider': { args: []; ret: AiProviderResult }
   // 工程模型（project-model.md v1.0）：身份标记、课程工程登记与教学 Tab 发现。
   'project::get-info': { args: [dir: string]; ret: ProjectInfo }
   // 状态栏徽标显式建档：普通工程懒身份提前生成 + §5 一次性确认规范。
@@ -412,7 +427,7 @@ export interface IpcSendChannels {
   'mt::open-file': [filePath: string, options?: unknown]
   'mt::open-file-by-window-id': [windowId: number, filePath: string, options?: unknown]
   'mt::open-keybindings-config': []
-  'mt::open-setting-window': []
+  'mt::open-setting-window': [category?: string, anchor?: string]
   'mt::open-help-docs': [section: string]
   'mt::rename': [
     payload: { id: string; pathname: string; newPathname: string; currentFile?: unknown }
@@ -512,6 +527,8 @@ export interface IpcMainEventChannels {
   'teaching::ws-message': [message: { type: string; content: Record<string, unknown> }]
   'teaching::ws-status': [status: { connected: boolean; sessionId: number | null }]
   'language-changed': [language: string]
+  // 简单轨流式帧：逐帧推给发起请求的窗口，前端按 requestId 归位。
+  'mt::ai::ask-chunk': [chunk: AiAskChunk]
   'mt::UPDATE_AVAILABLE': [info?: unknown]
   'mt::UPDATE_DOWNLOADED': [info?: unknown]
   'mt::UPDATE_ERROR': [error: unknown]
@@ -594,6 +611,8 @@ export interface IpcMainEventChannels {
   'mt::window-unmaximize': []
   'mt::window-zoom': [zoomLevel: number]
   'settings::change-tab': [tab: string]
+  /** 设置窗已存在时，直达页内锚点条目（data-pref-anchor 中的名字）。 */
+  'settings::focus-anchor': [anchor: string]
 }
 
 // =================================================================

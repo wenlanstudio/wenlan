@@ -5,7 +5,8 @@
     :style="{
       '--workspaceHeight': `${workspaceHeight}px`,
       '--bottomPanelHeight': `${bottomPanelHeight}px`,
-      '--sideBarWidth': `${layoutStore.effectiveSideBarWidth}px`
+      '--sideBarWidth': `${layoutStore.effectiveSideBarWidth}px`,
+      '--aiChatWidth': `${layoutStore.effectiveAiChatWidth}px`
     }"
   >
     <!-- 工作区（JetBrains 三段式）：左右侧栏 + 编辑器列。侧栏是贯穿到底的
@@ -70,6 +71,13 @@
         />
         <status-bar v-if="!presentImmersive" />
       </div>
+      <!-- 右侧 AI 边栏（v0.5）：与左栏平级的第三 flex 子项，贯穿到底。
+           能力标志由 main 按窗口类型判定（教学窗不挂载），showAiChat 控制显隐；
+           宽度交给 flex + `--aiChatWidth`，measureLayout 只测高度，无需改脚本。 -->
+      <ai-chat-bar
+        v-if="init"
+        :hidden="presentImmersive"
+      />
     </div>
   </div>
 </template>
@@ -84,6 +92,7 @@ import Recent from '@/components/recent/index.vue'
 import EditorWithTabs from '@/components/editorWithTabs/index.vue'
 import TitleBar from '@/components/titleBar/index.vue'
 import SideBar from '@/components/sideBar/index.vue'
+import AiChatBar from '@/components/aiChatBar/index.vue'
 import StatusBar from '@/components/statusBar/index.vue'
 import ExecPanel from '@/components/editorWithTabs/execPanel.vue'
 import AboutDialog from '@/components/about/index.vue'
@@ -286,6 +295,7 @@ onMounted(async () => {
   mainStore.LISTEN_WIN_STATUS()
   await commandCenterStore.LISTEN_COMMAND_CENTER_BUS()
   layoutStore.LISTEN_FOR_LAYOUT()
+  layoutStore.INIT_AI_CHAT_AVAILABILITY()
   // 教学入口按登录态显隐（N1）：登录态在壳层就初始化，不等侧栏里的账号栏挂载。
   void authStore.init()
   authStore.listen()

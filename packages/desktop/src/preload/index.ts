@@ -36,7 +36,7 @@ import type {
   AuthState,
   TenantInfo
 } from '@shared/types/auth'
-import type { AiWriteTaskPayload } from '@shared/types/ai'
+import type { AiAskPayload, AiWriteTaskPayload } from '@shared/types/ai'
 import type { InitCourseOptions } from '@shared/types/project'
 
 type RendererEventListener<K extends keyof IpcMainEventChannels> = (
@@ -101,7 +101,15 @@ const aiAPI = {
     invoke('mt::ai::launch-external', agentId, requestedDir, ensureSpec),
   writeTask: (payload: AiWriteTaskPayload) => invoke('mt::ai::write-task', payload),
   generateSpec: (dir: string, upgrade?: boolean) =>
-    invoke('mt::ai::generate-spec', dir, upgrade)
+    invoke('mt::ai::generate-spec', dir, upgrade),
+  // 简单轨 v0.5：答案帧走 ipcRenderer.on('mt::ai::ask-chunk')，key 不进渲染端。
+  capabilities: () => invoke('mt::ai::capabilities'),
+  ask: (payload: AiAskPayload) => invoke('mt::ai::ask', payload),
+  askCancel: (requestId: string) => invoke('mt::ai::ask-cancel', requestId),
+  getProvider: () => invoke('mt::ai::get-provider'),
+  setApiKey: (key: string) => invoke('mt::ai::set-api-key', key),
+  hasApiKey: () => invoke('mt::ai::has-api-key'),
+  testProvider: () => invoke('mt::ai::test-provider')
 }
 
 // 工程模型 v1.0：课程工程初始化/解除、registry 查询与打开已登记工程。

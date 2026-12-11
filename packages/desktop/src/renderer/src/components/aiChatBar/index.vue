@@ -1,0 +1,1014 @@
+<template>
+  <div
+    v-show="layoutStore.aiChatAvailable && layoutStore.showAiChat && !hidden"
+    ref="chatBarEl"
+    class="ai-chat-bar"
+    :style="{ width: `${finalWidth}px`, paddingTop: topInset }"
+  >
+    <div class="ai-chat-head">
+      <span class="ai-chat-title">{{ t('aiPref.chatTitle') }}</span>
+      <span class="ai-chat-actions">
+        <!-- 显隐由标题栏开关管（与左栏同范式），面板内不放关闭钮。 -->
+        <button
+          type="button"
+          class="ai-chat-icon"
+          :title="t('ai.chatClear')"
+          :aria-label="t('ai.chatClear')"
+          @click="onNewChat"
+        >
+          +
+        </button>
+        <button
+          type="button"
+          class="ai-chat-icon"
+          :title="t('ai.chatOpenSettings')"
+          :aria-label="t('ai.chatOpenSettings')"
+          @click="openAiSettings('ai-chat')"
+        >
+          ⚙
+        </button>
+        <button
+          type="button"
+          class="ai-chat-icon"
+          :title="t('ai.chatUpgrade')"
+          :aria-label="t('ai.chatUpgrade')"
+          @click="onUpgrade"
+        >
+          ⚡
+        </button>
+      </span>
+    </div>
+
+    <!-- 会话标签页（CodeBuddy 同款）：首问自动命名，双击改名，✕ 关闭，
+         流式中的会话亮小圆点。单空会话时整行隐藏（英雄区即空态）。 -->
+    <div
+      v-if="showTabs"
+      class="ai-chat-tabs mt-scroll-area"
+    >
+      <div
+        v-for="s in aiChat.sessions"
+        :key="s.id"
+        class="ai-chat-tab"
+        :class="{ 'ai-chat-tab--active': s.id === aiChat.activeSessionId }"
+        :title="s.title || t('ai.chatClear')"
+        @click="aiChat.switchSession(s.id)"
+        @dblclick="onTabDblClick(s, $event)"
+      >
+        <template v-if="renamingId === s.id">
+          <input
+            v-model="renameDraft"
+            class="ai-chat-tab-rename"
+            :aria-label="t('ai.chatRename')"
+            @keydown.enter.prevent="commitRename(s.id)"
+            @keydown.esc.prevent="renamingId = ''"
+            @blur="commitRename(s.id)"
+            @click.stop
+            @dblclick.stop
+          >
+        </template>
+        <template v-else>
+          <span
+            v-if="s.streamingRequestId"
+            class="ai-chat-tab-dot"
+          />
+          <span class="ai-chat-tab-title">{{ s.title || t('ai.chatClear') }}</span>
+          <button
+            type="button"
+            class="ai-chat-icon ai-chat-tab-close"
+            :title="t('ai.chatCloseSession')"
+            :aria-label="t('ai.chatCloseSession')"
+            @click.stop="aiChat.closeSession(s.id)"
+          >
+            ✕
+          </button>
+        </template>
+      </div>
+    </div>
+
+    <div
+      ref="bodyEl"
+      class="ai-chat-body mt-scroll-area"
+      @scroll="onBodyScroll"
+    >
+      <template v-if="session.messages.length">
+        <div
+          v-for="(msg, index) in session.messages"
+          :key="index"
+          class="ai-chat-msg"
+          :class="`ai-chat-msg--${msg.role}`"
+        >
+          <div
+            class="ai-chat-bubble"
+            :class="{ 'ai-chat-bubble--failed': msg.failed }"
+          >
+            <!-- AI 输出不可信：miniMarkdown 先全量转义再渲染，DOMPurify 兜底 -->
+            <div
+              class="ai-chat-md"
+              v-html="renderMiniMarkdown(msg.content)"
+            />
+          </div>
+        </div>
+      </template>
+      <div
+        v-else
+        class="ai-chat-hero"
+      >
+        <div class="ai-chat-hero-glow" />
+        <img
+          class="ai-chat-hero-logo"
+          :src="logoUrl"
+          alt=""
+        >
+        <h3 class="ai-chat-hero-title">
+          {{ t('ai.chatHeroTitle') }}
+        </h3>
+        <p class="ai-chat-hero-sub">
+          {{ t('ai.chatHeroSubtitle') }}
+        </p>
+        <div class="ai-chat-welcome">
+          <p class="ai-chat-welcome-title">
+            ⚡ {{ t('ai.chatWelcomeTitle') }}
+          </p>
+          <ul>
+            <li>{{ t('ai.chatWelcomeSelection') }}</li>
+            <li>{{ t('ai.chatWelcomeAsk') }}</li>
+            <li>{{ t('ai.chatWelcomeUpgrade') }}</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- 输入卡（CodeBuddy composer 同款）：圆角描边卡，芯片行 + textarea +
+         控件行都在卡内；`/` 快捷命令菜单浮在卡上方。 -->
+    <div class="ai-chat-composer">
+      <div
+        v-if="session.contextSelection"
+        class="ai-chat-ctx"
+        :title="session.contextSelection"
+      >
+        <span class="ai-chat-ctx-tag">{{ t('ai.chatContext') }}</span>
+        <span class="ai-chat-ctx-text">{{ ctxExcerpt }}</span>
+        <button
+          type="button"
+          class="ai-chat-icon"
+          :title="t('ai.chatClearContext')"
+          :aria-label="t('ai.chatClearContext')"
+          @click="aiChat.clearContext()"
+        >
+          ✕
+        </button>
+      </div>
+      <textarea
+        ref="inputEl"
+        v-model="draft"
+        class="ai-chat-input"
+        rows="1"
+        :placeholder="t('ai.chatPlaceholder')"
+        @keydown="onKeydown"
+      />
+      <div class="ai-chat-controls">
+        <button
+          type="button"
+          class="ai-chat-chip"
+          :title="t('ai.chatModelTip')"
+          @click="openAiSettings('ai-model')"
+        >
+          <span class="ai-chat-chip-dot" />{{ modelName || t('ai.chatOpenSettings') }}
+        </button>
+        <span class="ai-chat-controls-spring" />
+        <!-- 流式期间发送=排队下一问（store 单槽），停止随时可点。 -->
+        <button
+          v-if="session.streamingRequestId"
+          type="button"
+          class="ai-chat-icon ai-chat-stop"
+          :title="t('ai.chatStop')"
+          :aria-label="t('ai.chatStop')"
+          @click="aiChat.cancel()"
+        >
+          ⏹
+        </button>
+        <button
+          type="button"
+          class="ai-chat-send"
+          :disabled="!canSend"
+          :title="session.streamingRequestId ? t('ai.chatQueueTip') : undefined"
+          :aria-label="t('ai.chatSend')"
+          @click="onSend"
+        >
+          ➤
+        </button>
+      </div>
+      <div
+        v-if="slashVisible"
+        class="ai-chat-menu"
+      >
+        <button
+          v-for="(item, i) in slashItems"
+          :key="item.id"
+          type="button"
+          class="ai-chat-menu-item"
+          :class="{ 'ai-chat-menu-item--active': i === slashIndex }"
+          @mouseenter="slashIndex = i"
+          @mousedown.prevent="pickSlash(item)"
+        >
+          {{ item.label }}
+        </button>
+        <p
+          v-if="!slashItems.length"
+          class="ai-chat-menu-empty"
+        >
+          {{ t('ai.chatSlashTip') }}
+        </p>
+      </div>
+    </div>
+    <p class="ai-chat-disclaimer">
+      {{ t('ai.chatDisclaimer') }}
+    </p>
+
+    <!-- 拖拽手柄：模板直绑（onMounted querySelector 在 v-if/v-show 时序下不稳），
+         命中区 8px 覆盖边界，hover 提示可拖。 -->
+    <div
+      class="ai-chat-drag"
+      :title="t('ai.chatDragResize')"
+      @mousedown="onDragStart"
+    />
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, nextTick, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { ElMessage } from 'element-plus'
+import { useLayoutStore } from '@/store/layout'
+import { usePreferencesStore } from '@/store/preferences'
+import { useAiChatStore, type AiChatSession } from '@/store/aiChat'
+import { useProjectStore } from '@/store/project'
+import { renderMiniMarkdown } from '@/util/miniMarkdown'
+// 官网页头同款篆书「文」印章（wenlan-site/wen-seal.png，红底象形篆书）。
+import logoUrl from '../../assets/images/wen-seal.png'
+
+defineProps<{ hidden?: boolean }>()
+const { t } = useI18n()
+const layoutStore = useLayoutStore()
+const preferencesStore = usePreferencesStore()
+const aiChat = useAiChatStore()
+const projectStore = useProjectStore()
+const session = computed<AiChatSession>(() => aiChat.activeSession)
+const chatBarEl = ref<HTMLElement | null>(null)
+const bodyEl = ref<HTMLElement | null>(null)
+const inputEl = ref<HTMLTextAreaElement | null>(null)
+const draft = ref('')
+/** 粘底：距底不足阈值才自动跟随流式输出；用户上滚即停，不抢滚动条。 */
+const stickBottom = ref(true)
+
+// 右栏永远让出 in-app title bar：geek 模式顶部 32px 是透明标题栏的拖拽热区 +
+// 窗口控制按钮（右上角），头部按钮放那里点不到——这与左栏不同（左栏头部在
+// 左上角，不在窗口控件带里，geek 通顶无碍）。
+const topInset = computed<string>(() => 'var(--titleBarHeight)')
+
+const finalWidth = computed<number>(() => {
+  const live = layoutStore.aiChatWidthLive
+  if (live != null) return Math.min(Math.max(live, 320), 620)
+  return Number(layoutStore.aiChatWidth)
+})
+
+const ctxExcerpt = computed<string>(() => {
+  const text = session.value.contextSelection.replace(/\s+/g, ' ').trim()
+  return text.length > 80 ? `${text.slice(0, 80)}…` : text
+})
+
+const modelName = computed<string>(() => preferencesStore.aiProvider?.model || '')
+
+/** 排队只收一个槽：已有排队时按钮禁用，避免多连发打满列表。 */
+const canSend = computed<boolean>(() =>
+  Boolean(draft.value.trim()) && !session.value.pendingAsk
+)
+
+const scrollToBottom = (smooth = false): void => {
+  const el = bodyEl.value
+  if (!el) return
+  el.scrollTo({ top: el.scrollHeight, behavior: smooth ? 'smooth' : 'auto' })
+}
+
+const onBodyScroll = (): void => {
+  const el = bodyEl.value
+  if (!el) return
+  stickBottom.value = el.scrollHeight - el.scrollTop - el.clientHeight < 48
+}
+
+const onNewChat = (): void => {
+  aiChat.newChat()
+  renamingId.value = ''
+  stickBottom.value = true
+}
+
+// ---------------------------------------------------------------------------
+// 会话标签页：双击改名（CLI /rename 同款），Enter/blur 提交。
+const showTabs = computed<boolean>(() =>
+  aiChat.sessions.length > 1 || Boolean(session.value?.title)
+)
+const renamingId = ref('')
+const renameDraft = ref('')
+
+const onTabDblClick = async (s: AiChatSession, event: MouseEvent): Promise<void> => {
+  renamingId.value = s.id
+  renameDraft.value = s.title
+  await nextTick()
+  const input = (event.currentTarget as HTMLElement | null)?.querySelector('input')
+  input?.focus()
+  input?.select()
+}
+
+const commitRename = (id: string): void => {
+  if (renamingId.value !== id) return
+  aiChat.renameSession(id, renameDraft.value)
+  renamingId.value = ''
+}
+
+// ---------------------------------------------------------------------------
+// `/` 快捷命令菜单（CodeBuddy composer-menu 同款）：以 `/` 开头弹出，
+// 输入过滤，↑↓ 选、Enter 确认、Esc 关闭。
+interface SlashItem { id: string; label: string; run: () => void }
+const slashOpen = ref(false)
+const slashDismissed = ref(false)
+const slashIndex = ref(0)
+
+const copyLastAnswer = (): void => {
+  const last = [...session.value.messages].reverse().find(m => m.role === 'assistant' && !m.failed)
+  if (!last) return
+  void window.electron.clipboard.writeText(last.content)
+}
+
+const openAiSettings = (anchor?: string): void => {
+  window.electron.ipcRenderer.send('mt::open-setting-window', 'ai', anchor)
+}
+
+const slashItems = computed<SlashItem[]>(() => {
+  const items: SlashItem[] = [
+    { id: 'new', label: t('ai.chatClear'), run: onNewChat },
+    { id: 'ctx', label: t('ai.chatClearContext'), run: () => aiChat.clearContext() },
+    { id: 'copy', label: t('ai.chatCopyAnswer'), run: copyLastAnswer },
+    { id: 'upgrade', label: t('ai.chatUpgrade'), run: onUpgrade },
+    { id: 'settings', label: t('ai.chatOpenSettings'), run: () => openAiSettings('ai-chat') }
+  ]
+  const query = draft.value.slice(1).trim().toLowerCase()
+  return query ? items.filter(item => item.label.toLowerCase().includes(query)) : items
+})
+
+const slashVisible = computed<boolean>(() =>
+  slashOpen.value && !slashDismissed.value && slashItems.value.length > 0
+)
+
+watch(() => draft.value, value => {
+  slashDismissed.value = false
+  if (value.trim().startsWith('/')) {
+    if (!slashOpen.value) slashIndex.value = 0
+    slashOpen.value = true
+  } else {
+    slashOpen.value = false
+  }
+  if (slashIndex.value >= slashItems.value.length) slashIndex.value = 0
+})
+
+const pickSlash = (item: SlashItem): void => {
+  draft.value = ''
+  slashOpen.value = false
+  item.run()
+}
+
+// ---------------------------------------------------------------------------
+// 发送 / 滚动跟随
+const scrollToSessionBottom = (): void => {
+  if (!stickBottom.value) return
+  nextTick(() => scrollToBottom())
+}
+
+// 流式追加不改 messages.length，最后一条的 content 也要盯，否则视图停原地。
+const lastContent = computed<string>(() => {
+  const messages = session.value.messages
+  return messages[messages.length - 1]?.content ?? ''
+})
+watch([() => session.value.messages.length, lastContent], scrollToSessionBottom)
+
+// 切换会话：恢复粘底并落到底部（每个会话各自的阅读位置不追溯）。
+watch(() => aiChat.activeSessionId, () => {
+  stickBottom.value = true
+  nextTick(() => scrollToBottom())
+})
+
+// 打开（含浮窗意图入口拉起）即聚焦输入框，省一次点击。
+watch(() => layoutStore.showAiChat, async visible => {
+  if (!visible) return
+  stickBottom.value = true
+  await nextTick()
+  inputEl.value?.focus()
+})
+
+const onUpgrade = async (): Promise<void> => {
+  const dir = projectStore.GET_ROOT_DIRECTORY()
+  const result = await aiChat.upgradeToExternal(dir, preferencesStore.defaultAgentId)
+  if (!result.ok) {
+    ElMessage.warning(result.message || t('ai.launchFailed'))
+  }
+}
+
+const onKeydown = (event: KeyboardEvent): void => {
+  // 中文输入法选词确认也走 keydown Enter，误守卫会发半截拼音。
+  if (event.isComposing) return
+  if (slashVisible.value) {
+    const count = slashItems.value.length
+    if (event.key === 'ArrowDown') {
+      event.preventDefault()
+      slashIndex.value = (slashIndex.value + 1) % count
+      return
+    }
+    if (event.key === 'ArrowUp') {
+      event.preventDefault()
+      slashIndex.value = (slashIndex.value - 1 + count) % count
+      return
+    }
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      pickSlash(slashItems.value[slashIndex.value])
+      return
+    }
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      slashDismissed.value = true
+      return
+    }
+  }
+  if (event.key === 'Enter') {
+    if (event.shiftKey) return
+    event.preventDefault()
+    onSend()
+  }
+}
+
+const onSend = (): void => {
+  const text = draft.value.trim()
+  if (!text || session.value.pendingAsk || slashVisible.value) return
+  draft.value = ''
+  stickBottom.value = true
+  void aiChat.ask(text)
+}
+
+const onDragStart = (event: MouseEvent): void => {
+  // 右栏在窗口右侧：向左拖（clientX 减小）变宽。
+  const startX = event.clientX
+  const startWidth = Number(layoutStore.aiChatWidth)
+  let currentWidth = startWidth
+
+  const onMouseMove = (moveEvent: MouseEvent): void => {
+    currentWidth = startWidth + (startX - moveEvent.clientX)
+    layoutStore.aiChatWidthLive = currentWidth
+  }
+  const onMouseUp = (): void => {
+    document.removeEventListener('mousemove', onMouseMove, false)
+    document.removeEventListener('mouseup', onMouseUp, false)
+    document.body.style.cursor = ''
+    layoutStore.SET_AI_CHAT_WIDTH(currentWidth)
+  }
+  document.body.style.cursor = 'col-resize'
+  document.addEventListener('mousemove', onMouseMove, false)
+  document.addEventListener('mouseup', onMouseUp, false)
+}
+</script>
+
+<style scoped>
+.ai-chat-bar {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  flex-grow: 0;
+  min-width: 320px;
+  max-width: 620px;
+  color: var(--editorColor);
+  background: var(--sideBarBgColor);
+  border-left: 1px solid var(--itemBgColor);
+  position: relative;
+  min-height: 0;
+}
+
+.ai-chat-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 36px;
+  flex-shrink: 0;
+  padding: 0 10px 0 14px;
+  border-bottom: 1px solid var(--itemBgColor);
+}
+
+.ai-chat-title {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ai-chat-actions {
+  display: flex;
+  gap: 2px;
+}
+
+.ai-chat-icon {
+  border: 0;
+  background: transparent;
+  color: var(--editorColor50);
+  font-size: 12px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.ai-chat-icon:hover {
+  background: var(--itemBgColor);
+}
+
+/* 会话标签页：30px 一行，横向滚动，active 底线用主题色。 */
+.ai-chat-tabs {
+  display: flex;
+  align-items: stretch;
+  flex-shrink: 0;
+  gap: 2px;
+  height: 30px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--itemBgColor);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.ai-chat-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.ai-chat-tab {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 150px;
+  min-width: 0;
+  padding: 0 4px 0 10px;
+  border-radius: 6px 6px 0 0;
+  border-bottom: 2px solid transparent;
+  color: var(--editorColor50);
+  font-size: 12px;
+  cursor: pointer;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.ai-chat-tab--active {
+  color: var(--editorColor);
+  background: var(--itemBgColor);
+  border-bottom-color: var(--themeColor, #409eff);
+}
+
+.ai-chat-tab-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ai-chat-tab-dot {
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--themeColor, #409eff);
+  animation: ai-chat-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes ai-chat-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.ai-chat-tab-close {
+  flex-shrink: 0;
+  font-size: 10px;
+  padding: 1px 3px;
+  opacity: 0;
+}
+
+.ai-chat-tab:hover .ai-chat-tab-close,
+.ai-chat-tab--active .ai-chat-tab-close {
+  opacity: 1;
+}
+
+.ai-chat-tab-rename {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--themeColor, #409eff);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--editorColor);
+  font-size: 12px;
+  padding: 1px 4px;
+  outline: none;
+}
+
+.ai-chat-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 14px;
+}
+
+/* 空态英雄区（CodeBuddy stack-hero 同款）：辉光 + logo + 大标题 + 欢迎卡。 */
+.ai-chat-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  position: relative;
+  text-align: center;
+  padding: 16px 8px;
+}
+
+.ai-chat-hero-glow {
+  position: absolute;
+  bottom: 15%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 130%;
+  height: 180px;
+  background: radial-gradient(ellipse at center, var(--themeColor, #409eff), transparent 68%);
+  opacity: 0.1;
+  pointer-events: none;
+}
+
+.ai-chat-hero-logo {
+  width: 44px;
+  height: 44px;
+  /* 印章 SVG 自带 rx=10 圆角，不再叠加 CSS 裁切。 */
+  margin-bottom: 12px;
+  opacity: 0.9;
+}
+
+.ai-chat-hero-title {
+  margin: 0 0 6px;
+  font-size: 19px;
+  font-weight: 600;
+}
+
+.ai-chat-hero-sub {
+  margin: 0 0 18px;
+  color: var(--editorColor50);
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+
+.ai-chat-welcome {
+  position: relative;
+  width: 100%;
+  max-width: 300px;
+  border: 1px solid var(--itemBgColor);
+  border-radius: 10px;
+  background: var(--floatBgColor, var(--itemBgColor));
+  padding: 10px 14px;
+  text-align: left;
+}
+
+.ai-chat-welcome-title {
+  margin: 0 0 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.ai-chat-welcome ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.ai-chat-welcome li {
+  color: var(--editorColor50);
+  font-size: 12px;
+  line-height: 1.9;
+}
+
+.ai-chat-placeholder {
+  color: var(--editorColor50);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.ai-chat-ctx {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--itemBgColor);
+  border-radius: 8px;
+  background: var(--floatBgColor, transparent);
+  font-size: 12px;
+}
+
+.ai-chat-ctx-tag {
+  flex-shrink: 0;
+  color: var(--themeColor, #409eff);
+  font-size: 11px;
+}
+
+.ai-chat-ctx-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--editorColor50);
+}
+
+.ai-chat-msg {
+  display: flex;
+  margin-bottom: 10px;
+}
+
+.ai-chat-msg--user {
+  justify-content: flex-end;
+}
+
+.ai-chat-msg--assistant {
+  justify-content: flex-start;
+}
+
+/* CodeBuddy web-ui 气泡令牌：radius 16px。 */
+.ai-chat-bubble {
+  max-width: 88%;
+  padding: 8px 12px;
+  border-radius: 16px;
+  font-size: 12.5px;
+  line-height: 1.7;
+  word-break: break-word;
+}
+
+.ai-chat-msg--user .ai-chat-bubble {
+  background: var(--selectionBgColor, rgba(64, 158, 255, 0.12));
+}
+
+.ai-chat-msg--assistant .ai-chat-bubble {
+  background: var(--itemBgColor);
+}
+
+.ai-chat-bubble--failed {
+  color: var(--deleteColor, #f56c6c);
+}
+
+/* 输入卡：圆角描边 + 软投影，芯片行/textarea/控件行都装卡内。 */
+.ai-chat-composer {
+  position: relative;
+  flex-shrink: 0;
+  margin: 10px 12px 0;
+  padding: 8px 10px;
+  border: 1px solid var(--itemBgColor);
+  border-radius: 16px;
+  background: var(--floatBgColor, var(--itemBgColor));
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ai-chat-input {
+  width: 100%;
+  box-sizing: border-box;
+  border: 0;
+  background: transparent;
+  color: var(--editorColor);
+  font-size: 12.5px;
+  padding: 2px 4px;
+  outline: none;
+  /* 自增高（field-sizing，Chromium 123+）：Enter 发送 / Shift+Enter 换行。 */
+  resize: none;
+  field-sizing: content;
+  min-height: 22px;
+  max-height: 120px;
+  overflow-y: auto;
+  line-height: 1.5;
+  font-family: inherit;
+}
+
+.ai-chat-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ai-chat-controls-spring {
+  flex: 1;
+}
+
+/* 功能芯片（CodeBuddy composer-chip 同款）：低底色圆角小胶囊。 */
+.ai-chat-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 60%;
+  border: 0;
+  border-radius: 999px;
+  background: var(--itemBgColor);
+  color: var(--editorColor50);
+  font-size: 11.5px;
+  padding: 4px 10px;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ai-chat-chip:hover {
+  color: var(--editorColor);
+}
+
+.ai-chat-chip-dot {
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--themeColor, #409eff);
+}
+
+.ai-chat-stop {
+  color: var(--deleteColor, #f56c6c);
+}
+
+.ai-chat-send {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--themeColor, #409eff);
+  color: #fff;
+  font-size: 13px;
+  cursor: pointer;
+  line-height: 1;
+  padding: 0;
+}
+
+.ai-chat-send:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* `/` 快捷命令菜单：浮在输入卡上方。 */
+.ai-chat-menu {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: calc(100% + 6px);
+  max-height: 220px;
+  overflow-y: auto;
+  border: 1px solid var(--itemBgColor);
+  border-radius: 10px;
+  background: var(--floatBgColor, var(--sideBarBgColor));
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
+  padding: 4px;
+  z-index: 30;
+}
+
+.ai-chat-menu-item {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--editorColor);
+  font-size: 12px;
+  padding: 6px 10px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ai-chat-menu-item--active {
+  background: var(--itemBgColor);
+}
+
+.ai-chat-menu-empty {
+  margin: 0;
+  padding: 6px 10px;
+  color: var(--editorColor50);
+  font-size: 12px;
+}
+
+.ai-chat-disclaimer {
+  flex-shrink: 0;
+  margin: 0;
+  padding: 4px 0 6px;
+  text-align: center;
+  color: var(--editorColor50);
+  opacity: 0.75;
+  font-size: 11px;
+}
+
+/* 拖拽手柄贴在左边缘，与左栏 drag-bar 对称；8px 命中区 + hover 高亮。 */
+.ai-chat-drag {
+  position: absolute;
+  top: 0;
+  left: -4px;
+  width: 8px;
+  height: 100%;
+  cursor: col-resize;
+  z-index: 20;
+}
+
+.ai-chat-drag:hover {
+  background: var(--themeColor, #409eff);
+  opacity: 0.35;
+}
+
+/* miniMarkdown 渲染的气泡内元素（scoped 下用 :deep 穿透）。 */
+/* 块级元素间的 join('\n') 文本节点在 pre-wrap 下会变成多余空隙，恢复 normal：
+   miniMarkdown 段内换行已转 <br>，<pre> 自带 pre-wrap 不受影响。 */
+.ai-chat-md {
+  white-space: normal;
+}
+
+.ai-chat-md :deep(h1),
+.ai-chat-md :deep(h2),
+.ai-chat-md :deep(h3),
+.ai-chat-md :deep(h4),
+.ai-chat-md :deep(h5),
+.ai-chat-md :deep(h6) {
+  margin: 8px 0 4px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.ai-chat-md :deep(h1) {
+  font-size: 15px;
+}
+
+.ai-chat-md :deep(p) {
+  margin: 0 0 6px;
+}
+
+.ai-chat-md :deep(p:last-child) {
+  margin-bottom: 0;
+}
+
+.ai-chat-md :deep(pre) {
+  margin: 6px 0;
+  padding: 8px 10px;
+  overflow-x: auto;
+  border-radius: 4px;
+  background: var(--editorBgColor, rgba(0, 0, 0, 0.06));
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.ai-chat-md :deep(code) {
+  font-family: var(--codeFontFamily, monospace);
+  font-size: 12px;
+}
+
+.ai-chat-md :deep(:not(pre) > code) {
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: var(--itemBgColor);
+}
+
+.ai-chat-md :deep(ul),
+.ai-chat-md :deep(ol) {
+  margin: 4px 0 6px;
+  padding-left: 20px;
+}
+
+.ai-chat-md :deep(li) {
+  margin: 2px 0;
+}
+
+.ai-chat-md :deep(blockquote) {
+  margin: 6px 0;
+  padding: 4px 10px;
+  border-left: 3px solid var(--itemBgColor);
+  color: var(--editorColor50);
+}
+
+.ai-chat-md :deep(table) {
+  border-collapse: collapse;
+  margin: 6px 0;
+  font-size: 12px;
+}
+
+.ai-chat-md :deep(th),
+.ai-chat-md :deep(td) {
+  border: 1px solid var(--itemBgColor);
+  padding: 3px 8px;
+  text-align: left;
+}
+
+.ai-chat-md :deep(a) {
+  color: var(--themeColor, #409eff);
+}
+
+.ai-chat-md :deep(hr) {
+  border: 0;
+  border-top: 1px solid var(--itemBgColor);
+  margin: 8px 0;
+}
+</style>

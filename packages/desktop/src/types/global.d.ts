@@ -17,7 +17,13 @@ import type {
 import type { MenuTemplate, MenuPopupPosition, MenuStructureItem } from '@shared/types/menu'
 import type { SerializedStat } from '@shared/types/files'
 import type {
+  AiAskPayload,
+  AiAskResult,
+  AiCapabilities,
   AiLaunchResult,
+  AiProviderConfig,
+  AiProviderResult,
+
   AiSpecResult,
   AiWriteTaskPayload,
   AiWriteTaskResult,
@@ -138,6 +144,13 @@ declare global {
     launchExternal(agentId: string, requestedDir: string, ensureSpec?: boolean): Promise<AiLaunchResult>
     writeTask(payload: AiWriteTaskPayload): Promise<AiWriteTaskResult>
     generateSpec(dir: string, upgrade?: boolean): Promise<AiSpecResult>
+    capabilities(): Promise<AiCapabilities>
+    ask(payload: AiAskPayload): Promise<AiAskResult>
+    askCancel(requestId: string): Promise<AiAskResult>
+    getProvider(): Promise<AiProviderConfig>
+    setApiKey(key: string): Promise<AiProviderResult>
+    hasApiKey(): Promise<AiProviderResult>
+    testProvider(): Promise<AiProviderResult>
   }
 
   interface ElectronAPI {

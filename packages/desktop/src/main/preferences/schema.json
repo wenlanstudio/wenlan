@@ -540,5 +540,20 @@
     "description": "General--Create AGENTS.md / CLAUDE.md automatically on the first AI conversation instead of asking each time.--internal",
     "type": "boolean",
     "default": false
+  },
+  "aiProvider": {
+    "description": "General--In-app AI chat provider (non-secret fields only; API key is stored in the OS keychain).--internal",
+    "type": "object",
+    "properties": {
+      "enabled": { "type": "boolean" },
+      "baseURL": { "type": "string" },
+      "model": { "type": "string" }
+    },
+    "required": ["enabled", "baseURL", "model"],
+    "default": {
+      "enabled": false,
+      "baseURL": "https://api.deepseek.com/v1",
+      "model": "deepseek-chat"
+    }
   }
 }

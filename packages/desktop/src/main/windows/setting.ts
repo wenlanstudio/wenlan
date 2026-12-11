@@ -21,8 +21,10 @@ class SettingWindow extends BaseWindow {
    * Creates a new setting window.
    *
    * @param category The settings category tab name.
+   * @param anchor Optional in-page anchor (data-pref-anchor) to scroll to and
+   *   flash after load, e.g. 'ai-chat' from the in-app AI panel.
    */
-  createWindow(category: string | null = null): BrowserWindow {
+  createWindow(category: string | null = null, anchor: string | null = null): BrowserWindow {
     const { menu: appMenu, env, keybindings, preferences } = this._accessor
     const winOptions: BrowserWindowConstructorOptions = Object.assign({}, preferencesWinOptions)
     centerWindowOptions(
@@ -100,7 +102,7 @@ class SettingWindow extends BaseWindow {
     })
 
     this.lifecycle = WindowLifecycle.LOADING
-    win.loadURL(this._buildUrlString(this.id, env, preferences, category))
+    win.loadURL(this._buildUrlString(this.id, env, preferences, category, anchor))
     win.setSheetOffset(TITLE_BAR_HEIGHT)
 
     const devToolsAccelerator = keybindings.getAccelerator('view.toggle-dev-tools')
@@ -116,12 +118,16 @@ class SettingWindow extends BaseWindow {
     windowId: number | null,
     env: EnvLike,
     userPreference: PreferenceLike,
-    category?: string | null
+    category?: string | null,
+    anchor?: string | null
   ): string {
     const url = this._buildUrlWithSettings(windowId, env, userPreference)
     if (category) {
       // Overwrite type to add category name
       url.searchParams.set('type', `${WindowType.SETTINGS}/${category}`)
+    }
+    if (anchor) {
+      url.searchParams.set('anchor', anchor)
     }
     return url.toString()
   }

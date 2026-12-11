@@ -29,6 +29,18 @@
       >
         {{ t(item.labelKey) }}
       </button>
+      <span
+        class="ai-bubble-divider"
+        aria-hidden="true"
+      />
+      <button
+        type="button"
+        class="ai-bubble-btn ai-bubble-btn--agent"
+        :title="t('ai.agent')"
+        @click="onAgent"
+      >
+        ⚡ {{ t('ai.agent') }}
+      </button>
       <select
         v-if="agents.length"
         class="ai-bubble-agent"
@@ -77,11 +89,13 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch, nextTick, onBeforeUnmount, toRaw } from 'vue'
+import { computed, ref, watch, nextTick, onBeforeUnmount, toRaw } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
-import type { AiExecContext, AiTaskIntent } from '@shared/types/ai'
+import type { AiChatIntent, AiDocMeta, AiExecContext, AiTaskIntent } from '@shared/types/ai'
 import { useProjectStore } from '@/store/project'
+import { usePreferencesStore } from '@/store/preferences'
+import { useAiChatStore } from '@/store/aiChat'
 
 const props = defineProps<{
   visible: boolean
@@ -98,6 +112,8 @@ const props = defineProps<{
   codeBlock?: string
   /** 从控制台发起时带上块位置与输出摘录。 */
   execContext?: AiExecContext
+  /** 文档 front-matter 元数据：站内问答读者立场的领域锚点。 */
+  docMeta?: AiDocMeta
 }>()
 
 const emit = defineEmits<{
@@ -111,11 +127,14 @@ const customOpen = ref(false)
 const customText = ref('')
 const busy = ref(false)
 const projectStore = useProjectStore()
+const preferencesStore = usePreferencesStore()
+const aiChat = useAiChatStore()
 
 const intents: Array<{ id: AiTaskIntent; labelKey: string }> = [
   { id: 'ask', labelKey: 'ai.ask' },
   { id: 'rewrite', labelKey: 'ai.rewrite' },
   { id: 'explain', labelKey: 'ai.explain' },
+  { id: 'translate', labelKey: 'ai.translate' },
   { id: 'custom', labelKey: 'ai.custom' }
 ]
 
@@ -159,6 +178,28 @@ onBeforeUnmount(() => {
   unmounted = true
   document.removeEventListener('mousedown', outsideHandler, true)
 })
+
+/**
+ * 站内轨（v0.5）：意图按钮默认走右栏流式问答，不落任务文件、不拉起外部 app。
+ * 未启用站内问答时提示去设置页配置；外部轨收敛到 Agent 按钮。
+ */
+const chatEnabled = computed(() => Boolean(preferencesStore.aiProvider?.enabled))
+
+const runInApp = (intent: AiChatIntent, customTextValue?: string, label?: string) => {
+  if (!chatEnabled.value) {
+    ElMessage.warning(t('ai.chatNeedEnable'))
+    return
+  }
+  emit('close')
+  aiChat.openWithIntent({
+    intent,
+    selection: props.selection,
+    source: props.source,
+    text: customTextValue,
+    label,
+    docMeta: props.docMeta
+  })
+}
 
 const run = async(intent: AiTaskIntent, customTextValue?: string) => {
   if (busy.value) return
@@ -215,12 +256,18 @@ const run = async(intent: AiTaskIntent, customTextValue?: string) => {
   }
 }
 
-const onIntent = async(id: AiTaskIntent) => {
+const onIntent = (id: AiTaskIntent) => {
   if (id === 'custom') {
     customOpen.value = true
     return
   }
-  await run(id)
+  // label：无自定义文本时右栏合成用户气泡，历史里能看出问的是什么。
+  runInApp(id, undefined, t(`ai.${id}`))
+}
+
+/** 外部轨入口（v0.5）：Agent 按钮复用原任务文件 + spawn 链路。 */
+const onAgent = () => {
+  void run('ask')
 }
 
 const onAgentChange = (event: Event): void => {
@@ -242,10 +289,11 @@ const openAgentPicker = (event: MouseEvent): void => {
   } catch { /* 平台不支持时保持静默，不阻断其它操作 */ }
 }
 
-const onCustomConfirm = async() => {
+const onCustomConfirm = () => {
   const text = customText.value.trim()
   if (!text) return
-  await run('custom', text)
+  customOpen.value = false
+  runInApp('custom', text)
 }
 </script>
 
@@ -292,6 +340,10 @@ const onCustomConfirm = async() => {
 
 .ai-bubble-btn--icon {
   color: var(--el-text-color-secondary, #909399);
+}
+
+.ai-bubble-btn--agent {
+  color: var(--themeColor, #409eff);
 }
 
 .ai-bubble-agent {

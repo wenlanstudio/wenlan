@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import bus from '../bus'
 import { setLanguage } from '../i18n'
-import { DEFAULT_AGENTS, type ExternalAgent } from '@shared/types/ai'
+import { DEFAULT_AGENTS, DEFAULT_AI_PROVIDER, type ExternalAgent } from '@shared/types/ai'
 
 // Finite-value unions where the runtime currently constrains the field.
 // We keep these as plain strings everywhere else to avoid forcing prematurely
@@ -142,6 +142,8 @@ export interface PreferencesState {
   /** Selection bubble / command palette 的默认 agent；不可用时回退第一个可用项。 */
   defaultAgentId: string
   aiAutoSpec: boolean
+  /** 站内问答 provider（非秘密字段）；key 由 main 存 keytar。 */
+  aiProvider: { enabled: boolean; baseURL: string; model: string }
 }
 
 interface SingleSetPreferencePayload {
@@ -185,6 +187,7 @@ export const usePreferencesStore = defineStore('preferences', {
     externalAgents: DEFAULT_AGENTS.map(a => ({ ...a, args: [...a.args] })),
     defaultAgentId: 'zcode',
     aiAutoSpec: false,
+    aiProvider: { ...DEFAULT_AI_PROVIDER },
     restoreLayoutState: true,
     defaultDirectoryToOpen: '',
     // Empty means "resolve to ~/WenlanProjects on the first teaching login".

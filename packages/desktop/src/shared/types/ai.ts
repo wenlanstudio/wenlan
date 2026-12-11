@@ -34,8 +34,71 @@ export interface AiLaunchResult {
   message?: string
 }
 
-/** 选区浮动菜单的意图（external-ai-bridge.md §4.1）。 */
-export type AiTaskIntent = 'ask' | 'rewrite' | 'explain' | 'custom'
+/** 选区浮动菜单的意图（external-ai-bridge.md §4.1）。v0.5 加 translate。 */
+export type AiTaskIntent = 'ask' | 'rewrite' | 'explain' | 'translate' | 'custom'
+
+/** 站内问答意图：只影响 system prompt 的指令，不落任务文件（§4.5 v0.5）。 */
+export type AiChatIntent = 'ask' | 'rewrite' | 'explain' | 'translate' | 'custom'
+
+/** 选区所属文档的 front-matter 元数据（读者立场的领域锚点）。 */
+export interface AiDocMeta {
+  title?: string
+  subtitle?: string
+  book?: string
+  keywords?: string
+}
+
+/** 站内问答请求（renderer → main）。上下文 P0=选区 + 文档元数据，不带全文/目录树。 */
+export interface AiAskPayload {
+  text?: string
+  selection?: string
+  source?: string
+  intent?: AiChatIntent
+  /** 多轮：渲染端维护的最近 N 轮（内存态，不持久化）。 */
+  history?: Array<{ role: 'user' | 'assistant'; content: string }>
+  /** 选区所在文档的 front-matter（有则注入「文档信息」，让读者解读有领域锚点）。 */
+  docMeta?: AiDocMeta
+}
+
+/** 站内问答发起结果：main 校验后回 requestId，随后逐帧推 chunk。 */
+export interface AiAskResult {
+  ok: boolean
+  requestId?: string
+  message?: string
+}
+
+/** 逐帧广播（main → renderer，事件通道 mt::ai::ask-chunk）。 */
+export interface AiAskChunk {
+  requestId: string
+  text: string
+  done: boolean
+}
+
+/** 站内问答配置（偏好层，只存非秘密字段；key 走 keytar，永不进此结构）。 */
+export interface AiProviderConfig {
+  enabled: boolean
+  baseURL: string
+  model: string
+}
+
+export const DEFAULT_AI_PROVIDER: AiProviderConfig = {
+  enabled: false,
+  baseURL: 'https://api.deepseek.com/v1',
+  model: 'deepseek-chat'
+}
+
+/** 能力标志：main 按窗口类型判定，渲染端据此决定右栏挂载（§6）。 */
+export interface AiCapabilities {
+  chatAvailable: boolean
+}
+
+/** 设置页「测试连接 / 存 key」结果。 */
+export interface AiProviderResult {
+  ok: boolean
+  message?: string
+  /** key 是否已配置（只读状态，不回传 key 本身）。 */
+  hasKey?: boolean
+}
 
 /** 从执行面板/控制台发起 AI 时附带的上下文。 */
 export interface AiExecContext {

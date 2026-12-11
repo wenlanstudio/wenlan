@@ -10,6 +10,8 @@ export interface LayoutPartial {
   sidebarTab?: SidebarTab
   showSideBar?: boolean
   sideBarWidth?: number | string
+  showAiChat?: boolean
+  aiChatWidth?: number | string
 }
 
 interface SetLayoutOptions {
@@ -26,6 +28,15 @@ const normalizeSideBarWidth = (width: unknown): number => {
   return Math.min(Math.max(numericWidth, SIDEBAR_MIN_WIDTH), SIDEBAR_MAX_WIDTH)
 }
 
+// 右栏宽度域（对齐左栏：有上下限，localStorage 单独键，不进 buffered layout）。
+const AI_CHAT_MIN_WIDTH = 320
+const AI_CHAT_MAX_WIDTH = 620
+const normalizeAiChatWidth = (width: unknown): number => {
+  const numericWidth = Number(width)
+  if (!Number.isFinite(numericWidth)) return 380
+  return Math.min(Math.max(numericWidth, AI_CHAT_MIN_WIDTH), AI_CHAT_MAX_WIDTH)
+}
+
 // Legacy buffered states may still carry the pre-rename tab names ('search'
 // panel is gone, and the empty string meant the old icon strip).
 const normalizeSidebarTab = (tab: unknown): SidebarTab => {
@@ -39,6 +50,9 @@ interface BufferedLayout {
   sidebarTab: SidebarTab
   showSideBar: boolean
   sideBarWidth: number
+  // v0.5：老 buffered state 没有这两键，restore 时按默认值处理。
+  showAiChat?: boolean
+  aiChatWidth?: number
 }
 
 const createBufferedLayoutState = (state: unknown): BufferedLayout | null => {
@@ -48,17 +62,25 @@ const createBufferedLayoutState = (state: unknown): BufferedLayout | null => {
   return {
     sidebarTab: normalizeSidebarTab(s.sidebarTab),
     showSideBar: !!s.showSideBar,
-    sideBarWidth: normalizeSideBarWidth(s.sideBarWidth)
+    sideBarWidth: normalizeSideBarWidth(s.sideBarWidth),
+    showAiChat: s.showAiChat === undefined ? undefined : !!s.showAiChat,
+    aiChatWidth: s.aiChatWidth === undefined ? undefined : normalizeAiChatWidth(s.aiChatWidth)
   }
 }
 
 const initialWidth = localStorage.getItem('side-bar-width')
 const initialSideBarWidth = normalizeSideBarWidth(initialWidth)
+const initialAiChatWidth = normalizeAiChatWidth(localStorage.getItem('ai-chat-width'))
 
 export const useLayoutStore = defineStore('layout', () => {
   const sidebarTab = ref<SidebarTab>('files')
   const showSideBar = ref(false)
   const sideBarWidth = ref<number>(initialSideBarWidth)
+  // 右栏三件套（v0.5）：能力标志由 main 按窗口类型判定，渲染端只展示。
+  const aiChatAvailable = ref(false)
+  const showAiChat = ref(false)
+  const aiChatWidth = ref<number>(initialAiChatWidth)
+  const aiChatWidthLive = ref<number | null>(null)
 
   // 拖拽侧栏时的逐帧实时宽度；null=未在拖拽。`sideBarWidth` 只在 mouseUp 提交，
   // 拖拽期间若不暴露实时值，浮层/标题栏等跟随者会僵在旧宽、松手才跳变。
@@ -81,6 +103,14 @@ export const useLayoutStore = defineStore('layout', () => {
     const live = sideBarWidthLive.value
     if (live != null) return Math.min(Math.max(live, SIDEBAR_MIN_WIDTH), SIDEBAR_MAX_WIDTH)
     return Number(sideBarWidth.value)
+  })
+
+  // 右栏渲染宽度：未挂载 / 隐藏时归零，拖拽期间取逐帧值（v0.5）。
+  const effectiveAiChatWidth = computed<number>(() => {
+    if (!aiChatAvailable.value || !showAiChat.value) return 0
+    const live = aiChatWidthLive.value
+    if (live != null) return Math.min(Math.max(live, AI_CHAT_MIN_WIDTH), AI_CHAT_MAX_WIDTH)
+    return Number(aiChatWidth.value)
   })
 
   function SET_LAYOUT(
@@ -106,6 +136,8 @@ export const useLayoutStore = defineStore('layout', () => {
     if (layout.sidebarTab !== undefined) sidebarTab.value = layout.sidebarTab
     if (layout.showSideBar !== undefined) showSideBar.value = !!layout.showSideBar
     if (layout.sideBarWidth !== undefined) sideBarWidth.value = layout.sideBarWidth as number
+    if (layout.showAiChat !== undefined) showAiChat.value = !!layout.showAiChat
+    if (layout.aiChatWidth !== undefined) aiChatWidth.value = layout.aiChatWidth as number
     if (scheduleBufferUpdate) {
       debouncedSendBufferedState()
     }
@@ -115,7 +147,9 @@ export const useLayoutStore = defineStore('layout', () => {
     return createBufferedLayoutState({
       sidebarTab: sidebarTab.value,
       showSideBar: showSideBar.value,
-      sideBarWidth: sideBarWidth.value
+      sideBarWidth: sideBarWidth.value,
+      showAiChat: showAiChat.value,
+      aiChatWidth: aiChatWidth.value
     })
   }
 
@@ -127,7 +161,9 @@ export const useLayoutStore = defineStore('layout', () => {
     SET_LAYOUT(
       {
         sidebarTab: layout.sidebarTab,
-        showSideBar: layout.showSideBar
+        showSideBar: layout.showSideBar,
+        showAiChat: layout.showAiChat,
+        aiChatWidth: layout.aiChatWidth
       },
       { scheduleBufferUpdate: false }
     )
@@ -172,12 +208,18 @@ export const useLayoutStore = defineStore('layout', () => {
       if (entryName === 'showSideBar') {
         TOGGLE_SIDE_BAR()
       }
+      if (entryName === 'showAiChat') {
+        TOGGLE_AI_CHAT()
+      }
       DISPATCH_LAYOUT_MENU_ITEMS()
     })
 
     bus.on('view:toggle-layout-entry', (entryName: unknown) => {
       if (entryName === 'showSideBar') {
         TOGGLE_SIDE_BAR()
+      }
+      if (entryName === 'showAiChat') {
+        TOGGLE_AI_CHAT()
       }
       DISPATCH_LAYOUT_MENU_ITEMS()
     })
@@ -194,12 +236,38 @@ export const useLayoutStore = defineStore('layout', () => {
     SET_SIDE_BAR_WIDTH(width)
   }
 
+  function TOGGLE_AI_CHAT(): void {
+    if (!aiChatAvailable.value) return
+    showAiChat.value = !showAiChat.value
+    debouncedSendBufferedState()
+  }
+
+  function SET_AI_CHAT_WIDTH(width: number | string): void {
+    const normalizedWidth = normalizeAiChatWidth(width)
+    localStorage.setItem('ai-chat-width', String(normalizedWidth))
+    aiChatWidth.value = normalizedWidth
+    aiChatWidthLive.value = normalizedWidth
+    debouncedSendBufferedState()
+  }
+
+  /** main 按窗口类型判定的能力标志；教学窗返回 false，渲染端不挂载右栏。 */
+  function INIT_AI_CHAT_AVAILABILITY(): void {
+    window.electron.ai.capabilities()
+      .then(result => { aiChatAvailable.value = Boolean(result.chatAvailable) })
+      .catch(() => { aiChatAvailable.value = false })
+  }
+
   return {
     sidebarTab,
     showSideBar,
     sideBarWidth,
     sideBarWidthLive,
     effectiveSideBarWidth,
+    aiChatAvailable,
+    showAiChat,
+    aiChatWidth,
+    aiChatWidthLive,
+    effectiveAiChatWidth,
     windowWidth,
     SET_LAYOUT,
     CREATE_BUFFERED_STATE,
@@ -208,6 +276,9 @@ export const useLayoutStore = defineStore('layout', () => {
     SET_SIDE_BAR_WIDTH,
     LISTEN_FOR_LAYOUT,
     DISPATCH_LAYOUT_MENU_ITEMS,
-    CHANGE_SIDE_BAR_WIDTH
+    CHANGE_SIDE_BAR_WIDTH,
+    TOGGLE_AI_CHAT,
+    SET_AI_CHAT_WIDTH,
+    INIT_AI_CHAT_AVAILABILITY
   }
 })

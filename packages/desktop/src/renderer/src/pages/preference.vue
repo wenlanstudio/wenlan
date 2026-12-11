@@ -16,7 +16,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, watch, onMounted, nextTick } from 'vue'
+import { computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { usePreferencesStore } from '@/store/preferences'
 import { storeToRefs } from 'pinia'
 import TitleBar from '@/prefComponents/common/titlebar.vue'
@@ -24,6 +24,32 @@ import SideBar from '@/prefComponents/sideBar/index.vue'
 import { addThemeStyle } from '@/util/theme'
 import { DEFAULT_STYLE } from '@/config'
 import { isMac } from '@/util'
+
+/**
+ * 页内锚点直达（站内问答的 ⚙ / 模型芯片 → AI 设置的「站内问答」或「模型」
+ * 条目）：data-pref-anchor 标记条目，滚动到视口中央并闪一下主题色边框。
+ * 分区切换后 router-view 异步挂载，锚点元素可能还没渲染——带重试。
+ */
+const flashAnchor = (el: HTMLElement): void => {
+  el.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  el.classList.remove('pref-anchor-flash')
+  // 强制回流让动画可重复触发。
+  void el.offsetWidth
+  el.classList.add('pref-anchor-flash')
+  window.setTimeout(() => el.classList.remove('pref-anchor-flash'), 2000)
+}
+
+const focusAnchor = (anchor: string, attempts = 12): void => {
+  if (!anchor) return
+  const el = document.querySelector<HTMLElement>(
+    `.pref-setting [data-pref-anchor="${anchor}"]`
+  )
+  if (el) {
+    flashAnchor(el)
+    return
+  }
+  if (attempts > 0) window.setTimeout(() => focusAnchor(anchor, attempts - 1), 250)
+}
 
 // Store
 const preferencesStore = usePreferencesStore()
@@ -47,6 +73,10 @@ watch(theme, (newValue, oldValue) => {
 })
 
 // Lifecycle
+const onIpcFocusAnchor = (_event: unknown, anchor: unknown): void => {
+  if (typeof anchor === 'string' && anchor) focusAnchor(anchor)
+}
+
 onMounted(() => {
   nextTick(() => {
     const state = window.marktext?.initialState ?? DEFAULT_STYLE
@@ -54,6 +84,14 @@ onMounted(() => {
 
     preferencesStore.ASK_FOR_USER_PREFERENCE()
   })
+  // 新建设置窗：锚点随 URL 进来；已开着的窗：走 IPC。
+  const anchor = new URLSearchParams(window.location.search).get('anchor')
+  if (anchor) focusAnchor(anchor)
+  window.electron.ipcRenderer.on('settings::focus-anchor', onIpcFocusAnchor)
+})
+
+onUnmounted(() => {
+  window.electron.ipcRenderer.removeAllListeners('settings::focus-anchor')
 })
 </script>
 
@@ -70,6 +108,12 @@ onMounted(() => {
   left: 0;
   display: flex;
   background: var(--editorBgColor);
+
+  /* 锚点直达的落点提示：主题色描边闪一下，2s 后消退。 */
+  & .pref-anchor-flash {
+    animation: pref-anchor-flash 2s ease;
+    border-radius: 6px;
+  }
 
   & h1,
   & h2,
@@ -141,6 +185,17 @@ onMounted(() => {
     /* Move the scrollbar below the titlebar */
     margin-top: var(--titleBarHeight);
     padding-top: 0;
+  }
+}
+
+@keyframes pref-anchor-flash {
+  0%,
+  60% {
+    box-shadow: 0 0 0 2px var(--themeColor, #409eff);
+  }
+
+  100% {
+    box-shadow: 0 0 0 2px transparent;
   }
 }
 </style>

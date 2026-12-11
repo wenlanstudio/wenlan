@@ -24,14 +24,22 @@ const emit = vi.hoisted(() => vi.fn())
 const makeDeps = () => ({
   _defineComponent: (o: unknown) => o,
   ref,
+  computed: (fn: () => unknown) => fn(),
   toRaw,
   watch: () => {},
   nextTick: () => Promise.resolve(),
   onBeforeUnmount: () => {},
   useI18n: () => ({ t: (key: string) => key }),
   ElMessage: { success, warning, error },
-  useProjectStore: () => ({ IS_WORKSPACE_ROOT: () => false })
+  useProjectStore: () => ({ IS_WORKSPACE_ROOT: () => false }),
+  // v0.5：站内轨依赖。默认「未启用站内问答」，外部轨（Agent 按钮）用例照旧。
+  usePreferencesStore: () => ({ aiProvider: { enabled: false } }),
+  useAiChatStore: () => ({
+    openWithIntent: (...args: unknown[]) => openWithIntentMock(...args)
+  })
 })
+
+const openWithIntentMock = vi.hoisted(() => vi.fn())
 
 const loadBubble = (overrides: Record<string, unknown> = {}) => {
   const src = readFileSync(vuePath, 'utf8')
@@ -48,8 +56,8 @@ const loadBubble = (overrides: Record<string, unknown> = {}) => {
     '__deps',
     'exports',
     'module',
-    `const { _defineComponent, ref, toRaw, watch, nextTick, onBeforeUnmount,
-      useI18n, ElMessage, useProjectStore } = __deps
+    `const { _defineComponent, ref, computed, toRaw, watch, nextTick, onBeforeUnmount,
+      useI18n, ElMessage, useProjectStore, usePreferencesStore, useAiChatStore } = __deps
     ${js}
     return module.exports`
   ) as (
