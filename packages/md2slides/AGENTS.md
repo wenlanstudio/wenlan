@@ -98,6 +98,9 @@ The pipeline: **parse → logical pagination (sections) → physical pagination
     browser/                deck-core, echarts/mermaid hosts (standalone web).
     thin/                   Lightweight host (graphviz, plantuml).
     server/                 HTTP server host.
+    projection-service/     HTTP projection API over this package (parse /
+                            derive / render / PPTX / player), called by 文枢
+                            over the internal network. Not published on npm.
     marktext/               Integration package for marktext / wenlan
                             (deck-full-entry.js, deck.html, dist/ build
                             artifact — git-ignored).

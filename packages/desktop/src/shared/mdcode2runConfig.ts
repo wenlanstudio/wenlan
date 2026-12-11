@@ -17,9 +17,9 @@ import type {
 
 /** 各族会被语言模块 / runner 消费的全部键。secrets 例外：任意占位符名都合法。 */
 export const ENGINE_CONFIG_SCHEMA: Record<string, readonly string[]> = {
-  java: ['JAVA_HOME', 'CLASS_PATH', 'LANGS', 'TIMEOUT'],
+  java: ['JAVA_HOME', 'CLASS_PATH', 'LANGS', 'TIMEOUT', 'MAX_OUTPUT_CHARS'],
   maven: ['MAVEN_HOME'],
-  python: ['PYTHON_PATH', 'LANGS', 'DPI', 'TIMEOUT'],
+  python: ['PYTHON_PATH', 'LANGS', 'DPI', 'TIMEOUT', 'MAX_OUTPUT_CHARS'],
   shell: [
     'MODE', 'RUNTIME', 'HOST', 'PORT', 'USER', 'PASSWORD', 'LOCAL_SHELL', 'WSL_EXE',
     'WSL_DISTRO', 'STRIP_PROMPTS', 'SESSION', 'TIMEOUT', 'LOCAL_TIMEOUT',
@@ -27,11 +27,11 @@ export const ENGINE_CONFIG_SCHEMA: Record<string, readonly string[]> = {
     'REMOTE_ALLOW_PATHS', 'ALLOW_REMOTE_PATHS'
   ],
   powershell: ['EXE', 'TIMEOUT', 'STRIP_PROMPTS', 'SESSION', 'MAX_OUTPUT_CHARS', 'LANGS'],
-  mysql: ['CLIENT', 'HOST', 'PORT', 'USER', 'PASSWORD', 'DATABASE', 'CHARSET', 'TIMEOUT', 'LANGS'],
+  mysql: ['CLIENT', 'HOST', 'PORT', 'USER', 'PASSWORD', 'DATABASE', 'CHARSET', 'TIMEOUT', 'LANGS', 'MAX_OUTPUT_CHARS'],
   hive: [
     'SSH_HOST', 'SSH_USER', 'SSH_PORT', 'SSH_BIN', 'SSH_OPTIONS', 'CLIENT', 'HOST',
     'PORT', 'DATABASE', 'USER', 'PASSWORD', 'JDBC_URL', 'AUTH', 'TRANSPORT',
-    'HTTP_PATH', 'PROTOCOL', 'TIMEOUT', 'SESSION', 'LANGS'
+    'HTTP_PATH', 'PROTOCOL', 'TIMEOUT', 'SESSION', 'LANGS', 'MAX_OUTPUT_CHARS'
   ],
   // preset ${NAME} 的真值字典：键名由课程装订决定，不固定。
   secrets: []

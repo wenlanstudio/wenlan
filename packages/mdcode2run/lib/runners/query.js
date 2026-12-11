@@ -16,8 +16,10 @@
  */
 
 const { spawn } = require("child_process")
+const { DEFAULT_MAX_CHARS, resolveMaxChars, capTail } = require("./output-cap")
 
-const MAX_TEXT = 20000
+/** 兼容旧导入方：上限现在默认 Infinity，见 output-cap。 */
+const MAX_TEXT = DEFAULT_MAX_CHARS
 const MAX_ROWS = 2000   // 失控的 SELECT 不该撑爆渲染：行数到顶即止（截断提示由渲染层补）
 
 /** mysql --batch 的值转义解码：\\ \t \n \0；其余反斜杠序列原样保留。 */
@@ -105,6 +107,7 @@ const runQuery = async (args, opts = {}) => {
   if (!client) throw new Error(`未知的 SQL 客户端：${clientName}`)
   const exe = opts.clientPath || clientName
   const timeout = Number(opts.timeout ?? 30000)
+  const maxChars = resolveMaxChars(opts)
 
   const { stdout, stderr, code, timedOut } = await new Promise((resolve, reject) => {
     const argv = clientName === "mysql" ? mysqlArgs(opts, args.sql) : client.args(opts)
@@ -116,11 +119,11 @@ const runQuery = async (args, opts = {}) => {
     let timedOut = false
     const timer = setTimeout(() => { timedOut = true; child.kill() }, timeout)
     child.stdout.on("data", chunk => {
-      if (stdout.length < MAX_TEXT) stdout += chunk
+      stdout += chunk
       opts.onChunk?.({ stream: "stdout", text: chunk })
     })
     child.stderr.on("data", chunk => {
-      if (stderr.length < MAX_TEXT) stderr += chunk
+      stderr += chunk
       opts.onChunk?.({ stream: "stderr", text: chunk })
     })
     child.on("error", err => { clearTimeout(timer); reject(err) })

@@ -17,10 +17,12 @@ const { createPythonSession } = require("../runners/python-session")
 const { SessionManager } = require("../sessions")
 const { sessionRun } = require("../session-run")
 const { frontMatterValue } = require("../front-matter")
+const { resolveMaxChars } = require("../runners/output-cap")
 
 const create = ({ config = {} } = {}) => {
   // 常驻会话注册表：每引擎一份（key = 文档路径 + 语言族，跨文档互不串、同文档跨章共享）。
   const sessions = new SessionManager()
+  const maxChars = resolveMaxChars({ maxChars: config.MAX_OUTPUT_CHARS })
 
   const pythonPath = fm => {
     const declared = frontMatterValue(fm, "PYTHON_PATH", "python")
@@ -44,7 +46,7 @@ const create = ({ config = {} } = {}) => {
     },
 
     runOpts(ctx) {
-      return { dpi: config.DPI ?? 150, timeout: config.TIMEOUT ?? 60000 }
+      return { dpi: config.DPI ?? 150, timeout: config.TIMEOUT ?? 60000, maxChars }
     },
 
     run: async (source, opts = {}) => {
@@ -56,6 +58,7 @@ const create = ({ config = {} } = {}) => {
           create: workdir => createPythonSession({
             pythonPath: pythonPath(fm),
             dpi: config.DPI ?? 150,
+            maxChars,
             workdir,
           }),
           source,

@@ -12,8 +12,10 @@
  */
 
 const { spawn } = require("child_process")
+const { DEFAULT_MAX_CHARS, resolveMaxChars, capTail } = require("./output-cap")
 
-const MAX_TEXT = 20000
+/** 兼容旧导入方：上限现在默认 Infinity，见 output-cap。 */
+const MAX_TEXT = DEFAULT_MAX_CHARS
 const MAX_ROWS = 2000
 
 /**
@@ -76,6 +78,7 @@ const beelineArgs = o => {
 const runHive = async (args, opts = {}) => {
   const exe = opts.clientPath || "beeline"
   const timeout = Number(opts.timeout ?? 30000)
+  const maxChars = resolveMaxChars(opts)
   const procArgs = beelineArgs({ ...opts, sql: args.sql })
   const { stdout, stderr, code, timedOut, spawnError } = await new Promise(resolve => {
     const child = spawn(exe, procArgs, { windowsHide: true })
@@ -84,11 +87,11 @@ const runHive = async (args, opts = {}) => {
     let stdout = "", stderr = "", timedOut = false
     const timer = setTimeout(() => { timedOut = true; child.kill() }, timeout)
     child.stdout.on("data", c => {
-      if (stdout.length < MAX_TEXT) stdout += c
+      stdout += c
       opts.onChunk?.({ stream: "stdout", text: c })
     })
     child.stderr.on("data", c => {
-      if (stderr.length < MAX_TEXT) stderr += c
+      stderr += c
       opts.onChunk?.({ stream: "stderr", text: c })
     })
     // 引擎契约是不抛执行错误：spawn 失败也在契约里给人话，别让 ENOENT 原样上台。

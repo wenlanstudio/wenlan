@@ -15,9 +15,11 @@ const { SessionManager } = require("../sessions")
 const { sessionRun } = require("../session-run")
 const { frontMatterValue } = require("../front-matter")
 const { hadoopHomeOf, classPathOf } = require("../mr/env")
+const { resolveMaxChars } = require("../runners/output-cap")
 
 const create = ({ config = {} } = {}) => {
   const sessions = new SessionManager()
+  const maxChars = resolveMaxChars({ maxChars: config.MAX_OUTPUT_CHARS })
 
   /**
    * JAVA_HOME 的优先级：
@@ -83,6 +85,7 @@ const create = ({ config = {} } = {}) => {
       return {
         timeout: config.TIMEOUT ?? 60000,
         classPath: expandClassPath(classPath(ctx?.doc?.fm ?? {}), docDir(ctx)),
+        maxChars,
       }
     },
 

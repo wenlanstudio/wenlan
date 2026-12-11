@@ -1,0 +1,14 @@
+{
+  "name": "md2slides-projection-service",
+  "version": "1.1.0-m2a.5",
+  "private": true,
+  "type": "commonjs",
+  "description": "文映投影服务：md2slides 对外的 HTTP 接口（parse / derive / 四种投影 / 放映器），供文枢经内网调用",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/*.test.js"
+  }
+}

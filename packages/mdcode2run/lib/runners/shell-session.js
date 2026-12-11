@@ -54,7 +54,7 @@ const READY_RE = /^__MDXREADY__ ([0-9a-f]{16})$/
 
 const cap = (text, maxChars) => {
   if (!text || text.length <= maxChars) return text
-  return text.slice(0, maxChars) + "\n...（已截断）"
+  return text.slice(-maxChars) + "\n...（已截断，保留尾部）"
 }
 
 const tail = text => {

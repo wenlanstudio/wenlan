@@ -192,7 +192,7 @@ const findLocalShell = config => localShellSpec(config).exe ?? null
 
 const cap = (text, maxChars) => {
   if (!text || text.length <= maxChars) return text
-  return text.slice(0, maxChars) + "\n...（已截断）"
+  return text.slice(-maxChars) + "\n...（已截断，保留尾部）"
 }
 
 /** 本机一次性执行：Git Bash `bash -c` 或 WSL `wsl.exe -- bash -c`（规格决定参数形状）。 */

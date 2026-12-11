@@ -26,7 +26,7 @@ const DEFAULT_MAX_CHARS = Number.POSITIVE_INFINITY
 /** 输出上限：默认不截断（与 shell runner 同口径，终端工具如实打印）；MAX_OUTPUT_CHARS 可按需收窄。 */
 const cap = (text, maxChars) => {
   if (!text || text.length <= maxChars) return text
-  return text.slice(0, maxChars) + "\n...（已截断）"
+  return text.slice(-maxChars) + "\n...（已截断，保留尾部）"
 }
 
 /** 输出编码前缀：`;` 收尾，直接拼在用户脚本前面（只改编码，不碰脚本任何一行）。 */

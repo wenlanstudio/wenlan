@@ -29,8 +29,10 @@ const path = require("path")
 const os = require("os")
 const crypto = require("crypto")
 const { spawn } = require("child_process")
+const { DEFAULT_MAX_CHARS, resolveMaxChars, capTail } = require("./output-cap")
 
-const MAX_TEXT = 20000
+/** 兼容旧导入方：上限现在默认 Infinity，见 output-cap。 */
+const MAX_TEXT = DEFAULT_MAX_CHARS
 
 /**
  * The session harness, written into <workdir>/.md-exec and launched by `java` once per
@@ -389,6 +391,7 @@ class JShellSession {
       stdout: "",
       stderr: "",
       onChunk: opts.onChunk,
+      maxChars: resolveMaxChars(opts),
       timer: null,
     }
     pending.timer = setTimeout(() => {
@@ -427,7 +430,7 @@ class JShellSession {
     }
     if (pending) {
       pending.stdout += line + "\n"
-      pending.onChunk?.({ stream: "stdout", text: line + "\n" })
+      pending.onChunk?.({ stream: "stdout", text: line + "\n" })   // 流式始终全量
     }
   }
 
@@ -450,18 +453,19 @@ class JShellSession {
       return
     }
     const clean = text => String(text ?? "").split(this._workdir + path.sep).join("").split(this._workdir).join("")
-    const stdout = cap(clean(pending.stdout))
+    const mc = pending.maxChars
+    const stdout = capTail(clean(pending.stdout), mc)
     const values = parts.values ?? []
     const problems = parts.problems ?? []
-    let error = cap(problems.join("\n"))
-    const stderr = cap(clean(pending.stderr))
+    let error = capTail(problems.join("\n"), mc)
+    const stderr = capTail(clean(pending.stderr), mc)
     if (stderr) error = error ? `${error}\n${stderr}` : stderr
     const empty = values.length === 0 && !stdout.trim()
     pending.resolve({
       ok: !!parts.ok && problems.length === 0,
       kind: empty ? "none" : "text",
       stdout,
-      text: cap(values.join("\n")),
+      text: capTail(values.join("\n"), mc),
       error,
       // 引擎曾被用户代码终止→harness 重建（状态清零）——sessionRun 据此重跑引导块
       restate: !!parts.restate,
@@ -476,8 +480,6 @@ class JShellSession {
     pending.reject(new Error(message))
   }
 }
-
-const cap = text => (text.length <= MAX_TEXT ? text : text.slice(0, MAX_TEXT) + "\n...（已截断）")
 
 /**
  * 造一个会话。带 workdir（章工作目录，session-run.js 传入）＝共享目录，销毁只清

@@ -17,8 +17,10 @@
 
 const { spawn } = require("child_process")
 const { buildJdbcUrl, parseBeelineTsv } = require("./hive")
+const { DEFAULT_MAX_CHARS, resolveMaxChars, capTail } = require("./output-cap")
 
-const MAX_TEXT = 20000
+/** 兼容旧导入方：上限现在默认 Infinity，见 output-cap。 */
+const MAX_TEXT = DEFAULT_MAX_CHARS
 
 /** POSIX 单引号转义：' → '\'' 。ssh 的远程命令最终由远端 sh 解析。 */
 const shellQuote = s => `'${String(s).replace(/'/g, "'\\''")}'`
@@ -87,6 +89,7 @@ const explainSpawn = (exe, err) => {
  */
 const runHiveSsh = async (args, opts = {}) => {
   const timeout = Number(opts.timeout ?? 30000)
+  const maxChars = resolveMaxChars(opts)
   const exe = String(opts.sshBin || "ssh").trim()
   const argv = sshArgs(opts, timeout)
   // Windows 上 Git Bash 自带的 ssh.exe 是 MSYS 程序，会把 argv 里形如 '/opt/...' 的
@@ -101,11 +104,11 @@ const runHiveSsh = async (args, opts = {}) => {
     let stdout = "", stderr = "", timedOut = false
     const timer = setTimeout(() => { timedOut = true; child.kill() }, timeout + 5000)
     child.stdout?.on("data", c => {
-      if (stdout.length < MAX_TEXT) stdout += c
+      stdout += c
       opts.onChunk?.({ stream: "stdout", text: c })
     })
     child.stderr?.on("data", c => {
-      if (stderr.length < MAX_TEXT) stderr += c
+      stderr += c
       opts.onChunk?.({ stream: "stderr", text: c })
     })
     child.on("error", err => {

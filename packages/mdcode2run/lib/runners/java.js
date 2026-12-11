@@ -18,9 +18,10 @@ const fs = require("fs")
 const path = require("path")
 const os = require("os")
 const { spawn } = require("child_process")
+const { DEFAULT_MAX_CHARS, resolveMaxChars, capTail } = require("./output-cap")
 
-/** Printed output is capped: a runaway print loop must not blow up the payload. */
-const MAX_TEXT = 20000
+/** 兼容旧导入方：上限现在默认 Infinity，见 output-cap。 */
+const MAX_TEXT = DEFAULT_MAX_CHARS
 
 /**
  * The harness, written beside the block source (block.jsh) and launched by `java`.
@@ -48,7 +49,8 @@ import jdk.jshell.SourceCodeAnalysis;
 import jdk.jshell.VarSnippet;
 
 public class JsBlock {
-    private static final int MAX_TEXT = 20000;
+    // -Dmd.maxchars=N narrows the cap; default Integer.MAX_VALUE = no truncation (tail cap).
+    private static final int MAX_TEXT = Integer.getInteger("md.maxchars", Integer.MAX_VALUE);
     // jshell 命令行在 DEFAULT 启动脚本里预先 import 的十个包（取自 JDK 自带的
     // jdk/jshell/tool/resources/DEFAULT.jsh）。走 API 时不会自动加载它，不补上就会出现
     // "命令行里能跑、这里找不到符号" 的怪事。
@@ -207,7 +209,9 @@ public class JsBlock {
     }
 
     private static String cap(String text) {
-        return text.length() <= MAX_TEXT ? text : text.substring(0, MAX_TEXT) + "\\n...（已截断）";
+        // Tail-trim only; the Node side owns the user-facing truncation marker (one label, not two).
+        if (MAX_TEXT >= text.length()) return text;
+        return text.substring(text.length() - MAX_TEXT);
     }
 
     private static String escape(String text) {
@@ -295,6 +299,7 @@ const expandClassPath = (raw, baseDir = "") => {
 const runJava = async (javaExe, source, opts = {}) => {
   const timeout = Number(opts.timeout ?? 60000)
   const onChunk = opts.onChunk
+  const maxChars = resolveMaxChars(opts)
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mdcode2run-java-"))
   // class-path 走文件而不是命令行参数：Hadoop 全套 jar 展开后几万字符，塞进 argv 迟早撞上
   // Windows 的 32767 长度上限。
@@ -308,7 +313,9 @@ const runJava = async (javaExe, source, opts = {}) => {
   try {
     // spawn + 管道：stdout/stderr 实时按 chunk 回调（onChunk）。结构化结果仍走 result.json。
     const { stdout, stderr } = await new Promise((resolve, reject) => {
-      const child = spawn(javaExe, ["-Dfile.encoding=UTF-8", "JsBlock.java"], { cwd: dir, windowsHide: true })
+      const jvmArgs = ["-Dfile.encoding=UTF-8"]
+      if (Number.isFinite(maxChars)) jvmArgs.push(`-Dmd.maxchars=${maxChars}`)
+      const child = spawn(javaExe, [...jvmArgs, "JsBlock.java"], { cwd: dir, windowsHide: true })
       // setEncoding 而非 chunk.toString("utf8")：后者会在 chunk 边界切坏多字节字符（中文输出乱码），
       // 前者内部用 StringDecoder 跨 chunk 拼接。
       child.stdout.setEncoding("utf8")
@@ -318,11 +325,12 @@ const runJava = async (javaExe, source, opts = {}) => {
       let timedOut = false
       const timer = setTimeout(() => { timedOut = true; child.kill("SIGKILL") }, timeout)
       child.stdout.on("data", chunk => {
-        if (stdout.length < MAX_TEXT) stdout += chunk   // 最终回传的结果仍限额，防失控输出撑爆载荷
-        onChunk?.({ stream: "stdout", text: chunk })
+        // 默认全量保留；仅显式配置上限时保尾截断（尾部才是结果）。
+        stdout += chunk
+        onChunk?.({ stream: "stdout", text: chunk })   // 流式 chunk 始终全量外发
       })
       child.stderr.on("data", chunk => {
-        if (stderr.length < MAX_TEXT) stderr += chunk
+        stderr += chunk
         onChunk?.({ stream: "stderr", text: chunk })
       })
       child.on("error", err => { clearTimeout(timer); reject(err) })
@@ -337,10 +345,11 @@ const runJava = async (javaExe, source, opts = {}) => {
     })
 
     const result = JSON.parse(fs.readFileSync(path.join(dir, "result.json"), "utf8"))
-    result.error = clean(result.error)
-    result.stdout = clean(stdout)   // 来自实时管道（harness 已不再重定向）
-    result.text = result.text ?? ""
-    if (!result.ok && !result.error) result.error = clean(stderr).trim() || "Java 执行失败"
+    // 截断标记统一由 Node 侧加一次（harness 侧只保尾、不加标记），避免双标记。
+    result.error = capTail(clean(result.error), maxChars)
+    result.stdout = capTail(clean(stdout), maxChars)   // 来自实时管道（harness 已不再重定向）
+    result.text = capTail(result.text ?? "", maxChars)
+    if (!result.ok && !result.error) result.error = capTail(clean(stderr).trim() || "Java 执行失败", maxChars)
     return result
   } catch (error) {
     throw error

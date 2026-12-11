@@ -16,6 +16,7 @@ const { createMysqlSession } = require("../runners/mysql-session")
 const { SessionManager } = require("../sessions")
 const { sessionRun } = require("../session-run")
 const { frontMatterValue } = require("../front-matter")
+const { resolveMaxChars } = require("../runners/output-cap")
 
 const create = ({ config = {} } = {}) => {
   // 常驻会话注册表：每引擎一份（key = 文档路径 + 语言族，跨文档互不串、同文档跨章共享）。
@@ -25,6 +26,7 @@ const create = ({ config = {} } = {}) => {
     const fmv = key => frontMatterValue(fm, key, "mysql")
     return {
       timeout: config.TIMEOUT ?? 30000,
+      maxChars: resolveMaxChars({ maxChars: config.MAX_OUTPUT_CHARS }),
       clientPath: String(config.CLIENT ?? "").trim(),
       host: fmv("HOST") ?? String(config.HOST ?? "127.0.0.1"),
       port: fmv("PORT") ?? config.PORT ?? 3306,

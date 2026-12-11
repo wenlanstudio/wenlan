@@ -18,9 +18,10 @@ const os = require("os")
 const path = require("path")
 const { spawn } = require("child_process")
 const { PYECHARTS_SHIM } = require("./pyecharts-shim")
+const { DEFAULT_MAX_CHARS, resolveMaxChars, capTail } = require("./output-cap")
 
-/** Printed output is capped: a runaway `print` loop must not blow up the payload. */
-const MAX_TEXT = 20000
+/** 兼容旧导入方：上限现在默认 Infinity，见 output-cap。 */
+const MAX_TEXT = DEFAULT_MAX_CHARS
 
 /**
  * Everything the block produced, back from Python:
@@ -61,7 +62,8 @@ SRC = os.path.join(HERE, "block.py")
 DPI = int(sys.argv[1]) if len(sys.argv) > 1 else 150
 MAX_ROWS = int(sys.argv[2]) if len(sys.argv) > 2 else 40
 MAX_FIGS = int(sys.argv[3]) if len(sys.argv) > 3 else 8
-MAX_TEXT = 20000
+# argv[4]: 输出上限；0/缺省 = 不截断。保尾：尾部才是程序结果。
+MAX_TEXT = int(sys.argv[4]) if len(sys.argv) > 4 and int(sys.argv[4]) > 0 else 0
 
 RESULT = {"ok": True, "stdout": "", "stderr": "", "error": "",
           "kind": "none", "text": "", "ncols": 0, "nrows": 0, "nfigs": 0, "naxes": 0, "figures": [],
@@ -182,7 +184,7 @@ def describe(value):
     if spec is not None:
         return {"kind": "table", **render_table(spec, DPI)}
     text = repr(value)
-    return {"kind": "text", "text": text if len(text) <= MAX_TEXT else text[:MAX_TEXT] + "\\n...（已截断）"}
+    return {"kind": "text", "text": text if MAX_TEXT <= 0 or len(text) <= MAX_TEXT else text[-MAX_TEXT:] + "\\n...（已截断，保留尾部）"}
 
 
 # 注意：stdout 不再重定向进 buffer——用户 print 的内容直接走真实 stdout，
@@ -241,6 +243,7 @@ const runPython = async (pythonPath, source, opts = {}) => {
   const timeout = Number(opts.timeout ?? 30000)
   const maxRows = Number(opts.maxRows ?? 40)
   const onChunk = opts.onChunk
+  const maxChars = resolveMaxChars(opts)
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mdcode2run-py-"))
   const runner = path.join(dir, "runner.py")
   fs.writeFileSync(path.join(dir, "block.py"), source, "utf8")
@@ -256,7 +259,9 @@ const runPython = async (pythonPath, source, opts = {}) => {
     const { stdout, stderr } = await new Promise((resolve, reject) => {
       // -u：强制无缓冲 stdout/stderr。否则 Python 在管道（非终端）下块缓冲，
       // 用户不手动 flush 时输出会攒到缓冲满或进程结束才一次性涌出，流式名不副实。
-      const child = spawn(pythonPath, ["-u", runner, String(dpi), String(maxRows)], { cwd: dir, windowsHide: true })
+      // argv[4] = 输出上限；Infinity 传 0（harness 侧视为不截断）。
+      const maxArg = Number.isFinite(maxChars) ? String(maxChars) : "0"
+      const child = spawn(pythonPath, ["-u", runner, String(dpi), String(maxRows), "8", maxArg], { cwd: dir, windowsHide: true })
       // setEncoding 而非 chunk.toString("utf8")：后者会在 chunk 边界切坏多字节字符
       // （教材里有中文数据时必然出现乱码方块），前者内部用 StringDecoder 跨 chunk 拼接。
       child.stdout.setEncoding("utf8")
@@ -266,11 +271,11 @@ const runPython = async (pythonPath, source, opts = {}) => {
       let timedOut = false
       const timer = setTimeout(() => { timedOut = true; child.kill("SIGKILL") }, timeout)
       child.stdout.on("data", chunk => {
-        if (stdout.length < MAX_TEXT) stdout += chunk   // 最终回传的结果仍限额，防失控 print 撑爆载荷
-        onChunk?.({ stream: "stdout", text: chunk })      // 实时 chunk 全量外发，由消费端自行决定显示/截断
+        stdout += chunk   // 默认全量；仅显式上限时保尾
+        onChunk?.({ stream: "stdout", text: chunk })  // 实时 chunk 始终全量外发
       })
       child.stderr.on("data", chunk => {
-        if (stderr.length < MAX_TEXT) stderr += chunk
+        stderr += chunk
         onChunk?.({ stream: "stderr", text: chunk })
       })
       child.on("error", err => { clearTimeout(timer); reject(err) })
@@ -288,9 +293,11 @@ const runPython = async (pythonPath, source, opts = {}) => {
     result.images = (result.figures ?? []).map(
       name => "data:image/png;base64," + fs.readFileSync(path.join(dir, path.basename(name))).toString("base64")
     )
-    result.error = clean(result.error)
-    result.stdout = clean(stdout)   // 来自实时管道（harness 已不再缓冲），顺带 scrub 临时目录
-    if (!result.ok && !result.error) result.error = clean(stderr).trim() || "Python 执行失败"
+    // 截断标记统一在最终回传边界加一次（累积阶段纯拼接，由 timeout 兜底）。
+    result.error = capTail(clean(result.error), maxChars)
+    result.stdout = capTail(clean(stdout), maxChars)   // 来自实时管道（harness 已不再缓冲）
+    result.text = capTail(result.text ?? "", maxChars)
+    if (!result.ok && !result.error) result.error = capTail(clean(stderr).trim() || "Python 执行失败", maxChars)
     return result
   } catch (error) {
     throw error

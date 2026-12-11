@@ -17,6 +17,7 @@ const { createHiveSession } = require("../runners/hive-session")
 const { SessionManager } = require("../sessions")
 const { sessionRun } = require("../session-run")
 const { frontMatterValue } = require("../front-matter")
+const { resolveMaxChars } = require("../runners/output-cap")
 
 // 与 md2slides 的 HLJS_ALIASES 对齐（hive/hiveql/hql/sparksql 都按 SQL 高亮），
 // 让任意一个围栏语言标记都能定位进本族；具体用哪个由作者约定。
@@ -32,6 +33,7 @@ const create = ({ config = {} } = {}) => {
     const fmv = key => frontMatterValue(fm, key, "hive")
     return {
       timeout: config.TIMEOUT ?? 30000,
+      maxChars: resolveMaxChars({ maxChars: config.MAX_OUTPUT_CHARS }),
       clientPath: String(config.CLIENT ?? "").trim(),
       jdbcUrl: fmv("JDBC_URL") ?? String(config.JDBC_URL ?? "").trim(),
       host: fmv("HOST") ?? String(config.HOST ?? "localhost"),
