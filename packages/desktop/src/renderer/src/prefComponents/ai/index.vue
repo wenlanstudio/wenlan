@@ -117,13 +117,12 @@
     </compound>
 
     <compound :notes="t('aiPref.autoSpecHint')">
+      <!-- 开关与标题同行、右端对齐（原在 children 行左侧，观感不平衡）。 -->
       <template #head>
-        <h6 class="title">
-          {{ t('aiPref.autoSpec') }}
-        </h6>
-      </template>
-      <template #children>
-        <div class="pref-ai-row">
+        <div class="pref-ai-head-row">
+          <h6 class="title">
+            {{ t('aiPref.autoSpec') }}
+          </h6>
           <el-switch
             :model-value="Boolean(preferences.aiAutoSpec)"
             size="small"
@@ -369,6 +368,20 @@ onMounted(() => {
 </script>
 
 <style scoped>
+/* 自动生成 AI 规范：标题在左、开关在右同一行（原开关在 children 行左侧，
+   与标题错开、显得空）。把 h6.title 原本的 padding-bottom 挪到行容器，
+   免得 flex 居中时开关比标题文字低几像素，notes 的上方间距保持不变。 */
+.pref-ai-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 6px;
+}
+
+.pref-ai-head-row .title {
+  padding-bottom: 0;
+}
+
 .pref-ai-card {
   padding: 10px 0;
   border-bottom: 1px solid var(--el-border-color-lighter);

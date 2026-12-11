@@ -448,7 +448,6 @@ onMounted(async () => {
 
 .detected-row dd.unset {
   color: var(--editorColor50);
-  font-style: italic;
 }
 
 .config-path {

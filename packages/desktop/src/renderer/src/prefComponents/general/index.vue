@@ -392,7 +392,7 @@ const selectDefaultDirectoryToOpen = (): void => {
   margin: 5px 0;
 }
 
-/* The note line is italic; this button inside it is not. */
+/* 说明文本已统一为正体；这里显式 normal 作防御，避免按钮被外层样式带斜。 */
 .pref-general .pandoc-recheck {
   margin-left: 8px;
   font-style: normal;

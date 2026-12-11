@@ -87,7 +87,6 @@ const select = (value: number | number[]) => {
   width: 100%;
   & .value {
     text-align: right;
-    font-style: italic;
     float: right;
   }
   & .el-slider {

@@ -142,9 +142,9 @@ onUnmounted(() => {
   & .notes {
     display: block;
     margin: 8px 0 0;
-    font-style: italic;
+    /* 配置项说明文本一律正体（原斜体观感不佳），颜色调浅一档。 */
     font-size: 12px;
-    color: var(--editorColor80);
+    color: var(--editorColor50);
     /* A Windows path is one unbreakable token, so without this it widens `.pref-content`. */
     overflow-wrap: anywhere;
   }
