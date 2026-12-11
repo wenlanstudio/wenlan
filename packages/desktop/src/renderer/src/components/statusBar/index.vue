@@ -47,7 +47,7 @@
          未登录不显示（N1）：本地元数据还在，但登出的实例表面不留教学概念。
          窄窗收进右侧「⋯」溢出菜单。 -->
     <button
-      v-if="lastPublish && authState.loggedIn && !isStudent && !isWindowFullScreen && !presentExclusive && !narrow"
+      v-if="lastPublish && authState.loggedIn && !isStudent && !browserHost && !isWindowFullScreen && !presentExclusive && !narrow"
       class="status-teaching"
       :title="t('teaching.publish')"
       @click="teachingStore.openPublish()"
@@ -249,6 +249,7 @@ import { storeToRefs } from 'pinia'
 import { ElMessage } from 'element-plus'
 import { t } from '@/i18n'
 import bus from '@/bus'
+import { isBrowserHost } from '@/util'
 import { useEditorStore } from '@/store/editor'
 import { useEditorViewStore } from '@/store/editorView'
 import { useTeachingStore } from '@/store/teaching'
@@ -282,6 +283,9 @@ const { isWindowFullScreen, leafSelection, presentExclusive } = storeToRefs(edit
 const projectStore = useProjectStore()
 const { projectInfo } = storeToRefs(projectStore)
 const layoutStore = useLayoutStore()
+
+/** 浏览器版宿主：状态栏不出现教学与课堂入口（那些能力都在本地版）。 */
+const browserHost = isBrowserHost
 
 // 窄窗收纳阈值：低于 900px 次要素进「⋯」溢出菜单（见模板）。
 const narrow = computed(() => layoutStore.windowWidth < 900)
@@ -330,7 +334,8 @@ const classroomActive = computed(
   () => classroom.value.role === 'host' && classroom.value.sessionId != null
 )
 // 未登录或学生态不出现课堂入口（N1：通用实例表面零教学概念）。
-const canTeach = computed(() => authState.value.loggedIn && !isStudent.value)
+// 浏览器版同样不出现：课堂与发布都在本地版，云文档面板不承载教学概念。
+const canTeach = computed(() => authState.value.loggedIn && !isStudent.value && !browserHost)
 // 学生端课堂题入口：发题中可作答，揭晓/作废后可看结果。
 const studentQuizAvailable = computed(
   () =>

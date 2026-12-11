@@ -4,7 +4,7 @@ import bus from '../bus'
 import { usePreferencesStore } from './preferences'
 import { debouncedSendBufferedState } from './bufferedState'
 
-export type SidebarTab = 'files' | 'toc' | 'teaching'
+export type SidebarTab = 'files' | 'toc' | 'teaching' | 'cloud'
 
 export interface LayoutPartial {
   sidebarTab?: SidebarTab
@@ -43,6 +43,8 @@ const normalizeSidebarTab = (tab: unknown): SidebarTab => {
   if (tab === 'toc') return 'toc'
   // 教学 tab 必须显式放行：默认落到 'files' 会让持久化后的选中态在重开时丢失。
   if (tab === 'teaching') return 'teaching'
+  // 「云文档」只在浏览器版存在（桥接提供 window.cloudDocs）：桌面版即使读到也回落。
+  if (tab === 'cloud' && typeof window !== 'undefined' && window.cloudDocs) return 'cloud'
   return 'files'
 }
 

@@ -1,0 +1,18 @@
+{
+  "name": "wenlan-web",
+  "version": "1.6.1",
+  "private": true,
+  "type": "module",
+  "description": "Browser host for the shared Wenlan renderer (W2)",
+  "scripts": {
+    "dev": "vite --config vite.config.ts",
+    "build": "vite build --config vite.config.ts",
+    "preview": "vite preview --config vite.config.ts"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^6.0.9",
+    "postcss-preset-env": "^11.6.1",
+    "vite": "^8.3.4",
+    "vite-svg-loader": "^5.1.3"
+  }
+}

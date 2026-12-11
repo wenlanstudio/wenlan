@@ -172,7 +172,8 @@
         >
           独占
         </button>
-        <template v-if="!isHtml">
+        <!-- 浏览器版不提供导出：导出要走投影服务逐页截屏，网页版暂不开放（服务端导出另议） -->
+        <template v-if="!isHtml && !browserHost">
           <button
             class="bar-button"
             :disabled="exporting || total === 0"
@@ -226,6 +227,7 @@ import type { Md2rEvent } from '@shared/types/mdcode2run'
 import { DEFAULT_PLANTUML_SERVER } from '@shared/types/preferences'
 import { t } from '@/i18n'
 import notice from '@/services/notification'
+import { isBrowserHost } from '@/util'
 import { useEditorStore } from '@/store/editor'
 import { useEditorViewStore } from '@/store/editorView'
 import { usePreferencesStore } from '@/store/preferences'
@@ -379,6 +381,8 @@ const index = ref(0)
 const total = ref(0)
 const warnings = ref(0)
 const exporting = ref(false)
+/** 浏览器版宿主不提供 PPTX 导出（导出按钮隐藏，桥接侧同样一律拒绝） */
+const browserHost = isBrowserHost
 
 /**
  * 图表渲染进度（md2s:progress）。

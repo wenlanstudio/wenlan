@@ -150,6 +150,15 @@
   background: var(--editorColor50);
 }
 
+/* 代码块横向滚动条只在「鼠标正停在该代码块上」或「它正在被滚动」时显形，
+   其余代码块保持透明——否则编辑器整体 hover 会点亮所有长代码块的横条，
+   一屏好几条（见 .mu-code-block .mu-code 的 overflow:auto + 6px 槽）。
+   本规则比上面的 .mt-scroll-area:hover 后代选择器更具体，故能覆盖；
+   :hover 或滚动中（.mt-scroll-active）时交还给上面的 reveal 规则。 */
+.mt-scroll-area:hover .mu-code-block .mu-code:not(:hover):not(.mt-scroll-active)::-webkit-scrollbar-thumb {
+  background: transparent;
+}
+
 :focus {
   outline: none;
 }

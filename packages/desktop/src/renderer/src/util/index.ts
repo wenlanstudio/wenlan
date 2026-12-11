@@ -211,3 +211,8 @@ const platform =
 export const isMac = platform === 'darwin'
 export const isWindows = platform === 'win32'
 export const isLinux = platform === 'linux'
+/**
+ * 浏览器版宿主（packages/web 的桥接把 platform 报成 'browser'）。
+ * 桌面版恒为 false：据此裁剪只在本地有意义的界面（本地文件树、教学入口、设置窗口）。
+ */
+export const isBrowserHost = String(platform) === 'browser'

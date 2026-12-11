@@ -8,9 +8,10 @@ import { launchElectron } from './helpers'
 // #5631 — the Files tree is under a v-if, so switching to the Outline tab
 // remounts every folder. Expanded folders must stay expanded across that.
 
-// The sidebar's Files / Outline tabs, in order.
-const sideBarTab = (page: Page, index: number) =>
-  page.locator('.side-bar-tabs .tab').nth(index)
+// The sidebar's Files / Outline tabs, addressed by id — the tab order has
+// changed over time (cloud / teaching tabs were added), so never rely on nth().
+const sideBarTab = (page: Page, id: 'files' | 'toc') =>
+  page.locator(`.side-bar-tabs .tab[data-tab="${id}"]`)
 
 const folderName = (page: Page, name: string) =>
   page.locator('.side-bar-folder > .folder-name', { hasText: name })
@@ -59,9 +60,9 @@ test.describe('#5631 folder collapse state survives a sidebar view switch', () =
     await folderName(page, 'nested').click()
     await expect(page.locator('.side-bar-file[title$="note.md"]')).toBeVisible()
 
-    await sideBarTab(page, 1).click() // Outline
+    await sideBarTab(page, 'toc').click() // Outline
     await expect(folderName(page, 'sub')).toHaveCount(0)
-    await sideBarTab(page, 0).click() // Files
+    await sideBarTab(page, 'files').click() // Files
 
     await expect(page.locator('.side-bar-file[title$="note.md"]')).toBeVisible()
     await expect(folderName(page, 'sub').locator('.icon-arrow')).not.toHaveClass(/\bfold\b/)

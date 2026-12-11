@@ -44,10 +44,12 @@
       </svg>
     </div>
     <!-- geek 模式也渲染条目，但做成标题栏下方的浮层（见样式 is-geek-float）：
-         既不占标题栏宽度，也不会因为整条透明容器横在侧栏 tab 上而吃掉点击。 -->
+         既不占标题栏宽度，也不会因为整条透明容器横在侧栏 tab 上而吃掉点击。
+         浏览器版没有主进程菜单（getMenuStructure 不可用 → menus 为空）：
+         空浮层只会是一个空盒子，直接不展开。 -->
     <div
       class="menu-bar-roots"
-      :class="{ 'is-expanded': expanded, 'is-geek-float': isGeek }"
+      :class="{ 'is-expanded': expanded && menus.length > 0, 'is-geek-float': isGeek }"
     >
       <div
         v-for="(menu, index) of menus"

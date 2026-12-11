@@ -24,8 +24,10 @@ const os = require("os")
 const crypto = require("crypto")
 const { spawn } = require("child_process")
 const { PYECHARTS_SHIM } = require("./pyecharts-shim")
+const { DEFAULT_MAX_CHARS, resolveMaxChars, capTail } = require("./output-cap")
 
-const MAX_TEXT = 20000
+/** 兼容旧导入方：上限现在默认 Infinity，见 output-cap。 */
+const MAX_TEXT = DEFAULT_MAX_CHARS
 
 const HARNESS = String.raw`"""Persistent Python session: serve eval/reset requests forever.
 
@@ -46,7 +48,8 @@ AUX = sys.argv[1] if len(sys.argv) > 1 else os.getcwd()
 DPI = int(sys.argv[2]) if len(sys.argv) > 2 else 150
 MAX_ROWS = int(sys.argv[3]) if len(sys.argv) > 3 else 40
 MAX_FIGS = int(sys.argv[4]) if len(sys.argv) > 4 else 8
-MAX_TEXT = 20000
+# argv[5]: 输出上限；0/缺省 = 不截断。保尾：尾部才是程序结果。
+MAX_TEXT = int(sys.argv[5]) if len(sys.argv) > 5 and int(sys.argv[5]) > 0 else 0
 
 PROTO = os.fdopen(os.dup(1), "w", encoding="utf-8", buffering=1)
 os.dup2(3, 1)
@@ -190,7 +193,7 @@ def describe(value, req_id):
         return {"kind": "table", "text": "", "figures": [],
                 "rows": {"columns": columns, "cells": cells}, "note": spec["note"] or ""}
     text = repr(value)
-    return {"kind": "text", "text": text if len(text) <= MAX_TEXT else text[:MAX_TEXT] + "\n...（已截断）", "figures": []}
+    return {"kind": "text", "text": text if MAX_TEXT <= 0 or len(text) <= MAX_TEXT else text[-MAX_TEXT:] + "\n...（已截断，保留尾部）", "figures": []}
 
 
 def do_eval(req_id, source, src_path):
@@ -268,14 +271,15 @@ main()
  */
 class PythonSession {
   /**
-   * @param {{ pythonPath: string, workdir: string, dpi?: number, maxRows?: number, ownsWorkdir?: boolean }} opts
+   * @param {{ pythonPath: string, workdir: string, dpi?: number, maxRows?: number, maxChars?: number, ownsWorkdir?: boolean }} opts
    *   workdir 即章工作目录（用户相对路径的基准、物化材料的家），与 java 会话共享。
    */
-  constructor({ pythonPath, workdir, dpi = 150, maxRows = 40, ownsWorkdir = false }) {
+  constructor({ pythonPath, workdir, dpi = 150, maxRows = 40, maxChars = DEFAULT_MAX_CHARS, ownsWorkdir = false }) {
     this._pythonPath = pythonPath
     this._workdir = workdir
     this._dpi = dpi
     this._maxRows = maxRows
+    this._maxChars = maxChars
     this._ownsWorkdir = !!ownsWorkdir
     this._child = null
     this._dead = false
@@ -341,7 +345,8 @@ class PythonSession {
     const harness = path.join(aux, "PySession.py")
     fs.writeFileSync(harness, HARNESS, "utf8")
     // 附加管道：stdio[3]=用户 stdout、stdio[4]=用户 stderr（见头注释的 fd 布局）
-    const child = spawn(this._pythonPath, ["-u", harness, aux, String(this._dpi), String(this._maxRows)], {
+    const maxArg = Number.isFinite(this._maxChars) ? String(this._maxChars) : "0"
+    const child = spawn(this._pythonPath, ["-u", harness, aux, String(this._dpi), String(this._maxRows), "8", maxArg], {
       cwd: this._workdir,
       windowsHide: true,
       stdio: ["pipe", "pipe", "pipe", "pipe", "pipe"],
@@ -418,8 +423,8 @@ class PythonSession {
     const pending = this._pending
     if (pending) {
       const acc = stream === "stdout" ? "stdout" : "stderr"
-      if (pending[acc].length < MAX_TEXT) pending[acc] += chunk
-      pending.onChunk?.({ stream, text: chunk })
+      pending[acc] += chunk
+      pending.onChunk?.({ stream, text: chunk })   // 流式始终全量
     }
   }
 
@@ -439,15 +444,16 @@ class PythonSession {
       return
     }
     const clean = text => String(text ?? "").split(this._workdir + path.sep).join("").split(this._workdir).join("")
-    const stdout = cap(clean(pending.stdout))
+    const mc = this._maxChars
+    const stdout = capTail(clean(pending.stdout), mc)
     const images = (parts.figures ?? []).map(name => {
       const file = path.join(this._auxDir(), path.basename(name))
       const dataUrl = "data:image/png;base64," + fs.readFileSync(file).toString("base64")
       try { fs.unlinkSync(file) } catch { /* keep on failure */ }
       return dataUrl
     })
-    let error = cap(clean(parts.error ?? ""))
-    const stderr = cap(clean(pending.stderr))
+    let error = capTail(clean(parts.error ?? ""), mc)
+    const stderr = capTail(clean(pending.stderr), mc)
     if (parts.ok && stderr.trim()) error = error ? `${error}\n${stderr}` : stderr   // 成功时 stderr 只作附带信息
     if (!parts.ok && !error && stderr.trim()) error = stderr
     pending.resolve({
@@ -460,7 +466,7 @@ class PythonSession {
       echarts: parts.echarts ?? [],
       note: parts.note ?? "",
       stdout,
-      text: cap(clean(parts.text ?? "")),
+      text: capTail(clean(parts.text ?? ""), mc),
       error,
     })
   }
@@ -474,17 +480,15 @@ class PythonSession {
   }
 }
 
-const cap = text => (text.length <= MAX_TEXT ? text : text.slice(0, MAX_TEXT) + "\n...（已截断）")
-
 /**
  * 造一个会话。带 workdir（章工作目录，session-run.js 传入）＝共享目录，销毁只清
  * `.md-exec/python/`；不带＝自建临时目录、销毁时整个删掉（测试与无章概念的场合）。
  */
-const createPythonSession = ({ pythonPath, workdir = "", dpi = 150, maxRows = 40, workdirPrefix = "md-exec-python-" }) => {
+const createPythonSession = ({ pythonPath, workdir = "", dpi = 150, maxRows = 40, maxChars = DEFAULT_MAX_CHARS, workdirPrefix = "md-exec-python-" }) => {
   if (!pythonPath) throw new Error("没有可用的 Python 解释器")
-  if (workdir) return new PythonSession({ pythonPath, workdir, dpi, maxRows, ownsWorkdir: false })
+  if (workdir) return new PythonSession({ pythonPath, workdir, dpi, maxRows, maxChars, ownsWorkdir: false })
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), workdirPrefix))
-  return new PythonSession({ pythonPath, workdir: dir, dpi, maxRows, ownsWorkdir: true })
+  return new PythonSession({ pythonPath, workdir: dir, dpi, maxRows, maxChars, ownsWorkdir: true })
 }
 
 module.exports = { PythonSession, createPythonSession, MAX_TEXT }

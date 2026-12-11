@@ -7,23 +7,43 @@
     :style="[{ paddingTop: topInset }, { width: `${finalSideBarWidth}px` }]"
   >
     <div class="side-bar-tabs">
+      <!-- 极客布局：左上角「文」与 tab 图标同排平级、等距分布。
+           侧栏收起时本组件整体不渲染，入口交回标题栏（见 titleBar 的 left-toolbar）。 -->
+      <menu-bar v-if="isGeek && showSideBar && !hidden" />
       <div
         v-for="entry of visibleTabs"
         :key="entry.id"
         class="tab"
-        :class="{ active: entry.id === sidebarTab }"
+        :class="{ active: entry.id === activeTab, 'is-right': pinOutlineRight && entry.id === 'toc' }"
+        :title="entry.label()"
+        :aria-label="entry.label()"
+        :data-tab="entry.id"
+        role="button"
         @click="handleTabClick(entry.id)"
       >
-        {{ entry.label() }}
+        <!-- 图标替文字：侧栏窄，四个文字 tab 挤在一起读不清；文字退到 title 悬停提示 -->
+        <svg
+          class="tab-icon"
+          viewBox="0 0 16 16"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path :d="TAB_ICONS[entry.id]" />
+        </svg>
       </div>
     </div>
     <div class="side-bar-content mt-scroll-area">
+      <cloud-tree v-if="activeTab === 'cloud'" />
       <tree
-        v-if="sidebarTab === 'files'"
+        v-else-if="activeTab === 'files'"
         :project-tree="projectTree"
       />
-      <toc v-else-if="sidebarTab === 'toc'" />
-      <teaching-tree v-else-if="sidebarTab === 'teaching' && authState.loggedIn" />
+      <toc v-else-if="activeTab === 'toc'" />
+      <teaching-tree v-else-if="activeTab === 'teaching' && authState.loggedIn" />
     </div>
     <account-bar />
     <div
@@ -46,7 +66,9 @@ import { isMac } from '@/util'
 import Tree from './tree.vue'
 import Toc from './toc.vue'
 import TeachingTree from './teachingTree.vue'
+import CloudTree from './cloudTree.vue'
 import AccountBar from '../accountBar/index.vue'
+import MenuBar from '../titleBar/menuBar.vue'
 import { storeToRefs } from 'pinia'
 
 /** 沉浸式放映时由 app.vue 传入：只隐藏显示层，不改 showSideBar 用户偏好。 */
@@ -76,19 +98,58 @@ const topInset = computed<string>(() =>
     : '0px'
 )
 
+const isGeek = computed(() => interfaceMode.value === 'geek')
+
 // Typora-style sidebar: the two content tabs are drawn on the panel itself,
 // there is no icon strip left to switch panels or open the settings window.
+// 「大纲」排在末位：它与内容类 tab（文件 / 云文档 / 教学）不同性质，
+// 单独推到侧栏最右（见 .tab.is-right）。
 const sideBarTabs: { id: SidebarTab; label: () => string }[] = [
   { id: 'files', label: () => t('sideBar.tabs.files') },
-  { id: 'toc', label: () => t('sideBar.tabs.outline') },
-  { id: 'teaching', label: () => t('teaching.tab') }
+  { id: 'cloud', label: () => '云文档' },
+  { id: 'teaching', label: () => t('teaching.tab') },
+  { id: 'toc', label: () => t('sideBar.tabs.outline') }
 ]
+
+/**
+ * tab 图标（16×16 线性图标，描边取 currentColor，跟随选中态变色）。
+ * 文字标签保留在 title 悬停提示与 aria-label 里，不丢可读性。
+ */
+const TAB_ICONS: Record<SidebarTab, string> = {
+  // 文件夹
+  files: 'M1.8 4.6c0-.6.5-1.1 1.1-1.1h3l1.4 1.7h5.8c.6 0 1.1.5 1.1 1.1v5.5c0 .6-.5 1.1-1.1 1.1H2.9c-.6 0-1.1-.5-1.1-1.1z',
+  // 云
+  cloud: 'M4.8 12.3h6.3a2.7 2.7 0 0 0 .4-5.4 4.1 4.1 0 0 0-7.9.9A2.4 2.4 0 0 0 4.8 12.3z',
+  // 大纲：三条带圆点的条目
+  toc: 'M5.6 4h7.6M5.6 8h7.6M5.6 12h7.6M2.8 4h.01M2.8 8h.01M2.8 12h.01',
+  // 教学：学士帽
+  teaching: 'M8 2.6 1.6 5.8 8 9l6.4-3.2zM4 7.4v3.3c0 .8 1.8 1.6 4 1.6s4-.8 4-1.6V7.4'
+}
 
 // 未登录的实例表面零教学概念（N1）：「教学」tab 只在登录后出现。
 const { state: authState, ready: authReady } = storeToRefs(useAuthStore())
-const visibleTabs = computed(() =>
-  sideBarTabs.filter((entry) => entry.id !== 'teaching' || authState.value.loggedIn)
-)
+
+/** 浏览器版（桥接提供 window.cloudDocs）：只有「云文档 / 大纲」，没有本地文件树与教学 tab。 */
+const cloudAvailable = typeof window !== 'undefined' && !!window.cloudDocs
+
+const visibleTabs = computed(() => {
+  if (cloudAvailable) {
+    return sideBarTabs.filter((entry) => entry.id === 'cloud' || entry.id === 'toc')
+  }
+  return sideBarTabs.filter((entry) => entry.id !== 'teaching' || authState.value.loggedIn)
+})
+
+/**
+ * 「大纲」永远推到侧栏最右（两种宿主一致）：它是对当前文档的透视，
+ * 与左侧「内容来源」类 tab（文件 / 云文档 / 教学）不同性质，分开放一眼分得开。
+ */
+const pinOutlineRight = true
+
+/** 浏览器版落到「文件 / 教学」的选中态一律显示云文档，避免出现空面板。 */
+const activeTab = computed<SidebarTab>(() => {
+  if (!cloudAvailable) return sidebarTab.value
+  return sidebarTab.value === 'toc' ? 'toc' : 'cloud'
+})
 
 // 确知未登录（登录态已恢复完）时，把停在「教学」上的选中态落回「文件」。
 // 恢复完成前不动，免得重启时持久化的「教学」被抢先改掉。
@@ -179,18 +240,31 @@ const handleTabClick = (id: SidebarTab): void => {
 .side-bar-tabs {
   display: flex;
   justify-content: center;
-  gap: 32px;
+  gap: 20px;
   padding: 10px 12px 0;
   flex-shrink: 0;
 }
 
 .side-bar-tabs .tab {
-  font-size: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 6px 6px;
   color: var(--sideBarColor);
   opacity: 0.6;
   cursor: pointer;
-  padding-bottom: 6px;
   border-bottom: 2px solid transparent;
+}
+
+.side-bar-tabs .tab-icon {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+
+/* 大纲推到最右：auto 外边距吃掉剩余空间，优先于 justify-content 的居中 */
+.side-bar-tabs .tab.is-right {
+  margin-left: auto;
 }
 
 .side-bar-tabs .tab:hover {
@@ -199,27 +273,33 @@ const handleTabClick = (id: SidebarTab): void => {
 
 .side-bar-tabs .tab.active {
   opacity: 1;
-  font-weight: 600;
   color: var(--editorColor);
   border-bottom-color: var(--editorColor);
 }
 
-/* geek 模式两栏通顶（topInset=0），tabs 直接贴在窗口顶边。标题栏在 geek 下
-   只覆盖主列（见 titleBar 的 .title-bar.is-geek），侧栏顶部不再是 OS 拖动热区，
-   所以这里只需给左上角「文」字开关让位，不再需要 z-index / no-drag 那套
-   打不穿 app-region 的补丁。 */
+/* geek 模式两栏通顶（topInset=0），tabs 直接贴在窗口顶边。「文」按钮已并入本行
+   （见模板），整行就是一条等高的图标带：五个图标同基线、等距分布，
+   不再需要给标题栏的「文」让位，也不需要 z-index / no-drag 那套补丁。 */
 .side-bar.is-geek .side-bar-tabs {
-  /* 文按钮占 x=10~40，容器 border box 从 x=46 起。 */
-  margin-left: 46px;
-  padding-left: 0;
-  /* gap 减半，配合下方 tab 左右各 8px padding，视觉文字间距不变（16+8+8=32），
-     但每个 tab 的可点宽度多出 16px。 */
-  gap: 16px;
+  margin-left: 0;
+  height: var(--titleBarHeight);
+  padding: 0 10px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0;
 }
-/* 扩大 tab 的可点热区（原来只能点中文字本身）。 */
+/* 极客行里靠 space-between 分布，auto 外边距会吃掉间距，撤掉。 */
+.side-bar.is-geek .side-bar-tabs .tab.is-right {
+  margin-left: 0;
+}
+/* 极客行等高：图标垂直居中，选中下划线落在行底。 */
 .side-bar.is-geek .side-bar-tabs .tab {
-  padding-left: 8px;
-  padding-right: 8px;
+  height: 100%;
+  padding: 0 6px;
+}
+/* 「文」按钮与 tab 同盒模型（tab 带 2px 下边框），图标中线才能像素级对齐。 */
+.side-bar.is-geek .side-bar-tabs :deep(.menu-bar-burger) {
+  border-bottom: 2px solid transparent;
 }
 
 .side-bar-content {

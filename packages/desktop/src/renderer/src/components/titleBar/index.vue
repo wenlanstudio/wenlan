@@ -14,6 +14,7 @@
         { isOsx: isOsx },
         { solid: !isGeek },
         { 'is-geek': isGeek },
+        { 'is-browser': browserHost },
         { 'tabs-visible': devMode }
       ]"
     >
@@ -29,14 +30,16 @@
           :class="{ show: !isSaved }"
         />
       </div>
+      <!-- 极客布局下侧栏自带「文」按钮（与 tab 图标同排平级），侧栏可见时这里不再重复；
+           侧栏收起后入口交回标题栏，保证随时能再打开侧栏。 -->
       <div
-        v-if="showCustomTitleBar"
+        v-if="showCustomTitleBar && !(isGeek && layoutStore.showSideBar)"
         class="left-toolbar title-no-drag"
       >
         <menu-bar />
       </div>
       <div
-        v-if="titleBarStyle === 'custom' && !isFullScreen && !isOsx"
+        v-if="titleBarStyle === 'custom' && !isFullScreen && !isOsx && !browserHost"
         class="right-toolbar"
         :class="[{ 'title-no-drag': titleBarStyle === 'custom' }]"
       >
@@ -130,7 +133,7 @@ import { useI18n } from 'vue-i18n'
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { storeToRefs } from 'pinia'
 import { minimizePath, restorePath, maximizePath, closePath } from '../../assets/window-controls.js'
-import { isMac as isOsxPlatform } from '@/util'
+import { isMac as isOsxPlatform, isBrowserHost } from '@/util'
 import { shouldShowInAppTitleBar } from './visibility'
 import { buildWindowTitle } from './windowTitle'
 import MenuBar from './menuBar.vue'
@@ -152,6 +155,8 @@ const preferencesStore = usePreferencesStore()
 const layoutStore = useLayoutStore()
 
 const isOsx = isOsxPlatform
+/** 浏览器版没有窗口控制：右上角那组按钮（关闭/最大化/最小化/AI 栏）整体不渲染。 */
+const browserHost = isBrowserHost
 const windowIconMinimize = minimizePath
 const windowIconRestore = restorePath
 const windowIconMaximize = maximizePath
@@ -293,6 +298,16 @@ onBeforeUnmount(() => {
   top: 0;
   left: 0;
   height: var(--titleBarHeight);
+}
+/* 浏览器版：极客布局下这条透明标题栏横在编辑区顶部，桌面版靠 OS 的
+   app-region 拖动语义让点击落到窗口拖动上；浏览器里 `-webkit-app-region`
+   不生效，不放行就会把编辑区顶部（标签页、首行）点不到。整条放行指针事件，
+   只留左上角「文」按钮可点。 */
+.title-bar.is-browser {
+  pointer-events: none;
+}
+.title-bar.is-browser .left-toolbar {
+  pointer-events: auto;
 }
 .active {
   color: var(--editorColor);

@@ -2,9 +2,10 @@
   <div class="account-bar">
     <login-dialog v-model="showLogin" />
 
-    <!-- 左：用户头像（用户名称）／未登录的登录入口。空间足够时带名，窄栏只留头像。 -->
+    <!-- 左：用户头像（用户名称）／未登录的登录入口。空间足够时带名，窄栏只留头像。
+         浏览器版登录在文枢登录页，账号栏只显示身份与退出，不提供登录入口。 -->
     <button
-      v-if="!auth.state.loggedIn"
+      v-if="!auth.state.loggedIn && !browserHost"
       class="account-entry"
       :title="t('account.login')"
       @click="showLogin = true"
@@ -53,12 +54,15 @@
       <template #dropdown>
         <el-dropdown-menu>
           <el-dropdown-item
-            v-if="!auth.isStudent"
+            v-if="!auth.isStudent && !browserHost"
             command="publish"
           >
             {{ t('teaching.publish') }}
           </el-dropdown-item>
-          <el-dropdown-item command="teaching-tab">
+          <el-dropdown-item
+            v-if="!browserHost"
+            command="teaching-tab"
+          >
             {{ t('teaching.tab') }}
           </el-dropdown-item>
           <el-dropdown-item
@@ -110,6 +114,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { t } from '@/i18n'
+import { isBrowserHost } from '@/util'
 import { useAuthStore } from '@/store/auth'
 import { useTeachingStore } from '@/store/teaching'
 import { useLayoutStore } from '@/store/layout'
@@ -123,9 +128,13 @@ const { state } = storeToRefs(auth)
 const autoUpdates = useAutoUpdatesStore()
 const { stage } = storeToRefs(autoUpdates)
 
+/** 浏览器版：账号栏只显示身份与退出；登录、发布、教学入口都在文枢侧。设置齿轮照常显示。 */
+const browserHost = isBrowserHost
+
 const updateVisible = computed(() => stage.value !== 'idle')
 
 const openPreferences = (): void => {
+  // 桌面版开独立设置窗；浏览器版由桥接开同页浮层（编辑器不卸载）
   window.electron.ipcRenderer.send('mt::open-setting-window')
 }
 

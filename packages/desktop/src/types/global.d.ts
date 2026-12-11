@@ -358,6 +358,35 @@ declare global {
     labDocWrite(opts: { docPath: string; content: string }): Promise<boolean>
   }
 
+  /** 浏览器版云文档（packages/web 桥接提供；桌面版没有这个对象）。 */
+  interface CloudDocInfo {
+    id: string
+    title: string
+    /** 父目录编号（'0' = 根目录） */
+    parentId: string
+    /** 同级排序 */
+    sort: number
+    /** 是否目录 */
+    isDir: boolean
+    updatedAt?: string
+  }
+
+  interface CloudDocsAPI {
+    /** 我的全部节点（文档 + 目录），按 (parentId, 目录在前, sort, id) 排序 */
+    list(): Promise<CloudDocInfo[]>
+    open(id: string): Promise<void>
+    /** 新建文档并打开；parentId 缺省 = 根目录 */
+    create(parentId?: string): Promise<CloudDocInfo>
+    /** 新建目录（不切换当前文档） */
+    createFolder(name: string, parentId?: string): Promise<CloudDocInfo>
+    rename(id: string, title: string): Promise<void>
+    /** 移动到另一目录；sort 缺省 = 排到目标目录末尾 */
+    move(id: string, parentId: string, sort?: number): Promise<void>
+    remove(id: string): Promise<void>
+    currentId(): string | null
+    onChange(listener: () => void): () => void
+  }
+
   interface ProcessShim {
     platform: NodeJS.Platform
     arch?: string
@@ -382,6 +411,8 @@ declare global {
     project: ProjectAPI
     teachingSocket: TeachingSocketAPI
     teachingWorkspace: TeachingWorkspaceAPI
+    /** 仅浏览器版存在：侧栏「云文档」tab 的数据源。 */
+    cloudDocs?: CloudDocsAPI
     md2slides: {
       server(opts: { action: 'start' | 'stop'; allowRoots?: string[] }): Promise<
         { running: boolean; origin: string | null }

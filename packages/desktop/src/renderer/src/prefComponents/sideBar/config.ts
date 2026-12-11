@@ -13,6 +13,7 @@ import {
 
 import preferences from '../../../../main/preferences/schema.json'
 import { t } from '../../i18n'
+import { isBrowserHost } from '@/util'
 
 interface PrefCategory {
   name: string
@@ -68,7 +69,21 @@ interface CachedTranslator {
 
 const preferencesSchema = preferences as unknown as Record<string, PreferenceSchemaEntry>
 
-export const getCategory = (): PrefCategory[] => [
+/**
+ * 浏览器版只保留与网页有关的分类。
+ *
+ * 其余分类都依赖浏览器版没有的东西：通用（窗口样式/启动项/文件树/本机 pandoc）、
+ * 拼写（主进程词典）、图片（本地图片上传）、快捷键（主进程注册）、账号（登录在文枢网页）、
+ * 代码执行与 AI（本机运行时与 agent）。浏览器版的设置入口在 packages/web/src/preferences.ts，
+ * 它复用这份清单决定默认落地页。
+ */
+export const WEB_PREF_CATEGORIES = ['editor', 'markdown', 'theme']
+
+/**
+ * 分类清单。必须放在函数里：name 要跟着界面语言走，而模块 import 期语言还没切到
+ * 用户设置的语言（中文包是异步加载的），在模块顶层求值会把英文名冻住。
+ */
+const allCategories = (): PrefCategory[] => [
   {
     name: t('preferences.categories.general'),
     label: 'general',
@@ -130,6 +145,13 @@ export const getCategory = (): PrefCategory[] => [
     path: '/preference/ai'
   }
 ]
+
+export const getCategory = (): PrefCategory[] => {
+  const all = allCategories()
+  return isBrowserHost
+    ? all.filter(c => WEB_PREF_CATEGORIES.includes(c.label))
+    : all
+}
 
 const errMessage = (e: unknown): string => (e instanceof Error ? e.message : String(e))
 
@@ -238,7 +260,10 @@ export const getTranslatedSearchContent: CachedTranslator = (() => {
         enum: emums
       })
     })
-    return result
+    // 浏览器版只留得到得了的分区：搜不到总比搜到后跳进空白页好
+    return isBrowserHost
+      ? result.filter(entry => WEB_PREF_CATEGORIES.includes(entry.routeCategory))
+      : result
   }) as CachedTranslator
   return fn
 })()

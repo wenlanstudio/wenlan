@@ -1,0 +1,51 @@
+.wenlan-web-status {
+  position: fixed;
+  right: 12px;
+  top: 8px;
+  z-index: 9999;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 4px 8px;
+  border: 1px solid #d8dee8;
+  border-radius: 6px;
+  background: #fff;
+  color: #455;
+  font: 12px/1.5 system-ui, sans-serif;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 8%);
+}
+
+.wenlan-web-status button {
+  border: 1px solid #b9c4d4;
+  border-radius: 4px;
+  background: #f7f9fc;
+  padding: 2px 8px;
+  cursor: pointer;
+}
+
+/* 设置浮层：盖住编辑器，设置页自己就是 fixed 满屏，这里只管层级与返回入口。
+   返回按钮让开设置页右上角的关闭按钮（46px 宽）。 */
+.wenlan-web-preferences {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+}
+
+.wenlan-web-preferences-back {
+  position: fixed;
+  top: 0;
+  right: 56px;
+  z-index: 1;
+  height: var(--titleBarHeight, 32px);
+  padding: 0 10px;
+  border: none;
+  background: transparent;
+  color: var(--editorColor50, #888);
+  font: 12px/1 system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.wenlan-web-preferences-back:hover {
+  color: var(--editorColor, #333);
+  background: var(--sideBarItemHoverBgColor, rgba(0, 0, 0, 0.05));
+}

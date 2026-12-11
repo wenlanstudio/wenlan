@@ -209,10 +209,11 @@ TODO.md                路线图与已知问题
 - 本机 `bash` 块默认走 Git Bash；`shell.RUNTIME: wsl` 切到 WSL（`wsl.exe [-d 发行版] --
   bash -c`），`auto` 在 Git Bash 缺失时才回退 WSL。WindowsApps 里的 `bash.exe` 是 WSL
   存根，引擎不会自动选中；要 WSL 就显式配 `RUNTIME: wsl`。`job` 块同源。
-- 输出**默认不截断**（终端工具如实打印；2026-12-01 改）：shell 一次性、shell 会话、
-  powershell 族全量回收 stdout/stderr，断言块对长输出（如 9 张表的 DataX 日志）不再
-  因 2 万字符上限截尾而误判。超大输出会撑大结果卡片——宿主如需收窄，配
-  `shell.MAX_OUTPUT_CHARS` / `powershell.MAX_OUTPUT_CHARS`（字符数）。
+- 输出**默认不截断**（如实打印；2026-12-01 shell 族、2026-12-10 全族统一）：所有 runner
+  （java / python / hive / mysql / shell / powershell 及其会话版）全量回收 stdout/stderr，
+  不再因旧的 2 万字符上限丢掉尾部结果（如 ZooKeeper 连接日志里被挤掉的 `CONNECTED`）。
+  宿主如需收窄，在对应语言族配 `MAX_OUTPUT_CHARS`（字符数）；一旦配置，截断策略统一为
+  **保留尾部**（尾部才是程序结果，头部常被环境日志占满），并附一条「已截断，保留尾部」标记。
 - mysql / hive 密码只放引擎层配置；前言层无权携带（讲义分享/进 git 的前提）。
 - Hive 走 beeline：本地模式 `hive.CLIENT` 需指向可直接执行的 wrapper（beeline 由 Hive
   发行版提供，Hadoop 发行版不含；Windows 上 `beeline.cmd` 不能直接 spawn，要包一层可执行
