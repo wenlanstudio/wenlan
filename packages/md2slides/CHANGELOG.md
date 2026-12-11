@@ -23,6 +23,15 @@
   `DIAGRAM_TYPES`；浏览器侧渲染器在 `host/browser/`（vegaHost / flowchartHost /
   sequenceHost / wavedromHost / chartHost / abcHost / drawioHost），与编辑器同库同
   版本（运行时文件产自 wenlan muya 依赖，`tools/build-diagram-libs.js` 产出并提交）。
+- **图表运行时版本检查**（2026-12-11）：`tools/check-diagram-libs.js`
+  （`npm run check:libs`，已并入 `npm test`）把 `host/lib/` 里直接拷贝的图表运行时
+  与 muya 当前安装的文件逐字节比较，不一致报 STALE 并提示重跑
+  `tools/build-diagram-libs.js`。`mermaid.min.js` / `echarts.min.js` 纳入构建脚本的
+  拷贝清单；首次运行发现两处版本不一致：`host/lib/mermaid.min.js` 是单独取的 12.2.0，
+  编辑器安装的是 12.1.0。统一采用较新的 12.2.0——编辑器与桌面版的 mermaid 依赖声明
+  改为 `^12.2.0`，依赖锁定文件随之更新；`host/lib/mermaid.min.js` 保持不变。
+  flowchart / sequence 是 esbuild 打包产物，换打包工具版本产物就不同，
+  不纳入比较。
 - **Typora 块配置头移植**：`core/render/blockSource.js`（`==BlockCodeConfig==` 头 +
   `config = {…}` 赋值 + 注释/尾逗号容忍），chart/wavedrom/drawio 的围栏解析与编辑器
   同规格。

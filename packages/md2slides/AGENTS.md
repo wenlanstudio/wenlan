@@ -106,8 +106,8 @@ The pipeline: **parse → logical pagination (sections) → physical pagination
                             fixtures, snapshots/ (committed baselines),
                             .cache/shots (git-ignored working shots).
   test/unit/                Node --test unit specs.
-  tools/                    build-host, check-deps, smoke, export-html,
-                            ir-snapshot, shot-update, pack-marktext, etc.
+  tools/                    build-host, check-deps, check-diagram-libs, smoke,
+                            export-html, ir-snapshot, shot-update, pack-marktext, etc.
   examples/                 demo.md (feature overview) + quiz-demo.md.
   docs/                     API.md, design notes, assets.
   out/, lib/, dist/         Build artifacts (git-ignored).
@@ -118,13 +118,14 @@ The pipeline: **parse → logical pagination (sections) → physical pagination
 ```bash
 npm install
 
-# Full test suite (what CI runs): unit + check-deps + smoke + quiz-smoke +
-# build:host + e2e
+# Full test suite (what CI runs): unit + check-deps + check:libs + smoke +
+# quiz-smoke + build:host + e2e
 npm test
 
 # Individual pieces
 npm run test:unit      # unit tests only (node --test)
 npm run check          # tools/check-deps.js — bundle dependency audit
+npm run check:libs     # tools/check-diagram-libs.js — host/lib diagram libs vs. muya
 npm run smoke          # end-to-end pipeline smoke (parse → paginate → export)
 npm run quiz           # quiz parsing / flow smoke
 npm run e2e            # browser e2e suite (puppeteer-core, system Chrome)
@@ -231,6 +232,12 @@ Key layering rules:
 - **check-deps** (`npm run check`) is part of `npm test`: it audits that the
   bundled host output doesn't reference undeclared dependencies. If it fails,
   fix the source or the bundle, don't skip the check.
+- **check-diagram-libs** (`npm run check:libs`) is part of `npm test`: it
+  compares the directly copied diagram runtimes in `host/lib/` byte for byte
+  with the ones muya has installed, so the editor and the deck draw with the
+  same library version. If it reports STALE, rerun `tools/build-diagram-libs.js`
+  and commit the output. flowchart/sequence are esbuild bundles and are not
+  compared (a different bundler version alone changes the output).
 - **Editable PPTX needs Python**: the sidecar uses python-pptx 1.0.2 + lxml
   (Anaconda). Hosted Python 3.13 lacks lxml and is not usable for this path.
   The image PPTX path (pptxgenjs) needs no Python at all.

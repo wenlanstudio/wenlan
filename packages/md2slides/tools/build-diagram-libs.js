@@ -39,7 +39,8 @@ const MUYA_NM = process.env.MUYA_NODE_MODULES
   ? path.resolve(process.env.MUYA_NODE_MODULES)
   : path.resolve(ROOT, "..", "muya", "node_modules")
 
-/** UMD 直接拷贝的库：[产物名, 源相对 muya node_modules 的路径]。 */
+/** UMD 直接拷贝的库：[产物名, 源相对 muya node_modules 的路径]。
+ *  mermaid / echarts 最初是单独取的预构建文件，并入本仓后同样以 muya 装好的那份为准。 */
 const COPY_LIBS = [
   ["chart.umd.min.js", "chart.js/dist/chart.umd.min.js"],
   ["abcjs-basic-min.js", "abcjs/dist/abcjs-basic-min.js"],
@@ -47,6 +48,8 @@ const COPY_LIBS = [
   ["vega-lite.min.js", "vega-lite/build/vega-lite.min.js"],
   ["vega-embed.min.js", "vega-embed/build/vega-embed.min.js"],
   ["wavedrom.min.js", "wavedrom/wavedrom.unpkg.min.js"],
+  ["mermaid.min.js", "mermaid/dist/mermaid.min.js"],
+  ["echarts.min.js", "echarts/dist/echarts.min.js"],
 ]
 
 /** esbuild 打包的库：[产物名, 产出目标 global]。 */
@@ -146,4 +149,6 @@ const main = () => {
   if (want("sequence")) buildSequence()
 }
 
-main()
+if (require.main === module) main()
+
+module.exports = { COPY_LIBS, BUNDLE_LIBS, MUYA_NM }
