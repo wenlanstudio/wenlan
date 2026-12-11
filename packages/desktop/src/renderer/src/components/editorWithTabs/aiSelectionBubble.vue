@@ -77,7 +77,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch, nextTick, onBeforeUnmount } from 'vue'
+import { ref, watch, nextTick, onBeforeUnmount, toRaw } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import type { AiExecContext, AiTaskIntent } from '@shared/types/ai'
@@ -182,7 +182,11 @@ const run = async(intent: AiTaskIntent, customTextValue?: string) => {
       source: props.source,
       customText: customTextValue,
       codeBlock: props.codeBlock,
-      execContext: props.execContext,
+      // #46：execContext 来自父组件的 ref，是 Vue reactive Proxy；IPC 的
+      // 结构化克隆不接受 Proxy，直接传会让 writeTask 抛
+      // "An object could not be cloned"，浮窗的 AI 按钮全部静默失效。
+      // 跨进程前 toRaw + 展开成纯对象（字段都是原始值，未来加字段自动跟随）。
+      execContext: props.execContext ? { ...toRaw(props.execContext) } : undefined,
       ensureSpec: projectStore.IS_WORKSPACE_ROOT()
     })
     if (!result.ok) {
@@ -200,6 +204,12 @@ const run = async(intent: AiTaskIntent, customTextValue?: string) => {
       return
     }
     emit('close')
+  } catch (err) {
+    // 任何 IPC / 剪贴板异常都要露头：run() 以前只有 finally，异常会变成
+    // unhandled rejection，用户看到的就是「点了按钮没反应」。
+    console.error('[ai] task failed:', err)
+    const detail = err instanceof Error ? err.message : String(err)
+    ElMessage.error(detail ? `${t('ai.taskFailed')}: ${detail}` : t('ai.taskFailed'))
   } finally {
     busy.value = false
   }

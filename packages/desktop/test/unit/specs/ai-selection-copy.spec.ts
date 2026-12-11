@@ -3,8 +3,9 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, resolve } from 'node:path'
 import { parse, compileScript } from 'vue/compiler-sfc'
+import { serialize } from 'node:v8'
 import ts from 'typescript'
-import { ref } from 'vue'
+import { ref, reactive, toRaw } from 'vue'
 
 // The desktop unit runner has no @vitejs/plugin-vue / @vue/test-utils, so
 // compile the real SFC at runtime and execute its setup() with injected stubs.
@@ -17,16 +18,18 @@ const writeTask = vi.hoisted(() => vi.fn())
 const launchExternal = vi.hoisted(() => vi.fn())
 const success = vi.hoisted(() => vi.fn())
 const warning = vi.hoisted(() => vi.fn())
+const error = vi.hoisted(() => vi.fn())
 const emit = vi.hoisted(() => vi.fn())
 
 const makeDeps = () => ({
   _defineComponent: (o: unknown) => o,
   ref,
+  toRaw,
   watch: () => {},
   nextTick: () => Promise.resolve(),
   onBeforeUnmount: () => {},
   useI18n: () => ({ t: (key: string) => key }),
-  ElMessage: { success, warning },
+  ElMessage: { success, warning, error },
   useProjectStore: () => ({ IS_WORKSPACE_ROOT: () => false })
 })
 
@@ -45,7 +48,7 @@ const loadBubble = (overrides: Record<string, unknown> = {}) => {
     '__deps',
     'exports',
     'module',
-    `const { _defineComponent, ref, watch, nextTick, onBeforeUnmount,
+    `const { _defineComponent, ref, toRaw, watch, nextTick, onBeforeUnmount,
       useI18n, ElMessage, useProjectStore } = __deps
     ${js}
     return module.exports`
@@ -86,6 +89,7 @@ describe('AI selection bubble "Copy" action', () => {
     launchExternal.mockResolvedValue({ ok: true })
     success.mockReset()
     warning.mockReset()
+    error.mockReset()
     emit.mockReset()
     const w = globalThis as unknown as { window: Record<string, unknown> }
     w.window.electron = {
@@ -135,5 +139,29 @@ describe('AI selection bubble "Copy" action', () => {
       execContext: expect.objectContaining({ line: 6, end: 9, lang: 'bash', output: 'boom' })
     }))
     expect(launchExternal).toHaveBeenCalled()
+  })
+
+  it('passes an IPC-cloneable payload even when execContext is a Vue reactive proxy (#46)', async() => {
+    const execContext = reactive({ line: 6, end: 9, lang: 'bash', output: 'boom' })
+    const bubble = loadBubble({ codeBlock: 'ls -la', execContext })
+
+    await bubble.run('ask')
+
+    const payload = writeTask.mock.calls[0][0]
+    // v8.serialize 与 Electron IPC 用同一套结构化克隆：reactive Proxy 会抛
+    // "could not be cloned"，正是控制台浮窗 AI 按钮静默失效的根因。
+    expect(() => serialize(payload)).not.toThrow()
+    expect(payload.execContext).toEqual({ line: 6, end: 9, lang: 'bash', output: 'boom' })
+    expect(launchExternal).toHaveBeenCalled()
+  })
+
+  it('surfaces IPC failures instead of leaving the buttons silently dead', async() => {
+    writeTask.mockRejectedValueOnce(new Error('An object could not be cloned.'))
+
+    await loadBubble().run('ask')
+
+    expect(error).toHaveBeenCalledWith(expect.stringContaining('An object could not be cloned.'))
+    expect(launchExternal).not.toHaveBeenCalled()
+    expect(emit).not.toHaveBeenCalledWith('close')
   })
 })
