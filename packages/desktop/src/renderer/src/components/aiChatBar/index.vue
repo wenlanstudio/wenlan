@@ -621,6 +621,11 @@ const onDragStart = (event: MouseEvent): void => {
 .ai-chat-body {
   flex: 1;
   min-height: 0;
+  /* 只写 overflow-y:auto 时，浏览器会把默认 visible 的 overflow-x 计算成
+     auto，空态辉光（.ai-chat-hero-glow，宽 130%）按比例左右各溢出 15%，
+     于是恒定撑出一条水平滚动条——且按百分比溢出，与侧栏宽度无关。
+     对话内容本就换行，代码块自带 overflow-x:auto，这里显式禁横向滚动。 */
+  overflow-x: hidden;
   overflow-y: auto;
   padding: 12px 14px;
 }
@@ -795,6 +800,9 @@ const onDragStart = (event: MouseEvent): void => {
   field-sizing: content;
   min-height: 22px;
   max-height: 120px;
+  /* 同 .ai-chat-body：只写 overflow-y 会让 overflow-x 计算成 auto，
+     长单行输入时冒出一条水平滚动条。横向一律禁，纵向长文仍可滚。 */
+  overflow-x: hidden;
   overflow-y: auto;
   line-height: 1.5;
   font-family: inherit;
