@@ -273,7 +273,7 @@
       "files": "Dosyalar",
       "outline": "Anahat"
     },
-    "toggle": "Kenar çubuğunu göster/gizle"
+    "toggle": "Kenar çubuğunu göster/gizle ({shortcut})"
   },
   "commandPalette": {
     "placeholder": "Çalıştırmak için bir komut yazın",

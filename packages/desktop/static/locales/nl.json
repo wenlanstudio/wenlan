@@ -273,7 +273,7 @@
       "files": "Bestanden",
       "outline": "Overzicht"
     },
-    "toggle": "Zijbalk weergeven of verbergen"
+    "toggle": "Zijbalk weergeven of verbergen ({shortcut})"
   },
   "commandPalette": {
     "placeholder": "Typ een opdracht om uit te voeren",

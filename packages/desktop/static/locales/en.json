@@ -273,7 +273,7 @@
       "files": "Files",
       "outline": "Outline"
     },
-    "toggle": "Show or hide sidebar"
+    "toggle": "Show or hide sidebar ({shortcut})"
   },
   "commandPalette": {
     "placeholder": "Type a command to execute",

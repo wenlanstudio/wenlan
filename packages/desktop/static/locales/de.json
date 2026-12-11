@@ -273,7 +273,7 @@
       "files": "Dateien",
       "outline": "Gliederung"
     },
-    "toggle": "Seitenleiste ein-/ausblenden"
+    "toggle": "Seitenleiste ein-/ausblenden ({shortcut})"
   },
   "commandPalette": {
     "placeholder": "Befehl zum Ausführen eingeben",

@@ -273,7 +273,7 @@
       "files": "文件",
       "outline": "大纲"
     },
-    "toggle": "显示/隐藏侧边栏"
+    "toggle": "显示/隐藏侧边栏 ({shortcut})"
   },
   "commandPalette": {
     "placeholder": "输入要执行的命令",

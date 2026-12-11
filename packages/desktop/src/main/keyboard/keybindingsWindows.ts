@@ -109,8 +109,8 @@ const keybindings: Map<string, string> = new Map([
   ['view.source-code-mode', 'Ctrl+/'],
   ['view.typewriter-mode', 'Ctrl+Shift+G'],
   ['view.focus-mode', 'Ctrl+Shift+J'],
-  // Typora：Ctrl+Shift+1 大纲、Ctrl+Shift+2 文件树。
-  ['view.toggle-sidebar', 'Ctrl+Shift+2'],
+  // IDEA 习惯：Alt+1 开关Project 工具窗口（文览左侧文件树侧边栏）。
+  ['view.toggle-sidebar', 'Alt+1'],
   ['view.toggle-toc', 'Ctrl+Shift+1'],
   ['view.toggle-dev-tools', 'Ctrl+Alt+I'],
   ['view.dev-reload', 'Ctrl+F5'],

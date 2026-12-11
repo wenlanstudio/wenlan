@@ -273,7 +273,7 @@
       "files": "檔案",
       "outline": "大綱"
     },
-    "toggle": "顯示/隱藏側邊欄"
+    "toggle": "顯示/隱藏側邊欄 ({shortcut})"
   },
   "commandPalette": {
     "placeholder": "輸入要執行的命令",

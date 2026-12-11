@@ -94,6 +94,7 @@ const keybindings: Map<string, string> = new Map([
   ['view.source-code-mode', 'Command+Option+S'],
   ['view.typewriter-mode', 'Command+Option+T'],
   ['view.focus-mode', 'Command+Shift+J'],
+  // macOS 不走 Alt+1：Option+数字会输入特殊字符，Command+1 已归标题 1。
   ['view.toggle-sidebar', 'Command+J'],
   ['view.toggle-toc', 'Command+K'],
   ['view.toggle-dev-tools', 'Command+Option+I'],

@@ -98,7 +98,8 @@ const keybindings: Map<string, string> = new Map([
   ['view.source-code-mode', 'Ctrl+E'],
   ['view.typewriter-mode', 'Ctrl+Shift+G'],
   ['view.focus-mode', 'Ctrl+Shift+J'],
-  ['view.toggle-sidebar', 'Ctrl+J'],
+  // IDEA 习惯：Alt+1 开关 Project 工具窗口（文览左侧文件树侧边栏）。
+  ['view.toggle-sidebar', 'Alt+1'],
   ['view.toggle-toc', 'Ctrl+K'],
   ['view.toggle-dev-tools', 'Ctrl+Alt+I'],
   ['view.dev-reload', 'Ctrl+F5'],

@@ -273,7 +273,7 @@
       "files": "파일",
       "outline": "아웃트라인"
     },
-    "toggle": "사이드바 표시/숨기기"
+    "toggle": "사이드바 표시/숨기기 ({shortcut})"
   },
   "commandPalette": {
     "placeholder": "실행할 명령을 입력하세요",

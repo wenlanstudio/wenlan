@@ -14,7 +14,7 @@
     <div
       class="menu-bar-burger"
       :class="{ 'is-open': openIndex !== -1 || menuRevealed }"
-      :title="t('sideBar.toggle')"
+      :title="t('sideBar.toggle', { shortcut: toggleSidebarShortcut })"
       @click.stop="handleBurgerClick"
       @contextmenu="handleBurgerContextMenu"
     >
@@ -79,12 +79,16 @@ import { t } from '@/i18n'
 import { useLayoutStore } from '@/store/layout'
 import { useAuthStore } from '@/store/auth'
 import { usePreferencesStore } from '@/store/preferences'
+import { isMac } from '@/util'
 
 const menus = ref<MenuStructureItem[]>([])
 const openIndex = ref(-1)
 const hovered = ref(false)
 // 侧栏开关状态：汉堡图标用它做底色/字色指示（展开=米黄底黑字，隐藏=黑底米黄字）。
 const { showSideBar } = storeToRefs(useLayoutStore())
+// 与 main/keyboard 的 view.toggle-sidebar 保持一致：macOS 用 ⌘J，
+// Windows/Linux 用 IDEA 习惯的 Alt+1。
+const toggleSidebarShortcut = isMac ? '⌘J' : 'Alt+1'
 // 菜单浮层被「唤出」的状态：单独按 Alt，或（geek 下）右键左上角「文」。
 // normal 里此前只给 Alt 用；geek 的浮层菜单同样落在这里。
 // Esc / 再按 Alt / 点外面收起。

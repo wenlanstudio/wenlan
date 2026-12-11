@@ -273,7 +273,7 @@
       "files": "Fichiers",
       "outline": "Plan"
     },
-    "toggle": "Afficher ou masquer le panneau latéral"
+    "toggle": "Afficher ou masquer le panneau latéral ({shortcut})"
   },
   "commandPalette": {
     "placeholder": "Tapez une commande à exécuter",

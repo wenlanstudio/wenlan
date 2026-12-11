@@ -273,7 +273,7 @@
       "files": "Archivos",
       "outline": "Esquema"
     },
-    "toggle": "Mostrar u ocultar la barra lateral"
+    "toggle": "Mostrar u ocultar la barra lateral ({shortcut})"
   },
   "commandPalette": {
     "placeholder": "Escriba un comando para ejecutar",

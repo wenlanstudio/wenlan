@@ -273,7 +273,7 @@
       "files": "ファイル",
       "outline": "アウトライン"
     },
-    "toggle": "サイドバーの表示/非表示"
+    "toggle": "サイドバーの表示/非表示 ({shortcut})"
   },
   "commandPalette": {
     "placeholder": "実行するコマンドの入力",
