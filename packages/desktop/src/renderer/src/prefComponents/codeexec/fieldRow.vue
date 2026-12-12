@@ -2,20 +2,12 @@
   <section class="pref-config-field">
     <div class="field-head">
       <span class="field-label">{{ field.key }}:</span>
-      <el-button
-        v-if="modelValue"
-        link
-        size="small"
-        class="field-clear"
-        @click="clear"
-      >
-        {{ clearLabel }}
-      </el-button>
     </div>
     <el-select
       v-if="field.type === 'select'"
       v-model="text"
       class="field-input"
+      clearable
       popper-class="pref-codeexec-field-dropdown"
       @change="update"
     >
@@ -53,7 +45,6 @@ const props = defineProps<{
   modelValue: string
   notes?: string
   placeholder?: string
-  clearLabel?: string
 }>()
 
 const emit = defineEmits<{
@@ -71,12 +62,6 @@ watch(
 
 const update = (value: string): void => {
   emit('update:modelValue', value)
-}
-
-/** 清空 = 显式删除该键（保存时写成 null），不是留一个空串在文件里。 */
-const clear = (): void => {
-  text.value = ''
-  emit('update:modelValue', '')
 }
 </script>
 
@@ -100,13 +85,6 @@ const clear = (): void => {
 
 .field-label {
   color: var(--editorColor);
-}
-
-.field-clear.el-button {
-  height: 18px;
-  padding: 0;
-  font-size: 12px;
-  color: var(--themeColor);
 }
 
 .field-input {

@@ -4,6 +4,8 @@ import path from 'path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
+  detectHadoopHome,
+  detectMavenHome,
   engineConfigPath,
   loadEngineProfile,
   mrJdkHome,
@@ -163,5 +165,49 @@ describe('mdcode2run 引擎配置文件', () => {
 
   it('导出重建入口供保存后调用（此处不实际 dispose，避免干扰其它用例的引擎实例）', () => {
     expect(typeof reloadEngineConfigs).toBe('function')
+  })
+
+  describe('设置页可回填的机器路径探测', () => {
+    const mvnScript = process.platform === 'win32' ? 'mvn.cmd' : 'mvn'
+
+    const makeMavenHome = (name: string): string => {
+      const home = path.join(dir, name)
+      fs.mkdirSync(path.join(home, 'bin'), { recursive: true })
+      fs.writeFileSync(path.join(home, 'bin', mvnScript), '')
+      return home
+    }
+
+    it('MAVEN_HOME：显式候选有效时回填根目录，bin 目录则回填其父目录', () => {
+      const home = makeMavenHome('maven-home')
+      vi.stubEnv('MDX_MAVEN_HOME', home)
+      vi.stubEnv('MAVEN_HOME', '')
+      expect(detectMavenHome()).toBe(home)
+
+      vi.stubEnv('MDX_MAVEN_HOME', path.join(home, 'bin'))
+      expect(detectMavenHome()).toBe(home)
+    })
+
+    it('MAVEN_HOME：没配环境变量时从 PATH 找 mvn，显式坏路径按引擎语义直接失败', () => {
+      const home = makeMavenHome('maven-path')
+      const bin = path.join(home, 'bin')
+      vi.stubEnv('MDX_MAVEN_HOME', '')
+      vi.stubEnv('MAVEN_HOME', '')
+      vi.stubEnv('PATH', bin)
+      expect(detectMavenHome()).toBe(home)
+
+      vi.stubEnv('MDX_MAVEN_HOME', path.join(dir, 'not-maven'))
+      expect(detectMavenHome()).toBe('')
+    })
+
+    it('HADOOP_HOME：只认完整发行版，坏候选继续找下一个', () => {
+      const hadoop = path.join(dir, 'hadoop')
+      fs.mkdirSync(path.join(hadoop, 'share', 'hadoop', 'common'), { recursive: true })
+      vi.stubEnv('MDX_HADOOP_HOME', path.join(dir, 'not-hadoop'))
+      vi.stubEnv('HADOOP_HOME', hadoop)
+      expect(detectHadoopHome()).toBe(hadoop)
+
+      vi.stubEnv('HADOOP_HOME', '')
+      expect(detectHadoopHome()).toBe('')
+    })
   })
 })

@@ -225,6 +225,50 @@ export const mrMavenHome = (): string | undefined => {
   return typeof v === 'string' && v.trim() ? v.trim() : undefined
 }
 
+/**
+ * Hadoop 发行版根目录：面板 `hadoop.HADOOP_HOME` 覆盖系统，留空则引擎回落
+ * HADOOP_HOME。java 块的 class-path 末级回退读的是同一处（引擎侧经 engineConfig
+ * 注入），所以这里只负责 runDocument 这条路。
+ */
+export const mrHadoopHome = (): string | undefined => {
+  const v = loadEngineProfile().hadoop?.HADOOP_HOME
+  return typeof v === 'string' && v.trim() ? v.trim() : undefined
+}
+
+/**
+ * 设置页回填用：按引擎 `lib/mr/env.js` 的同一条链探测机器上的 Maven / Hadoop。
+ * 只认真正能用的目录（mvn 启动脚本 / share/hadoop/common），探测不到的空串不落盘。
+ */
+const MAVEN_SCRIPTS = process.platform === 'win32'
+  ? ['mvn.cmd', 'mvn.bat']
+  : ['mvn']
+
+const hasMavenScript = (bin: string): boolean =>
+  MAVEN_SCRIPTS.some(name => fs.existsSync(path.join(bin, name)))
+
+export const detectMavenHome = (): string => {
+  for (const candidate of [process.env.MDX_MAVEN_HOME, process.env.MAVEN_HOME]) {
+    const home = String(candidate ?? '').trim()
+    if (!home) continue
+    const isBin = /[\\/]bin$/.test(home)
+    const bin = isBin ? home : path.join(home, 'bin')
+    // 与引擎一致：显式候选无效就判失败，不再偷偷回落 PATH。
+    return hasMavenScript(bin) ? (isBin ? path.dirname(home) : home) : ''
+  }
+  for (const dir of (process.env.PATH ?? '').split(path.delimiter)) {
+    if (dir && hasMavenScript(dir)) return path.dirname(dir)
+  }
+  return ''
+}
+
+export const detectHadoopHome = (): string => {
+  for (const candidate of [process.env.MDX_HADOOP_HOME, process.env.HADOOP_HOME]) {
+    const home = String(candidate ?? '').trim()
+    if (home && fs.existsSync(path.join(home, 'share', 'hadoop', 'common'))) return home
+  }
+  return ''
+}
+
 const wireEvents = (entry: EngineEntry): void => {
   if (entry.wired) return
   entry.wired = true

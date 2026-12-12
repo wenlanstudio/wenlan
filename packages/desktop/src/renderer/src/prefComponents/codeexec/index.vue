@@ -48,7 +48,6 @@
               :model-value="form[group.family][field.key]"
               :notes="field.notesKey ? t(field.notesKey) : ''"
               :placeholder="field.placeholderKey ? t(field.placeholderKey) : ''"
-              :clear-label="t('codeExec.status.clear')"
               @update:model-value="(value) => setField(group.family, field.key, value)"
             />
           </template>
@@ -56,53 +55,23 @@
       </template>
     </compound>
 
-    <compound :notes="t('codeExec.detected.notes')">
-      <template #head>
-        <h6 class="title">
-          {{ t('codeExec.detected.title') }}
-        </h6>
-      </template>
-      <template #children>
-        <div class="notes config-status">
-          {{ t('codeExec.status.loadedLabel') }} {{ loadedText || t('codeExec.status.none') }}
-        </div>
-        <dl class="detected-list">
-          <div class="detected-row">
-            <dt>{{ t('codeExec.detected.hadoopHome') }}</dt>
-            <dd :class="{ unset: !detected.hadoopHome }">
-              {{ detected.hadoopHome || t('codeExec.detected.unset') }}
-            </dd>
-          </div>
-          <div class="detected-row">
-            <dt>{{ t('codeExec.detected.mavenHome') }}</dt>
-            <dd :class="{ unset: !detected.mavenHome }">
-              {{ detected.mavenHome || t('codeExec.detected.unset') }}
-            </dd>
-          </div>
-          <div class="detected-row">
-            <dt>{{ t('codeExec.detected.dotPath') }}</dt>
-            <dd :class="{ unset: !detected.dotPath }">
-              {{ detected.dotPath || t('codeExec.detected.unset') }}
-            </dd>
-          </div>
-          <div class="detected-row">
-            <dt>{{ t('codeExec.detected.plantumlServer') }}</dt>
-            <dd>{{ detected.plantumlServer }}</dd>
-          </div>
-        </dl>
-        <div class="notes config-path">
-          {{ t('codeExec.configPath') }}: {{ configPath }}
-          <el-button
-            link
-            size="small"
-            class="config-open"
-            @click="openConfigFile"
-          >
-            {{ t('codeExec.status.openFile') }}
-          </el-button>
-        </div>
-      </template>
-    </compound>
+    <!-- 落盘位置与「引擎认了什么」：面板只管自己那几族，外族 / 未知键照旧点名。 -->
+    <div class="config-block">
+      <div class="notes config-status">
+        {{ t('codeExec.status.loadedLabel') }} {{ loadedText || t('codeExec.status.none') }}
+      </div>
+      <div class="notes config-path">
+        {{ t('codeExec.configPath') }}: {{ configPath }}
+        <el-button
+          link
+          size="small"
+          class="config-open"
+          @click="openConfigFile"
+        >
+          {{ t('codeExec.status.openFile') }}
+        </el-button>
+      </div>
+    </div>
 
     <div class="actions">
       <el-button
@@ -149,7 +118,6 @@ import {
 import type {
   Md2rConfigIssue,
   Md2rConfigSummary,
-  Md2rDetectedEnv,
   Md2rEngineConfig,
   Md2rEngineConfigPatch
 } from '@shared/types/mdcode2run'
@@ -166,11 +134,11 @@ for (const group of PANEL_FIELD_GROUPS) {
 
 const saved = ref<Md2rEngineConfig>({})
 const summary = ref<Md2rConfigSummary>({ loaded: [], issues: [] })
-const detected = reactive<Md2rDetectedEnv>({
-  hadoopHome: '',
-  mavenHome: '',
-  dotPath: '',
-  plantumlServer: ''
+
+/** 用户动过的机器路径不再被探测回填；清空后保存仍按 null 删除落盘键。 */
+const editedHomes = reactive<Record<'MAVEN_HOME' | 'HADOOP_HOME', boolean>>({
+  MAVEN_HOME: false,
+  HADOOP_HOME: false
 })
 
 const configPath = ref('')
@@ -239,13 +207,12 @@ const asString = (v: unknown): string =>
 const applyResult = (res: {
   path: string
   saved: Md2rEngineConfig
-  detected?: Md2rDetectedEnv
+  detected?: { mavenHome?: string; hadoopHome?: string }
   summary?: Md2rConfigSummary
 }): void => {
   configPath.value = res.path
   saved.value = res.saved ?? {}
   summary.value = res.summary ?? { loaded: [], issues: [] }
-  if (res.detected) Object.assign(detected, res.detected)
   for (const group of PANEL_FIELD_GROUPS) {
     for (const field of group.fields) {
       form[group.family][field.key] = asString(
@@ -253,6 +220,18 @@ const applyResult = (res: {
       )
     }
   }
+
+  const fillDetected = (
+    family: string,
+    key: 'MAVEN_HOME' | 'HADOOP_HOME',
+    detected?: string
+  ): void => {
+    const value = String(detected ?? '').trim()
+    if (!value || editedHomes[key] || form[family]?.[key]) return
+    form[family][key] = value
+  }
+  fillDetected('maven', 'MAVEN_HOME', res.detected?.mavenHome)
+  fillDetected('hadoop', 'HADOOP_HOME', res.detected?.hadoopHome)
 }
 
 const load = async (): Promise<void> => {
@@ -268,6 +247,8 @@ const resetStatus = (): void => {
 
 const setField = (family: string, key: string, value: string): void => {
   resetStatus()
+  if (family === 'maven' && key === 'MAVEN_HOME') editedHomes.MAVEN_HOME = true
+  if (family === 'hadoop' && key === 'HADOOP_HOME') editedHomes.HADOOP_HOME = true
   form[family][key] = value
 }
 
@@ -424,30 +405,8 @@ onMounted(async () => {
   margin-top: 0;
 }
 
-.detected-list {
-  margin: 12px 0;
-}
-
-.detected-row {
-  display: flex;
-  gap: 12px;
-  padding: 4px 0;
-  font-size: 14px;
-}
-
-.detected-row dt {
-  flex: 0 0 180px;
-  color: var(--editorColor50);
-}
-
-.detected-row dd {
-  margin: 0;
-  flex: 1;
-  word-break: break-all;
-}
-
-.detected-row dd.unset {
-  color: var(--editorColor50);
+.config-block {
+  margin: 32px 0 0;
 }
 
 .config-path {

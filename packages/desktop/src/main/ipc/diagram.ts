@@ -1,8 +1,10 @@
 import { ipcMain, net } from 'electron'
 import log from 'electron-log'
-import type { PlantumlFetchResult } from '@shared/types/ipc'
+import type { DiagramDetection, PlantumlFetchResult } from '@shared/types/ipc'
 import { buildPlantumlUrl, type PlantumlFormat } from './plantumlUrl'
 import { fetchPlantumlImage } from './plantumlFetch'
+import { detectPlantuml } from './plantuml'
+import { graphvizDotPath, resolveDotBinary } from './graphviz'
 
 // These handlers are registered before preferences exist, so the server the
 // fetch is allowed to reach is wired in once they do.
@@ -13,6 +15,12 @@ export const setPlantumlServerSource = (source: () => string): void => {
 }
 
 export const registerDiagramHandlers = (): void => {
+  // 设置页「图片 → 图表渲染」的探测结果：回填当前会用的 dot / jar / Java 路径。
+  ipcMain.handle('mt::diagram::detect', async(): Promise<DiagramDetection> => ({
+    graphviz: { dot: (await resolveDotBinary(graphvizDotPath())) ?? '' },
+    plantuml: await detectPlantuml()
+  }))
+
   ipcMain.handle(
     'mt::diagram::fetch-plantuml',
     async(

@@ -36,6 +36,12 @@
     >
       {{ notes }}
     </div>
+    <div
+      v-if="errorNotes"
+      class="notes error-message"
+    >
+      {{ errorNotes }}
+    </div>
   </section>
 </template>
 
@@ -52,18 +58,24 @@ interface TextBoxProps extends PrefControlBaseProps {
   emitTime?: number
   regexValidator?: RegExp
   errorMessage?: string
+  errorNotes?: string
 }
 
 const props = withDefaults(defineProps<TextBoxProps>(), {
   description: '',
   notes: '',
   errorMessage: '',
+  errorNotes: '',
   more: '',
   disable: false,
   defaultValue: '',
   emitTime: 800,
   regexValidator: () => /(.*?)/
 })
+
+const emit = defineEmits<{
+  (event: 'userInput', value: string): void
+}>()
 
 let inputTimer: ReturnType<typeof setTimeout> | null = null
 const inputText = ref(props.input)
@@ -85,6 +97,7 @@ const handleMoreClick = () => {
 }
 
 const handleInput = (value: string) => {
+  emit('userInput', value)
   const result = props.regexValidator.test(value)
   invalidInput.value = !result
 

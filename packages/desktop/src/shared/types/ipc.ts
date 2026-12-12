@@ -103,6 +103,24 @@ export interface OpenDialogRequest {
 export type PlantumlFetchResult =
   { ok: true; mime: string; data: Uint8Array } | { ok: false; error: string }
 
+/**
+ * What the diagram renderers resolved to on this machine. The Image preferences
+ * page fills its empty path inputs with these values; empty strings mean
+ * "nothing usable found", in which case Graphviz falls back to the bundled WASM
+ * renderer and PlantUML to the public render server.
+ */
+export interface DiagramDetection {
+  graphviz: { dot: string }
+  plantuml: {
+    ok: boolean
+    jar: string
+    java: string
+    javaMajor: number
+    /** Why local rendering is unavailable; empty when `ok`. */
+    error: string
+  }
+}
+
 // =================================================================
 // Invoke channels (renderer → main, returns Promise<T>)
 // =================================================================
@@ -326,6 +344,7 @@ export interface IpcInvokeChannels {
     args: [type: string, code: string, opts?: { format?: 'svg' | 'png' }]
     ret: ExternalDiagramResult
   }
+  'mt::diagram::detect': { args: []; ret: DiagramDetection }
   'mt::dialog::show-save': { args: [request: SaveDialogRequest]; ret: string | null }
   'mt::dialog::show-open': { args: [request: OpenDialogRequest]; ret: string | null }
   'mt::fonts::list': { args: []; ret: string[] }

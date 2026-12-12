@@ -430,18 +430,6 @@ export interface Md2rConfigSummary {
   issues: Md2rConfigIssue[]
 }
 
-/** 只读环境探测结果（跟随系统变量 / PATH / 内置默认，面板展示用，不可编辑）。 */
-export interface Md2rDetectedEnv {
-  /** 系统 HADOOP_HOME（未设为空串）；原生层 bin 固定与之同目录。 */
-  hadoopHome: string
-  /** 系统 MAVEN_HOME（未设为空串）；面板 maven.MAVEN_HOME 优先于它。 */
-  mavenHome: string
-  /** 自动探测到的 Graphviz dot 可执行文件（未找到为空串）。 */
-  dotPath: string
-  /** PlantUML 渲染服务地址（内置默认）。 */
-  plantumlServer: string
-}
-
 /** 读当前引擎配置（含自动探测打底，如 Python 解释器路径）。 */
 export interface Md2rGetEngineConfigResult {
   /** 配置文件的绝对路径（面板展示用，只读）。 */
@@ -450,8 +438,8 @@ export interface Md2rGetEngineConfigResult {
   config: Md2rEngineConfig
   /** 配置文件里原始落盘内容（面板编辑的起点，不含探测结果）。 */
   saved: Md2rEngineConfig
-  /** 只读环境探测：Hadoop / Graphviz dot / PlantUML。 */
-  detected: Md2rDetectedEnv
+  /** 系统探测到的机器路径（未落盘），供设置页回填空输入框。 */
+  detected: { mavenHome: string; hadoopHome: string }
   /** 落盘原文的识别结果：已加载族 / 未知键 / 废弃段（面板回显与黄条）。 */
   summary: Md2rConfigSummary
 }

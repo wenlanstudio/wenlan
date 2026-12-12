@@ -50,10 +50,13 @@ import type {
 } from '@shared/types/mdcode2run'
 import {
   attachJob,
+  detectHadoopHome,
+  detectMavenHome,
   disposeAllEngines,
   disposeEngine,
   engineConfigPath,
   loadEngineProfile,
+  mrHadoopHome,
   mrJdkHome,
   mrMavenHome,
   reloadEngineConfigs,
@@ -65,8 +68,6 @@ import {
   unwatchAllFor,
   watchEngine
 } from '../mdcode2run/registry'
-import { resolveDotBinary } from './graphviz'
-import { DEFAULT_PLANTUML_SERVER } from '@shared/types/preferences'
 import { describeEngineConfig } from '@shared/mdcode2runConfig'
 
 /** parse 结果的序列化投影：剥离 fences（含 code 正文）、章只留围栏行号，体裁透传。 */
@@ -196,13 +197,14 @@ const runDocumentHandler = async(
     throw new Error('Invalid mdcode2run run-document request')
   }
   const { entry } = watchEngine(opts.docPath, e.sender.id)
-  // JDK / Maven 各只有一个面板来源（java.JAVA_HOME / maven.MAVEN_HOME），覆盖系统；
-  // Hadoop 走引擎侧 HADOOP_HOME。
+  // 机器三路径各只有一个面板来源（java.JAVA_HOME / maven.MAVEN_HOME / hadoop.HADOOP_HOME），
+  // 留空则由引擎回落到同名系统环境变量。
   return entry.engine.runDocument(opts.md, {
     timeoutMs: opts.timeoutMs,
     compileOnly: opts.compileOnly,
     jdkHome: mrJdkHome(),
-    mavenHome: mrMavenHome()
+    mavenHome: mrMavenHome(),
+    hadoopHome: mrHadoopHome()
   })
 }
 
@@ -358,21 +360,16 @@ const labReportHandler = (e: IpcMainInvokeEvent, opts: Md2rLabReportOpts): Md2rL
 // ── 引擎层配置（~/.wenlan/mdcode2run.json）：设置面板读写 ──────────────────
 
 /** 读：合并探测打底 + 文件覆盖（config），另带落盘原文（saved）供面板编辑。 */
-const getEngineConfigHandler = async(
+const getEngineConfigHandler = (
   _e: IpcMainInvokeEvent
-): Promise<Md2rGetEngineConfigResult> => {
+): Md2rGetEngineConfigResult => {
   const saved = loadEngineProfile()
   return {
     path: engineConfigPath(),
     config: resolveEngineConfig(),
     saved,
-    // 只读探测区：Hadoop 走系统变量、dot 走 PATH/安装目录自动探测、PlantUML 内置默认。
-    detected: {
-      hadoopHome: (process.env.HADOOP_HOME ?? '').trim(),
-      mavenHome: (process.env.MAVEN_HOME ?? '').trim(),
-      dotPath: (await resolveDotBinary('')) ?? '',
-      plantumlServer: DEFAULT_PLANTUML_SERVER
-    },
+    // 系统探测值只用于回填空输入框，未写盘前不算用户配置。
+    detected: { mavenHome: detectMavenHome(), hadoopHome: detectHadoopHome() },
     // 「我写了什么 / 引擎认了什么」：未知族、未知键、废弃段都点名，不再静默忽略。
     summary: describeEngineConfig(saved)
   }
