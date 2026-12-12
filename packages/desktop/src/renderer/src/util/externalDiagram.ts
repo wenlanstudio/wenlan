@@ -2,6 +2,7 @@ import type { IMuyaOptions } from '@muyajs/core'
 import type { NormalizedSvg } from './svgFence'
 import { normalizeSvgSize, PREVIEW_DOMPURIFY_CONFIG } from '@muyajs/core'
 import { renderGraphvizWithExe } from './graphvizRender'
+import { renderPlantumlLocally } from './plantumlRender'
 import { sanitize } from './dompurify'
 import { normalizeSvgFence } from './svgFence'
 
@@ -112,12 +113,14 @@ export const clearExternalDiagramCache = (): void => {
 /**
  * Out-of-process diagram rendering, shared by every Muya instance through
  * `buildMuyaViewOptions`. Matplotlib runs the document's Python; Graphviz
- * prefers the installed `dot.exe` over the bundled WASM compiler; an `svg`
- * fence is validated here and injected as vector markup (2026-11-29 拍板：
- * 视图里一切矢量，栅格化只在导出边界).
+ * prefers the installed `dot.exe` over the bundled WASM compiler; PlantUML
+ * prefers the local jar over the public render server; an `svg` fence is
+ * validated here and injected as vector markup (2026-11-29 拍板：视图里一切
+ * 矢量，栅格化只在导出边界).
  *
- * A Graphviz failure throws on purpose: muya catches it and draws the same
- * diagram with WASM, so a machine without Graphviz never shows an error card.
+ * A Graphviz or PlantUML failure throws on purpose: muya catches it and draws
+ * the same diagram with the fallback engine (WASM / public server), so a
+ * machine without the tool never shows an error card.
  */
 export const renderExternalDiagram: NonNullable<IMuyaOptions['renderExternalDiagram']> = async(
   type,
@@ -155,6 +158,22 @@ export const renderExternalDiagram: NonNullable<IMuyaOptions['renderExternalDiag
     // Export and the media viewer use this to tell a dot.exe bitmap apart from
     // the WASM `<svg>` that takes its place on machines without Graphviz.
     img.dataset.graphvizEngine = 'exe'
+    target.appendChild(img)
+    return
+  }
+
+  if (type === 'plantuml') {
+    // The local jar draws it (SVG for the preview, vector like dot.exe's).
+    // Throwing here is deliberate: muya catches it and draws the same diagram
+    // through the public server, marking the block as a remote fallback.
+    const result = await renderPlantumlLocally(code, 'svg')
+    if (!result.ok) throw new Error(result.error)
+
+    target.innerHTML = ''
+    const img = document.createElement('img')
+    img.src = result.dataUrl
+    img.alt = type
+    img.dataset.plantumlEngine = 'local'
     target.appendChild(img)
     return
   }

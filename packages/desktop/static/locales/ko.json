@@ -441,7 +441,6 @@
         "isHtmlEnabled": "HTML 렌더링 활성화",
         "softNewlineAsSpace": "소프트 줄바꿈을 공백으로 처리",
         "sequenceTheme": "시퀀스 다이어그램 테마",
-        "plantumlServer": "PlantUML 서버 URL",
         "theme": "Wenlan에서 사용할 테마 선택",
         "followSystemTheme": "시스템 테마 따르기",
         "lightModeTheme": "시스템이 라이트 모드일 때 사용할 테마",
@@ -456,7 +455,9 @@
         "fileSortOrder": "열린 폴더의 파일 정렬 순서: 오름차순 또는 내림차순",
         "openedFilesInSidebar": "사이드바에 열린 파일을 표시할지 여부",
         "showPandocConvert": "Pandoc 변환 메뉴를 표시합니다. Pandoc이 설치되어 있어야 합니다.",
-        "graphvizDotPath": "Graphviz dot executable path"
+        "graphvizDotPath": "Graphviz dot executable path",
+        "plantumlJarPath": "로컬 렌더링에 사용하는 PlantUML jar",
+        "plantumlJavaPath": "PlantUML jar를 실행하는 Java 실행 파일"
       }
     },
     "categories": {
@@ -492,11 +493,11 @@
         "requiresRestart": "재시작 필요",
         "hideScrollbars": "스크롤바 숨기기",
         "interfaceMode": {
-          "title": "인터페이스 모드",
-          "notes": "일반: 메뉴 모음을 항상 표시하고 콘텐츠는 제목 표시줄 아래에서 시작. 기크: 콘텐츠를 끝까지 표시하고 메뉴는 숨기며 설정은 사이드바 기어로.",
-          "normal": "일반",
-          "geek": "기크",
-          "geekMenuHint": "극적 모드에서는 메뉴 표시줄이 숨겨집니다: Alt를 누르거나 왼쪽 위의 「文」을 마우스 오른쪽 버튼으로 클릭하면 표시되며, Ctrl+Shift+P로 명령 팔레트를 엽니다.",
+          "title": "인터페이스 보기",
+          "notes": "일반 보기: 메뉴 모음을 항상 표시하고 콘텐츠는 제목 표시줄 아래에서 시작. 기크 보기: 콘텐츠를 끝까지 표시하고 메뉴는 숨기며 설정은 사이드바 기어로.",
+          "normal": "일반 보기",
+          "geek": "기크 보기",
+          "geekMenuHint": "기크 보기에서는 메뉴 표시줄이 숨겨집니다: Alt를 누르거나 왼쪽 위의 「文」을 마우스 오른쪽 버튼으로 클릭하면 표시되며, Ctrl+Shift+P로 명령 팔레트를 엽니다.",
           "geekGear": "설정"
         },
         "menuBar": {
@@ -689,7 +690,36 @@
         "neverDetected": "감지된 적 없음",
         "neverSuccessful": "성공한 적 없음"
       },
-      "defaultBehavior": "이미지를 Wenlan에 붙여넣거나 드래그한 후의 기본 동작"
+      "defaultBehavior": "이미지를 Wenlan에 붙여넣거나 드래그한 후의 기본 동작",
+      "diagrams": {
+        "title": "다이어그램 렌더링",
+        "notes": "Graphviz와 PlantUML은 이 컴퓨터에 설치된 도구로 그립니다. 도구가 없을 때만 대체 수단으로 전환합니다.",
+        "graphviz": {
+          "title": "Graphviz dot 실행 파일",
+          "placeholder": "비워 두면 자동 감지"
+        },
+        "plantumlJar": {
+          "title": "PlantUML jar",
+          "placeholder": "비워 두면 자동 감지"
+        },
+        "plantumlJava": {
+          "title": "PlantUML 실행용 Java(11 이상)",
+          "placeholder": "비워 두면 자동 감지"
+        },
+        "status": {
+          "graphviz": "Graphviz 엔진",
+          "plantuml": "PlantUML 엔진",
+          "wasm": "내장 JS 엔진",
+          "remote": "공개 서비스"
+        },
+        "hint": {
+          "graphvizLocal": "설치된 Graphviz로 그리고 있습니다.",
+          "graphvizFallback": "Graphviz를 찾지 못해 내장 JS 엔진으로 그리고 있습니다. 글꼴, 플러그인, 레이아웃이 설치된 Graphviz와 다를 수 있습니다. Graphviz를 설치하거나 위에서 경로를 지정하세요.",
+          "plantumlLocal": "로컬 PlantUML jar로 그리고 있으며, 다이어그램 소스는 이 컴퓨터를 벗어나지 않습니다.",
+          "plantumlFallback": "로컬 PlantUML을 사용할 수 없어 다이어그램을 공개 서비스 plantuml.com으로 보내 그립니다. 네트워크 연결이 필요하고 다이어그램 소스가 제3자에게 전달됩니다. 로컬 jar를 설정하면 오프라인에서 그릴 수 있습니다."
+        },
+        "redetect": "다시 감지"
+      }
     },
     "markdown": {
       "title": "마크다운",
@@ -720,14 +750,6 @@
         },
         "drawioServer": {
           "title": "DrawIO 임베드 서버 URL"
-        },
-        "matplotlib": {
-          "enabled": {
-            "title": "Matplotlib 다이어그램 사용 (로컬 Python으로 코드 실행)"
-          },
-          "pythonPath": {
-            "title": "Python 실행 파일 경로"
-          }
         }
       },
       "misc": {
@@ -1372,16 +1394,10 @@
       "mavenHomePlaceholder": "예: D:/Program Files/apache-maven-3.9.9",
       "pythonPath": "Python 인터프리터",
       "pythonPathNotes": "비우면 시스템 PATH의 python을 사용합니다.",
-      "pythonPathPlaceholder": "비우면 자동 감지"
-    },
-    "detected": {
-      "title": "환경 감지 (읽기 전용)",
-      "notes": "환경 변수 / PATH에서 자동으로 감지됩니다. 시스템 변수를 변경하면 업데이트됩니다.",
-      "hadoopHome": "Hadoop 디렉터리 (HADOOP_HOME)",
-      "mavenHome": "Maven 디렉터리(MAVEN_HOME)",
-      "dotPath": "Graphviz dot",
-      "plantumlServer": "PlantUML 서버",
-      "unset": "감지되지 않음"
+      "pythonPathPlaceholder": "비우면 자동 감지",
+      "hadoopHome": "Hadoop 홈",
+      "hadoopHomeNotes": "비워 두면 시스템 환경 변수 HADOOP_HOME을 사용합니다.",
+      "hadoopHomePlaceholder": "예: D:/hadoop/hadoop-3.1.3"
     }
   },
   "ai": {
@@ -1426,7 +1442,19 @@
     "noAgent": "외부 AI 에이전트를 찾을 수 없습니다",
     "taskFailed": "작업 파일을 쓰지 못했습니다",
     "launchFailed": "AI를 시작하지 못했습니다",
-    "generateSpec": "AI 사양 파일 생성 (AGENTS.md / CLAUDE.md)"
+    "generateSpec": "AI 사양 파일 생성 (AGENTS.md / CLAUDE.md)",
+    "bubbleThinking": "생각 중…",
+    "bubbleContextTip": "선택한 텍스트를 반영해 답변을 개선합니다",
+    "bubbleSuggesting": "후속 질문 제안 중…",
+    "bubbleContinuePlaceholder": "추가 질문하기…",
+    "bubbleFollowupDetail": "조금 더 자세히 설명해 줄래요?",
+    "bubbleFollowupExample": "예시를 들어 줄래요?",
+    "bubbleFollowupDiff": "비슷한 개념과 어떻게 다른가요?",
+    "bubbleSpeak": "읽어주기",
+    "bubbleStopSpeak": "읽기 중지",
+    "bubbleRegenerate": "다시 생성",
+    "copiedAnswer": "답변을 클립보드에 복사했습니다",
+    "bubbleDragTip": "제목 표시줄을 끌어 이동"
   },
   "aiPref": {
     "chatTitle": "앱 내 AI 채팅",

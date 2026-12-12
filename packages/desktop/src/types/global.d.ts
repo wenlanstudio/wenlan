@@ -11,6 +11,7 @@ import type {
   BootInfo,
   PlantumlFetchResult,
   ExternalDiagramResult,
+  DiagramDetection,
   OpenDialogRequest,
   SaveDialogRequest
 } from '@shared/types/ipc'
@@ -186,6 +187,8 @@ declare global {
       code: string,
       opts?: { format?: 'svg' | 'png' }
     ): Promise<ExternalDiagramResult>
+    /** Which local renderers main would use (Image → Diagram rendering status). */
+    detect(): Promise<DiagramDetection>
   }
 
   interface FileUtilsAPI {

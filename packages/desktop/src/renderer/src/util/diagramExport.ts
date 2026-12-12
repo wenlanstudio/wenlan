@@ -1,5 +1,6 @@
 import { exportDrawio, renderDiagramForExport } from '@muyajs/core'
 import { renderGraphvizWithExe } from './graphvizRender'
+import { renderPlantuml } from './plantumlRender'
 import { normalizeSvgFence, rasterizeSvgFence } from './svgFence'
 
 export type ExportFormat = 'svg' | 'png'
@@ -49,13 +50,6 @@ const INLINED_PROPERTIES = [
   'text-anchor'
 ]
 const MAX_STYLED_ELEMENTS = 5000
-
-const PLANTUML_SRC = /^(https?:\/\/.+?)\/(?:svg|png|txt)\/([A-Za-z0-9_-]+)$/
-
-export const splitPlantumlSrc = (src: string): { server: string; encoded: string } | null => {
-  const match = PLANTUML_SRC.exec(src)
-  return match ? { server: match[1], encoded: match[2] } : null
-}
 
 const inlineComputedStyles = (live: Element, clone: Element): void => {
   const liveNodes = [live, ...live.querySelectorAll('*')]
@@ -154,16 +148,6 @@ const loadImage = (src: string): Promise<HTMLImageElement> =>
 const loadSvgImage = (markup: string): Promise<HTMLImageElement> =>
   loadImage(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(markup)}`)
 
-// `String.fromCharCode` takes a spread, and a multi-megabyte PNG would blow
-// the call stack — feed it the bytes in slices.
-const bytesToBase64 = (bytes: Uint8Array): string => {
-  let binary = ''
-  for (let i = 0; i < bytes.length; i += 0x8000) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
-  }
-  return btoa(binary)
-}
-
 const rasterize = async(svg: SerializedSvg, background: string): Promise<Uint8Array> => {
   const scale = Math.min(PNG_SCALE, Math.sqrt(MAX_PIXELS / (svg.width * svg.height)))
   const image = await loadSvgImage(svg.markup)
@@ -223,14 +207,15 @@ const renderForExport = async(source: DiagramSource, options: SerializeOptions):
 }
 
 const exportPlantuml = async(source: DiagramSource, format: ExportFormat): Promise<ExportedImage> => {
-  const img = source.preview.querySelector('img')
-  const parts = img?.src ? splitPlantumlSrc(img.src) : null
-  if (!parts) throw new Error('The PlantUML diagram has no render URL')
-
-  const result = await window.diagram.fetchPlantuml(parts.server, parts.encoded, format)
+  // Local jar first, public server second — the same decision the preview made,
+  // re-run here so an export never depends on which engine happened to draw the
+  // block that is on screen right now.
+  const result = await renderPlantuml(source.code, format)
   if (!result.ok) throw new Error(result.error)
 
-  return { data: result.data, mime: result.mime, extension: format }
+  const decoded = decodeDataUrl(result.dataUrl)
+  if (!decoded) throw new Error('The PlantUML diagram could not be decoded')
+  return { data: decoded.data, mime: decoded.mime, extension: format }
 }
 
 const decodeDataUrl = (src: string): { mime: string; data: Uint8Array } | null => {
@@ -363,9 +348,9 @@ const rasterizeToPngDataUrl = (image: HTMLImageElement): string => {
  * size — the text-export counterpart of `exportDiagram`, which works from a
  * live preview instead of a fence's source.
  *
- * Throws when the diagram cannot be drawn (matplotlib disabled, no Python, no
- * PlantUML server); the caller falls back to exporting the fence as the code
- * block it always exported as.
+ * Throws when the diagram cannot be drawn (no Python, no PlantUML jar and no
+ * reachable render server); the caller falls back to exporting the fence as
+ * the code block it always exported as.
  */
 export const renderDiagramCodeToPngDataUrl = async(
   type: string,
@@ -400,6 +385,15 @@ export const renderDiagramCodeToPngDataUrl = async(
     if (exe.ok) return rasterizeToPngDataUrl(await loadImage(exe.dataUrl))
   }
 
+  if (type === 'plantuml') {
+    // Local jar first, public server second: both hand back a finished PNG, so
+    // pandoc embeds it as is (renderDiagramForExport has no external callback
+    // injected, and the server path would only give an `<img>` to re-fetch).
+    const result = await renderPlantuml(code, 'png')
+    if (!result.ok) throw new Error(result.error)
+    return result.dataUrl
+  }
+
   const host = document.createElement('figure')
   host.className = 'mu-diagram-block'
   host.setAttribute('aria-hidden', 'true')
@@ -421,18 +415,6 @@ export const renderDiagramCodeToPngDataUrl = async(
       sequenceTheme: themes.sequenceTheme,
       drawioServer: themes.drawioServer
     })
-
-    if (type === 'plantuml') {
-      // The server drew it, not the browser: the render is an `<img>` pointing
-      // at the (server, encoded) pair, and the same diagram is fetched as PNG.
-      const img = target.querySelector('img')
-      const parts = img?.src ? splitPlantumlSrc(img.src) : null
-      if (!parts) throw new Error('The PlantUML diagram has no render URL')
-
-      const result = await window.diagram.fetchPlantuml(parts.server, parts.encoded, 'png')
-      if (!result.ok) throw new Error(result.error)
-      return `data:${result.mime};base64,${bytesToBase64(result.data)}`
-    }
 
     const svg = target.querySelector('svg')
     if (svg) {

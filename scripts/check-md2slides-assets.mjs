@@ -13,6 +13,7 @@
  *
  * 用法：node scripts/check-md2slides-assets.mjs
  */
+import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
@@ -24,6 +25,11 @@ const vendorLayoutCore = resolve(
   here, '..', 'packages', 'desktop', 'src', 'renderer', 'src', 'vendor', 'md2slides', 'layout-core.js'
 )
 const require = createRequire(import.meta.url)
+// Keep in sync with packages/md2slides/tools/fetch-plantuml.js: packaging must
+// carry the checksummed Apache-2.0 build, never the old GPL jar or a partial
+// download.
+const plantumlJar = resolve(here, '..', 'packages', 'desktop', 'resources', 'plantuml.jar')
+const plantumlSha256 = '51a3fc02ed22d04773d08d6439a17abc15b3b3f7fc3a2678f9d183562a273f4a'
 
 // main 进程真正会 require / 服务出去的东西，缺一不可。
 const REQUIRED_FILES = [
@@ -80,6 +86,21 @@ try {
   problems.push(`assets.json 读不了/不是合法 JSON：${error instanceof Error ? error.message : String(error)}`)
 }
 
+// PlantUML jar 与 md2slides 资产走同一个 extraResources 入口：缺件同样是
+// 静默残包（装得上、画 plantuml 就退回公有服务）。
+if (!existsSync(plantumlJar) || !statSync(plantumlJar).isFile()) {
+  problems.push(
+    '缺打包资源 resources/plantuml.jar（先跑 pnpm --filter @wenlanstudio/md2slides fetch:plantuml，再跑 sync-md2slides.mjs）'
+  )
+} else {
+  const got = createHash('sha256').update(readFileSync(plantumlJar)).digest('hex')
+  if (got !== plantumlSha256) {
+    problems.push(
+      `resources/plantuml.jar 校验不符（期望 Apache-2.0 构建 ${plantumlSha256.slice(0, 12)}…，实际 ${got.slice(0, 12)}…）`
+    )
+  }
+}
+
 if (!problems.length) {
   const deckHtml = readFileSync(at('deck.html'), 'utf-8')
   if (!deckHtml.includes('/exec-present.js')) {
@@ -122,5 +143,6 @@ if (problems.length) {
 
 console.log(
   `✓ md2slides 资产包完整（${REQUIRED_FILES.length} 个关键文件 + ` +
-    `${REQUIRED_NON_EMPTY_DIRS.length} 个目录 + 图表运行时清单 + 2 个 CJS 入口形状）→ ${assetsDir}`
+    `${REQUIRED_NON_EMPTY_DIRS.length} 个目录 + 图表运行时清单 + 2 个 CJS 入口形状）→ ${assetsDir}` +
+    '；PlantUML jar 校验通过（Apache-2.0）'
 )

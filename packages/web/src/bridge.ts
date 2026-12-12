@@ -576,7 +576,14 @@ const electron = fallback({
     send: () => undefined,
   }),
   teachingWorkspace: fallback({}),
-  diagram: fallback({}),
+  diagram: fallback({
+    // 浏览器版没有主进程：本机渲染器一律不可用，图表走各自的兜底
+    // （Graphviz → viz WASM；PlantUML → 公有服务），状态行如实显示。
+    detect: async() => ({
+      graphviz: { dot: '' },
+      plantuml: { ok: false, jar: '', java: '', javaMajor: 0, error: '' }
+    })
+  }),
 })
 
 const globals: Record<string, unknown> = {

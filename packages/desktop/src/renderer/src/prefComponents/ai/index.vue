@@ -2,7 +2,7 @@
   <div class="pref-ai">
     <h4>{{ t('aiPref.title') }}</h4>
 
-    <!-- 站内问答（§4.5 v0.5）：非秘密配置写偏好，key 走 main 的 keytar。
+    <!-- 站内问答：非秘密配置写偏好，key 走 main 的 keytar。
          data-pref-anchor：站内问答的 ⚙ 直达本条目（设置页锚点机制）。 -->
     <compound
       :notes="t('aiPref.chatHint')"
@@ -14,67 +14,71 @@
         </h6>
       </template>
       <template #children>
-        <div class="pref-ai-row">
-          <span class="pref-ai-label">{{ t('aiPref.chatEnabled') }}</span>
-          <el-switch
-            :model-value="Boolean(preferences.aiProvider.enabled)"
-            size="small"
-            @change="onChatEnabledChange"
-          />
-        </div>
-        <div class="pref-ai-row">
-          <el-input
-            :model-value="preferences.aiProvider.baseURL"
-            size="small"
-            :placeholder="t('aiPref.baseURL')"
-            @change="(v: string) => onProviderChange('baseURL', v)"
-          />
-        </div>
+        <bool
+          :description="t('aiPref.chatEnabled')"
+          :bool="Boolean(preferences.aiProvider.enabled)"
+          :on-change="onChatEnabledChange"
+        />
+        <text-box
+          :description="t('aiPref.baseURL')"
+          :input="preferences.aiProvider.baseURL"
+          :on-change="(value: string) => onProviderChange('baseURL', value)"
+        />
         <!-- data-pref-anchor：右栏模型芯片直达本行（换模型的第一落点）。 -->
-        <div
-          class="pref-ai-row"
+        <text-box
+          :description="t('aiPref.model')"
+          :input="preferences.aiProvider.model"
+          :on-change="(value: string) => onProviderChange('model', value)"
           data-pref-anchor="ai-model"
-        >
-          <el-input
-            :model-value="preferences.aiProvider.model"
-            size="small"
-            :placeholder="t('aiPref.model')"
-            @change="(v: string) => onProviderChange('model', v)"
-          />
-        </div>
-        <div class="pref-ai-row">
-          <el-input
-            v-model="apiKeyInput"
-            size="small"
-            type="password"
-            show-password
-            :placeholder="t('aiPref.apiKeyPlaceholder')"
-          />
-          <el-button
-            size="small"
-            :disabled="!apiKeyInput.trim()"
-            @click="onSaveKey"
+        />
+        <!-- 密钥存系统钥匙串：输入框与保存按钮同一行，沿用 text-box 的行样式 -->
+        <section class="pref-text-box-item">
+          <div class="description">
+            <span>{{ t('aiPref.apiKey') }}:</span>
+          </div>
+          <div class="pref-ai-inline">
+            <el-input
+              v-model="apiKeyInput"
+              class="input"
+              type="password"
+              show-password
+              :placeholder="t('aiPref.apiKeyPlaceholder')"
+            />
+            <el-button
+              :disabled="!apiKeyInput.trim()"
+              @click="onSaveKey"
+            >
+              {{ t('aiPref.saveKey') }}
+            </el-button>
+          </div>
+          <div class="notes">
+            {{ hasKey ? t('aiPref.keyConfigured') : t('aiPref.keyMissing') }}
+          </div>
+        </section>
+        <section class="pref-text-box-item">
+          <div class="description">
+            <span>{{ t('aiPref.testConnection') }}:</span>
+          </div>
+          <div class="pref-ai-inline">
+            <el-button
+              :loading="testing"
+              :disabled="!preferences.aiProvider.enabled || !hasKey"
+              @click="onTest"
+            >
+              {{ t('aiPref.testConnection') }}
+            </el-button>
+            <span
+              v-if="testMessage"
+              class="notes"
+            >{{ testMessage }}</span>
+          </div>
+          <div
+            v-if="!preferences.aiProvider.enabled || !hasKey"
+            class="notes"
           >
-            {{ t('aiPref.saveKey') }}
-          </el-button>
-        </div>
-        <div class="pref-ai-row">
-          <span class="pref-ai-dim">{{ hasKey ? t('aiPref.keyConfigured') : t('aiPref.keyMissing') }}</span>
-          <el-button
-            size="small"
-            :loading="testing"
-            :disabled="!preferences.aiProvider.enabled || !hasKey"
-            @click="onTest"
-          >
-            {{ t('aiPref.testConnection') }}
-          </el-button>
-        </div>
-        <p
-          v-if="testMessage"
-          class="pref-ai-hint"
-        >
-          {{ testMessage }}
-        </p>
+            {{ t('aiPref.disabledHint') }}
+          </div>
+        </section>
       </template>
     </compound>
 
@@ -85,50 +89,27 @@
         </h6>
       </template>
       <template #children>
-        <div class="pref-ai-row">
-          <el-select
-            :model-value="preferences.defaultAgentId"
-            size="small"
-            @change="onDefaultChange"
-          >
-            <el-option
-              v-for="agent in preferences.externalAgents"
-              :key="agent.id"
-              :label="agent.label || agent.id"
-              :value="agent.id"
-            >
-              <span>{{ agent.label || agent.id }}</span>
-              <span
-                v-if="!isAvailable(agent.id)"
-                class="pref-ai-dim"
-              >
-                · {{ t('aiPref.source.none') }}
-              </span>
-            </el-option>
-          </el-select>
-          <span
-            v-if="fallbackId"
-            class="pref-ai-dim"
-          >
-            {{ t('aiPref.fallback') }}: {{ fallbackId }}
-          </span>
-        </div>
+        <cur-select
+          :value="preferences.defaultAgentId"
+          :options="agentOptions"
+          :notes="fallbackNote"
+          :on-change="onDefaultChange"
+        />
       </template>
     </compound>
 
     <compound :notes="t('aiPref.autoSpecHint')">
-      <!-- 开关与标题同行、右端对齐（原在 children 行左侧，观感不平衡）。 -->
       <template #head>
-        <div class="pref-ai-head-row">
-          <h6 class="title">
-            {{ t('aiPref.autoSpec') }}
-          </h6>
-          <el-switch
-            :model-value="Boolean(preferences.aiAutoSpec)"
-            size="small"
-            @change="onAutoSpecChange"
-          />
-        </div>
+        <h6 class="title">
+          {{ t('aiPref.autoSpec') }}
+        </h6>
+      </template>
+      <template #children>
+        <bool
+          :description="t('aiPref.autoSpec')"
+          :bool="Boolean(preferences.aiAutoSpec)"
+          :on-change="onAutoSpecChange"
+        />
       </template>
     </compound>
 
@@ -144,70 +125,64 @@
           :key="agent.id"
           class="pref-ai-card"
         >
-          <div class="pref-ai-card-head">
-            <span class="pref-ai-index">{{ index + 1 }}</span>
-            <el-input
-              v-model="agent.label"
-              size="small"
-              :placeholder="t('aiPref.name')"
-              @change="persistAgents"
-            />
-            <el-switch
-              v-model="agent.enabled"
-              size="small"
-              :active-text="t('aiPref.enabled')"
-              @change="persistAgents"
-            />
+          <text-box
+            :description="t('aiPref.name')"
+            :input="agent.label"
+            :on-change="(value: string) => onLabelChange(agent, value)"
+          />
+          <bool
+            :description="t('aiPref.enabled')"
+            :bool="agent.enabled"
+            :on-change="(value: boolean) => onEnabledChange(agent, value)"
+          />
+          <section class="pref-text-box-item">
+            <div class="description">
+              <span>{{ t('aiPref.commandPlaceholder') }}:</span>
+            </div>
+            <div class="pref-ai-inline">
+              <el-input
+                :model-value="agent.command"
+                class="input"
+                @change="(value: string) => onCommandChange(agent, value)"
+              />
+              <el-button @click="browseCommand(agent)">
+                {{ t('aiPref.browse') }}
+              </el-button>
+            </div>
+            <div
+              v-if="statusText(agent.id)"
+              class="notes"
+            >
+              {{ statusText(agent.id) }}
+            </div>
+          </section>
+          <text-box
+            :description="t('aiPref.argsPlaceholder', { dir: '{dir}' })"
+            :input="agent.args.join(', ')"
+            :on-change="(value: string) => onArgsChange(agent, value)"
+          />
+          <div class="pref-ai-card-foot">
             <el-button
               link
-              size="small"
               type="danger"
-              :title="t('aiPref.remove')"
               @click="removeAgent(index)"
             >
-              ✕
+              {{ t('aiPref.remove') }}
             </el-button>
-          </div>
-          <div class="pref-ai-row">
-            <el-input
-              v-model="agent.command"
-              size="small"
-              :placeholder="t('aiPref.commandPlaceholder')"
-              @change="persistAgents"
-            />
-            <el-button
-              size="small"
-              @click="browseCommand(agent)"
-            >
-              {{ t('aiPref.browse') }}
-            </el-button>
-          </div>
-          <div class="pref-ai-row">
-            <el-input
-              :model-value="agent.args.join(', ')"
-              size="small"
-              :placeholder="t('aiPref.argsPlaceholder')"
-              @change="(value: string) => onArgsChange(agent, value)"
-            />
-            <span class="pref-ai-status">{{ statusText(agent.id) }}</span>
           </div>
         </div>
-        <el-button
-          size="small"
-          @click="addAgent"
-        >
-          {{ t('aiPref.add') }}
-        </el-button>
-        <el-button
-          size="small"
-          @click="resetAgents"
-        >
-          {{ t('aiPref.resetDefault') }}
-        </el-button>
+        <div class="pref-ai-actions">
+          <el-button @click="addAgent">
+            {{ t('aiPref.add') }}
+          </el-button>
+          <el-button @click="resetAgents">
+            {{ t('aiPref.resetDefault') }}
+          </el-button>
+        </div>
       </template>
     </compound>
 
-    <p class="pref-ai-hint">
+    <p class="notes">
       {{ t('aiPref.dshHint') }}
     </p>
   </div>
@@ -218,6 +193,9 @@ import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import Compound from '../common/compound/index.vue'
+import Bool from '../common/bool/index.vue'
+import CurSelect from '../common/select/index.vue'
+import TextBox from '../common/textBox/index.vue'
 import { usePreferencesStore } from '@/store/preferences'
 import { DEFAULT_AGENTS, DEFAULT_AI_PROVIDER, type ExternalAgent, type ExternalAgentDetection } from '@shared/types/ai'
 
@@ -290,6 +268,20 @@ const fallbackId = computed<string>(() => {
   return first?.id || ''
 })
 
+/** 探测不到的 agent 在选项里直接标出来，省得选完才发现用不了。 */
+const agentOptions = computed(() =>
+  preferences.externalAgents.map(agent => ({
+    label: isAvailable(agent.id)
+      ? (agent.label || agent.id)
+      : `${agent.label || agent.id} · ${t('aiPref.source.none')}`,
+    value: agent.id
+  }))
+)
+
+const fallbackNote = computed(() =>
+  fallbackId.value ? `${t('aiPref.fallback')}: ${fallbackId.value}` : ''
+)
+
 const statusText = (id: string): string => {
   const detection = detectionOf(id)
   if (!detection) return ''
@@ -303,12 +295,27 @@ const persistAgents = (): void => {
   })
 }
 
-const onDefaultChange = (id: string): void => {
-  preferences.SET_SINGLE_PREFERENCE({ type: 'defaultAgentId', value: id })
+const onDefaultChange = (value: string | number | boolean): void => {
+  preferences.SET_SINGLE_PREFERENCE({ type: 'defaultAgentId', value: String(value) })
 }
 
 const onAutoSpecChange = (value: boolean): void => {
   preferences.SET_SINGLE_PREFERENCE({ type: 'aiAutoSpec', value })
+}
+
+const onLabelChange = (agent: ExternalAgent, value: string): void => {
+  agent.label = value
+  persistAgents()
+}
+
+const onEnabledChange = (agent: ExternalAgent, value: boolean): void => {
+  agent.enabled = Boolean(value)
+  persistAgents()
+}
+
+const onCommandChange = (agent: ExternalAgent, value: string): void => {
+  agent.command = value
+  persistAgents()
 }
 
 const onArgsChange = (agent: ExternalAgent, value: string): void => {
@@ -368,66 +375,35 @@ onMounted(() => {
 </script>
 
 <style scoped>
-/* 自动生成 AI 规范：标题在左、开关在右同一行（原开关在 children 行左侧，
-   与标题错开、显得空）。把 h6.title 原本的 padding-bottom 挪到行容器，
-   免得 flex 居中时开关比标题文字低几像素，notes 的上方间距保持不变。 */
-.pref-ai-head-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-bottom: 6px;
-}
-
-.pref-ai-head-row .title {
-  padding-bottom: 0;
-}
-
-.pref-ai-card {
-  padding: 10px 0;
-  border-bottom: 1px solid var(--el-border-color-lighter);
-}
-
-.pref-ai-card-head,
-.pref-ai-row {
+/* 与其它设置页同构：分组用 compound，控件用共享的 bool / text-box / select。
+   这里只补共享控件没有的两样：输入框与按钮同行、agent 卡片之间的分隔。 */
+.pref-ai-inline {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 6px;
+
+  & .el-input {
+    flex: 1;
+  }
 }
 
-.pref-ai-card-head .el-input {
-  flex: 1;
+.pref-ai-card {
+  padding: 4px 0 12px;
+  border-bottom: 1px solid var(--editorColor10);
 }
 
-.pref-ai-row .el-input {
-  flex: 1;
+.pref-ai-card:last-of-type {
+  border-bottom: none;
 }
 
-.pref-ai-index {
-  width: 18px;
-  color: var(--editorColor50);
-  font-size: 12px;
+.pref-ai-card-foot {
+  display: flex;
+  justify-content: flex-end;
 }
 
-.pref-ai-label {
-  min-width: 88px;
-  color: var(--editorColor);
-  font-size: 12px;
-}
-
-.pref-ai-dim,
-.pref-ai-status,
-.pref-ai-hint {
-  color: var(--editorColor50);
-  font-size: 12px;
-}
-
-.pref-ai-status {
-  white-space: nowrap;
-}
-
-.pref-ai-hint {
-  margin-top: 16px;
-  line-height: 1.5;
+.pref-ai-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
 }
 </style>

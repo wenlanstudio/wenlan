@@ -326,7 +326,7 @@ toc: true        # 开（缺省）；false 关；2 表示子项列到 H2
 图表由**宿主**渲染成图（mermaid / echarts / svg 在浏览器页面；graphviz 走 `dot`；
 plantuml 走 Java；matplotlib 走 Python），引擎只消费结果图。**图表必须真渲染成功，
 否则构建直接报错**（不接受缺图降级）。
-PlantUML 的 jar 不进仓库（GPL 二进制），先跑 `npm run fetch:plantuml` 下载，并准备 Java 11+。
+PlantUML 用官方 Apache-2.0 构建（可随桌面版安装包分发）。jar 不进仓库，先跑 `npm run fetch:plantuml` 下载，并准备 Java 11+。
 
 手写矢量图用 `svg` 围栏，不要贴内联 `<svg>` 或写 `![](x.svg)`：
 

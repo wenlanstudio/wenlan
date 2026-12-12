@@ -441,7 +441,6 @@
         "isHtmlEnabled": "启用 HTML 渲染",
         "softNewlineAsSpace": "将软换行符视为空格",
         "sequenceTheme": "序列图主题",
-        "plantumlServer": "PlantUML 服务器 URL",
         "theme": "选择文览中使用的主题",
         "followSystemTheme": "跟随系统主题",
         "lightModeTheme": "系统处于浅色模式时使用的主题",
@@ -456,7 +455,9 @@
         "fileSortOrder": "打开文件夹中文件的排序顺序：升序或降序",
         "openedFilesInSidebar": "是否在侧边栏中显示已打开文件",
         "showPandocConvert": "显示 Pandoc 转换菜单。需要先安装 Pandoc。",
-        "graphvizDotPath": "Graphviz dot 可执行文件路径"
+        "graphvizDotPath": "Graphviz dot 可执行文件路径",
+        "plantumlJarPath": "本机渲染用的 PlantUML jar",
+        "plantumlJavaPath": "运行 PlantUML jar 的 Java 可执行文件"
       }
     },
     "categories": {
@@ -492,16 +493,16 @@
         "requiresRestart": "需要重启",
         "hideScrollbars": "隐藏滚动条",
         "interfaceMode": {
-          "title": "界面模式",
-          "notes": "常规：菜单栏常显，内容从标题栏下方开始。极客：内容通顶、菜单栏隐藏，设置从侧栏齿轮进入。",
-          "normal": "常规",
-          "geek": "极客",
-          "geekMenuHint": "极客模式下菜单栏收起：按 Alt 或右键左上角「文」唤出菜单，Ctrl+Shift+P 打开命令面板。",
+          "title": "界面视图",
+          "notes": "普通视图：菜单栏常显，内容从标题栏下方开始。极客视图：内容通顶、菜单栏隐藏，设置从侧栏齿轮进入。",
+          "normal": "普通视图",
+          "geek": "极客视图",
+          "geekMenuHint": "极客视图下菜单栏收起：按 Alt 或右键左上角「文」唤出菜单，Ctrl+Shift+P 打开命令面板。",
           "geekGear": "设置"
         },
         "menuBar": {
           "title": "菜单栏",
-          "notes": "仅常规模式（自定义标题栏）生效。自动隐藏：鼠标移到菜单栏区域时显示，离开后隐藏。",
+          "notes": "仅普通视图（自定义标题栏）生效。自动隐藏：鼠标移到菜单栏区域时显示，离开后隐藏。",
           "alwaysShow": "常显示",
           "autoHide": "自动隐藏"
         },
@@ -531,7 +532,7 @@
       },
       "devMode": {
         "title": "开发模式",
-        "description": "目录树显示全部文件（含代码）、恢复多标签页、代码文件默认可编辑。有已打开的代码文件标签时无法关闭。"
+        "description": "仅极客视图可用：目录树显示全部文件（含代码）、启用多标签页、代码文件默认可编辑。有已打开的代码文件标签时无法关闭。"
       },
       "sidebar": {
         "title": "侧边栏",
@@ -689,7 +690,36 @@
         "pleaseInstall": "请安装",
         "scriptPath": "脚本路径"
       },
-      "defaultBehavior": "粘贴或拖拽图片到文览后的默认行为"
+      "defaultBehavior": "粘贴或拖拽图片到文览后的默认行为",
+      "diagrams": {
+        "title": "图表渲染",
+        "notes": "Graphviz 与 PlantUML 优先用本机已安装的工具渲染，找不到时才回退。",
+        "graphviz": {
+          "title": "Graphviz dot 可执行文件",
+          "placeholder": "留空则自动探测"
+        },
+        "plantumlJar": {
+          "title": "PlantUML jar",
+          "placeholder": "留空则自动探测"
+        },
+        "plantumlJava": {
+          "title": "运行 PlantUML 的 Java（11 及以上）",
+          "placeholder": "留空则自动探测"
+        },
+        "status": {
+          "graphviz": "Graphviz 引擎",
+          "plantuml": "PlantUML 引擎",
+          "wasm": "内置 JS 引擎",
+          "remote": "公有服务"
+        },
+        "hint": {
+          "graphvizLocal": "正在使用本机安装的 Graphviz 渲染。",
+          "graphvizFallback": "未检测到 Graphviz，当前由内置 JS 引擎渲染：字体、插件与布局可能与本机 Graphviz 不一致。建议安装 Graphviz，或在上方填写其路径。",
+          "plantumlLocal": "正在使用本机 PlantUML jar 渲染，图源码不会离开这台机器。",
+          "plantumlFallback": "本机没有可用的 PlantUML，图表会发送到公有 plantuml.com 服务渲染：需要联网，且图源码会交给第三方。配置本机 jar 后可离线渲染。"
+        },
+        "redetect": "重新检测"
+      }
     },
     "markdown": {
       "title": "Markdown",
@@ -720,14 +750,6 @@
         },
         "drawioServer": {
           "title": "DrawIO 在线渲染服务地址"
-        },
-        "matplotlib": {
-          "enabled": {
-            "title": "启用 Matplotlib 图表（将以本地 Python 运行代码）"
-          },
-          "pythonPath": {
-            "title": "Python 可执行文件路径"
-          }
         }
       },
       "misc": {
@@ -1372,16 +1394,10 @@
       "mavenHomePlaceholder": "例：D:/Program Files/apache-maven-3.9.9",
       "pythonPath": "Python 解释器",
       "pythonPathNotes": "留空则使用系统 PATH 中的 Python。",
-      "pythonPathPlaceholder": "留空自动探测"
-    },
-    "detected": {
-      "title": "环境探测（只读）",
-      "notes": "由系统环境变量 / PATH 自动探测，修改系统变量后生效。",
-      "hadoopHome": "Hadoop 目录（HADOOP_HOME）",
-      "mavenHome": "Maven 目录（MAVEN_HOME）",
-      "dotPath": "Graphviz dot",
-      "plantumlServer": "PlantUML 服务",
-      "unset": "未探测到"
+      "pythonPathPlaceholder": "留空自动探测",
+      "hadoopHome": "Hadoop 目录",
+      "hadoopHomeNotes": "留空则使用系统环境变量 HADOOP_HOME。",
+      "hadoopHomePlaceholder": "例如 D:/hadoop/hadoop-3.1.3"
     }
   },
   "ai": {
@@ -1426,7 +1442,19 @@
     "noAgent": "未探测到外部 AI",
     "taskFailed": "任务文件写入失败",
     "launchFailed": "AI 启动失败",
-    "generateSpec": "生成 AI 规范文件（AGENTS.md / CLAUDE.md）"
+    "generateSpec": "生成 AI 规范文件（AGENTS.md / CLAUDE.md）",
+    "bubbleThinking": "正在思考…",
+    "bubbleContextTip": "回答时会结合选区内容来优化",
+    "bubbleSuggesting": "正在生成追问建议…",
+    "bubbleContinuePlaceholder": "继续提问…",
+    "bubbleFollowupDetail": "能再详细一点吗？",
+    "bubbleFollowupExample": "能举个例子吗？",
+    "bubbleFollowupDiff": "和相关概念有什么区别？",
+    "bubbleSpeak": "朗读",
+    "bubbleStopSpeak": "停止朗读",
+    "bubbleRegenerate": "重新生成",
+    "copiedAnswer": "回答已复制到剪贴板",
+    "bubbleDragTip": "拖动标题栏可移动浮窗"
   },
   "aiPref": {
     "chatTitle": "站内问答",

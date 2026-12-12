@@ -11,6 +11,12 @@ runs:
     # release, 22 on PR builds) and re-running setup-node would silently switch
     # the version for the electron-builder steps that follow. pack:marktext is
     # pure fs/path bundling and works on both.
+    # The desktop installer ships the pinned Apache-2.0 PlantUML jar; sync copies
+    # it into resources/ and the verify step checks its SHA-256.
+    - name: Fetch PlantUML jar
+      shell: bash
+      run: pnpm --filter @wenlanstudio/md2slides fetch:plantuml
+
     - name: Build out/marktext
       shell: bash
       run: pnpm --filter @wenlanstudio/md2slides pack:marktext

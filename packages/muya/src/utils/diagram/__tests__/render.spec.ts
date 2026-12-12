@@ -286,6 +286,59 @@ describe('renderDiagram — Graphviz exe first, WASM as backup', () => {
     });
 });
 
+describe('renderDiagram — PlantUML local first, public server as backup', () => {
+    const plantumlOptions = (
+        target: HTMLElement,
+        renderExternalDiagram?: (...args: never[]) => Promise<void>,
+    ) => ({
+        type: 'plantuml',
+        code: '@startuml\nA -> B\n@enduml',
+        target,
+        vegaTheme: '',
+        mermaidTheme: 'default',
+        plantumlServer: 'https://www.plantuml.com/plantuml',
+        sequenceTheme: 'simple',
+        drawioServer: '',
+        renderExternalDiagram,
+    });
+
+    it('uses the host renderer and never asks the server on success', async () => {
+        const target = makeTarget();
+        const external = vi.fn(async (_type: string, _code: string, host: HTMLElement) => {
+            host.innerHTML = '<img data-plantuml-engine="local" src="data:image/svg+xml;base64,AA">';
+        });
+
+        await renderDiagram(plantumlOptions(target, external) as never);
+
+        expect(external).toHaveBeenCalledWith('plantuml', '@startuml\nA -> B\n@enduml', target);
+        expect(target.querySelector('img[data-plantuml-engine="local"]')).not.toBeNull();
+        expect(target.querySelector('img[data-plantuml-engine="remote"]')).toBeNull();
+    });
+
+    it('falls back to the server image, marked, when the host cannot draw', async () => {
+        const target = makeTarget();
+
+        await renderDiagram(plantumlOptions(target, async () => {
+            throw new Error('no jar');
+        }) as never);
+
+        const img = target.querySelector('img')!;
+        expect(img.getAttribute('src')).toMatch(/^https:\/\/www\.plantuml\.com\/plantuml\/svg\//);
+        expect(img.getAttribute('data-plantuml-engine')).toBe('remote');
+        expect(img.getAttribute('title')).toMatch(/public PlantUML server/);
+    });
+
+    it('draws through the server without a marker when no host renderer is injected', async () => {
+        const target = makeTarget();
+
+        await renderDiagram(plantumlOptions(target) as never);
+
+        const img = target.querySelector('img')!;
+        expect(img.getAttribute('src')).toMatch(/plantuml\.com\/plantuml\/svg\//);
+        expect(img.getAttribute('data-plantuml-engine')).toBeNull();
+    });
+});
+
 describe('renderDiagram — markup cache (view-switch re-renders hit cache)', () => {
     const wasmOptions = (target: HTMLElement, code = 'digraph G { A -> B }') => ({
         type: 'graphviz',

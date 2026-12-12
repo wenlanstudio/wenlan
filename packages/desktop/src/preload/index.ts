@@ -307,7 +307,8 @@ const diagramAPI = {
   fetchPlantuml: (server: string, encoded: string, format: 'svg' | 'png') =>
     invoke('mt::diagram::fetch-plantuml', server, encoded, format),
   renderExternal: (type: string, code: string, opts?: { format?: 'svg' | 'png' }) =>
-    invoke('mt::diagram::render-external', type, code, opts)
+    invoke('mt::diagram::render-external', type, code, opts),
+  detect: () => invoke('mt::diagram::detect')
 }
 
 const electronAPI = {

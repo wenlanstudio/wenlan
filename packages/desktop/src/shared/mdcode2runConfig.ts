@@ -19,6 +19,7 @@ import type {
 export const ENGINE_CONFIG_SCHEMA: Record<string, readonly string[]> = {
   java: ['JAVA_HOME', 'CLASS_PATH', 'LANGS', 'TIMEOUT', 'MAX_OUTPUT_CHARS'],
   maven: ['MAVEN_HOME'],
+  hadoop: ['HADOOP_HOME'],
   python: ['PYTHON_PATH', 'LANGS', 'DPI', 'TIMEOUT', 'MAX_OUTPUT_CHARS'],
   shell: [
     'MODE', 'RUNTIME', 'HOST', 'PORT', 'USER', 'PASSWORD', 'LOCAL_SHELL', 'WSL_EXE',
@@ -42,7 +43,7 @@ export const DEPRECATED_FAMILIES: readonly string[] = ['mr']
 
 /** 回显顺序（与面板分组一致，未被面板管理的族也列出来让用户看得见）。 */
 export const CONFIG_FAMILY_ORDER: readonly string[] = [
-  'java', 'maven', 'python', 'shell', 'hive', 'mysql', 'powershell', 'secrets'
+  'java', 'maven', 'hadoop', 'python', 'shell', 'hive', 'mysql', 'powershell', 'secrets'
 ]
 
 /**
@@ -131,6 +132,19 @@ export const PANEL_FIELD_GROUPS: readonly ConfigFieldGroup[] = [
         key: 'MAVEN_HOME',
         notesKey: 'codeExec.runtime.mavenHomeNotes',
         placeholderKey: 'codeExec.runtime.mavenHomePlaceholder'
+      }
+    ]
+  },
+  {
+    family: 'hadoop',
+    section: 'runtime',
+    titleKey: 'codeExec.runtime.title',
+    notesKey: 'codeExec.notes',
+    fields: [
+      {
+        key: 'HADOOP_HOME',
+        notesKey: 'codeExec.runtime.hadoopHomeNotes',
+        placeholderKey: 'codeExec.runtime.hadoopHomePlaceholder'
       }
     ]
   },

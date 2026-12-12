@@ -82,7 +82,9 @@ const createEngine = ({ config = {}, techs = {}, courses = {}, documentPath = ""
     if (!baseMods.has(family)) {
       const factory = LANGUAGES[family]
       if (!factory) return null
-      baseMods.set(family, factory.create({ config: config[family] ?? {} }))
+      // engineConfig：整份引擎层配置（跨族读取用，如 java 块的 class-path 回退要认
+      // hadoop.HADOOP_HOME）；config：本族配置，语言模块的既有入口。
+      baseMods.set(family, factory.create({ config: config[family] ?? {}, engineConfig: config }))
     }
     return baseMods.get(family)
   }
@@ -125,7 +127,7 @@ const createEngine = ({ config = {}, techs = {}, courses = {}, documentPath = ""
           resetSession: () => {}, dispose: () => {},
         }
       } else {
-        m = LANGUAGES[family].create({ config: resolved })
+        m = LANGUAGES[family].create({ config: resolved, engineConfig: config })
       }
     }
     docMods.set(key, m)

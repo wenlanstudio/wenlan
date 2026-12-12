@@ -21,7 +21,7 @@ npm run e2e         # 物理分页 + IR + PPTX（需浏览器）
 ## 提交约定
 
 - 一个提交只做一件事，说明动机和验证方式。
-- 不要提交 `host/lib/plantuml.jar`（GPL 二进制，已 gitignore）。
+- 不要提交 `host/lib/plantuml.jar`（Apache-2.0 构建的下载产物，已 gitignore）。
 - 设计文档在 `docs/design/`；接口契约以 `docs/API.md` 为准。
 
 ## 交流

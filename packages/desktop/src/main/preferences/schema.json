@@ -43,7 +43,7 @@
     "default": false
   },
   "interfaceMode": {
-    "description": "General--Interface layout mode: normal (in-app title bar + menu bar) or geek (edge-to-edge panes, menu bar hidden, settings via sidebar gear).",
+    "description": "General--Interface view: normal view (in-app title bar + menu bar) or geek view (edge-to-edge panes, menu bar hidden, settings via sidebar gear).",
     "type": "string",
     "enum": ["normal", "geek"],
     "default": "normal"
@@ -54,7 +54,7 @@
     "default": false
   },
   "devMode": {
-    "description": "General--Developer mode master switch: show non-markdown files in the folder tree, restore the multi-tab bar, and open code files editable by default. Turning it off is blocked while code-file tabs are open.",
+    "description": "General--Developer mode (Geek view only): show non-markdown files in the folder tree, enable the multi-tab bar, and open code files editable by default. Turning it off is blocked while code-file tabs are open.",
     "type": "boolean",
     "default": false
   },
@@ -358,13 +358,18 @@
     "pattern": "^(https?://|$)",
     "default": "https://embed.diagrams.net"
   },
-  "matplotlibEnabled": {
-    "description": "Markdown--Whether matplotlib diagrams may run the document's code with a local Python (rendering executes the code)",
-    "type": "boolean",
-    "default": true
+  "graphvizDotPath": {
+    "description": "Image--Graphviz dot executable; empty = GRAPHVIZ_DOT, the usual install folders, then PATH.",
+    "type": "string",
+    "default": ""
   },
-  "matplotlibPythonPath": {
-    "description": "Markdown--Python executable used to render matplotlib diagrams (empty: detect one with matplotlib automatically)",
+  "plantumlJarPath": {
+    "description": "Image--PlantUML jar used for local rendering; empty = PLANTUML_JAR, then the bundled jar.",
+    "type": "string",
+    "default": ""
+  },
+  "plantumlJavaPath": {
+    "description": "Image--Java executable that runs the PlantUML jar (needs 11+); empty = PLANTUML_JAVA, JAVA_HOME, then PATH.",
     "type": "string",
     "default": ""
   },

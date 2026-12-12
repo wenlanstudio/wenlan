@@ -148,17 +148,8 @@
           :on-change="(value) => onSelectChange('drawioServer', value)"
           :default-value="'https://embed.diagrams.net'"
         />
-        <bool
-          :description="t('preferences.markdown.diagrams.matplotlib.enabled.title')"
-          :bool="matplotlibEnabled"
-          :on-change="(value) => onSelectChange('matplotlibEnabled', value)"
-        />
-        <text-box
-          :description="t('preferences.markdown.diagrams.matplotlib.pythonPath.title')"
-          :input="matplotlibPythonPath"
-          :on-change="(value) => onSelectChange('matplotlibPythonPath', value)"
-          :default-value="''"
-        />
+        <!-- matplotlib 不再有开关与解释器路径：围栏标成 matplotlib 且 Python 能被
+             检测到（或在「代码执行」里配了 python.PYTHON_PATH）就自动渲染。 -->
       </template>
     </compound>
 
@@ -222,9 +213,7 @@ const {
   isHtmlEnabled,
   softNewlineAsSpace,
   sequenceTheme,
-  drawioServer,
-  matplotlibEnabled,
-  matplotlibPythonPath
+  drawioServer
 } = storeToRefs(preferenceStore)
 
 const onSelectChange = (type: keyof PreferencesState, value: unknown): void => {

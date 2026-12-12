@@ -25,5 +25,5 @@ out/
 # marktext 形态的 deck-full 构建产物（tools/build-host.js 第三 target 生成）
 host/marktext/dist/
 
-# PlantUML 是 GPL-3.0 二进制，不进版本库；用 npm run fetch:plantuml 本地下载
+# PlantUML 官方 Apache-2.0 构建的下载产物，不进版本库；用 npm run fetch:plantuml 获取
 host/lib/plantuml.jar

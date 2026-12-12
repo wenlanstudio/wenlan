@@ -102,8 +102,10 @@ export interface PreferencesState {
   softNewlineAsSpace: boolean
   sequenceTheme: SequenceTheme | string
   drawioServer: string
-  matplotlibEnabled: boolean
-  matplotlibPythonPath: string
+  /** 图表渲染器路径（设置 → 图片 → 图表渲染）；留空 = 自动探测。 */
+  graphvizDotPath: string
+  plantumlJarPath: string
+  plantumlJavaPath: string
 
   // ----- Theme -----
   theme: string
@@ -263,10 +265,9 @@ export const usePreferencesStore = defineStore('preferences', {
     softNewlineAsSpace: false,
     sequenceTheme: 'hand',
     drawioServer: 'https://embed.diagrams.net',
-    // An empty path means "detect one with matplotlib", which is what most
-    // machines can answer without being told where Python lives.
-    matplotlibEnabled: true,
-    matplotlibPythonPath: '',
+    graphvizDotPath: '',
+    plantumlJarPath: '',
+    plantumlJavaPath: '',
 
     theme: 'typora',
     followSystemTheme: true,

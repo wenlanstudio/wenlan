@@ -451,12 +451,13 @@
         "imagePreferRelativeDirectory": "Göreli görsel klasörünün tercih edilip edilmeyeceği",
         "imageRelativeDirectoryBase": "Göreli görsellerin nereye kopyalanacağı",
         "imageRelativeDirectoryName": "Göreli görsel klasörünün adı",
-        "plantumlServer": "PlantUML sunucu URL'si",
         "autoNormalizeLineEndings": "Dosyaları açarken yeni satır karakterlerini otomatik olarak normalleştir. Devre dışı bırakıldığında dosyalar olduğu gibi açılır.",
         "fileSortOrder": "Açık klasörlerdeki dosyaların sıralama düzeni: artan veya azalan.",
         "openedFilesInSidebar": "Açık dosyaların kenar çubuğunda gösterilip gösterilmeyeceği.",
         "showPandocConvert": "Pandoc dönüştürme menüsünü gösterir. Pandoc kurulu olmalıdır.",
-        "graphvizDotPath": "Graphviz dot executable path"
+        "graphvizDotPath": "Graphviz dot executable path",
+        "plantumlJarPath": "Yerel çizim için kullanılan PlantUML jar dosyası",
+        "plantumlJavaPath": "PlantUML jar dosyasını çalıştıran Java çalıştırılabilir dosyası"
       }
     },
     "categories": {
@@ -492,11 +493,11 @@
         "requiresRestart": "Yeniden başlatma gerektirir",
         "hideScrollbars": "Kaydırma çubuklarını gizle",
         "interfaceMode": {
-          "title": "Arayüz modu",
-          "notes": "Normal: menü çubuğu her zaman görünür, içerik başlık çubuğunun altında başlar. Geek: içerik kenara kadar, menü gizli, ayarlar kenar çubuğundaki dişli ile.",
-          "normal": "Normal",
-          "geek": "Geek",
-          "geekMenuHint": "Geek modunda menü çubuğu gizlidir: göstermek için Alt tuşuna basın veya sol üstteki «文» düğmesine sağ tıklayın; Ctrl+Shift+P komut paletini açar.",
+          "title": "Arayüz görünümü",
+          "notes": "Normal görünüm: menü çubuğu her zaman görünür, içerik başlık çubuğunun altında başlar. Geek görünümü: içerik kenara kadar, menü gizli, ayarlar kenar çubuğundaki dişli ile.",
+          "normal": "Normal görünüm",
+          "geek": "Geek görünümü",
+          "geekMenuHint": "Geek görünümünde menü çubuğu gizlidir: göstermek için Alt tuşuna basın veya sol üstteki «文» düğmesine sağ tıklayın; Ctrl+Shift+P komut paletini açar.",
           "geekGear": "Ayarlar"
         },
         "menuBar": {
@@ -689,7 +690,36 @@
         "pleaseInstall": "Lütfen yükleyin",
         "scriptPath": "Betik yolu"
       },
-      "defaultBehavior": "Görseli Wenlan'e yapıştırdıktan veya sürükledikten sonraki varsayılan davranış"
+      "defaultBehavior": "Görseli Wenlan'e yapıştırdıktan veya sürükledikten sonraki varsayılan davranış",
+      "diagrams": {
+        "title": "Diyagram çizimi",
+        "notes": "Graphviz ve PlantUML, bu bilgisayarda kurulu araçlarla çizilir. Wenlan yalnızca araçlar yoksa yedek yola geçer.",
+        "graphviz": {
+          "title": "Graphviz dot çalıştırılabilir dosyası",
+          "placeholder": "Boş bırakılırsa otomatik algılanır"
+        },
+        "plantumlJar": {
+          "title": "PlantUML jar dosyası",
+          "placeholder": "Boş bırakılırsa otomatik algılanır"
+        },
+        "plantumlJava": {
+          "title": "PlantUML için Java (11 veya üzeri)",
+          "placeholder": "Boş bırakılırsa otomatik algılanır"
+        },
+        "status": {
+          "graphviz": "Graphviz motoru",
+          "plantuml": "PlantUML motoru",
+          "wasm": "Yerleşik JS motoru",
+          "remote": "Herkese açık servis"
+        },
+        "hint": {
+          "graphvizLocal": "Diyagramlar kurulu Graphviz ile çiziliyor.",
+          "graphvizFallback": "Graphviz bulunamadı; bu yüzden diyagramları yerleşik JS motoru çiziyor: yazı tipleri, eklentiler ve yerleşim kurulu Graphviz’den farklı olabilir. Graphviz’i kurun veya yukarıya yolunu yazın.",
+          "plantumlLocal": "Diyagramlar yerel PlantUML jar dosyasıyla çiziliyor; hiçbir şey bu bilgisayardan çıkmıyor.",
+          "plantumlFallback": "Yerel PlantUML kullanılamıyor; bu yüzden diyagramlar herkese açık plantuml.com servisine gönderiliyor: ağ bağlantısı gerekir ve diyagram kaynağı üçüncü tarafa verilir. Çevrimdışı çizmek için yerel bir jar dosyası ayarlayın."
+        },
+        "redetect": "Yeniden denetle"
+      }
     },
     "markdown": {
       "title": "Markdown",
@@ -720,14 +750,6 @@
         },
         "drawioServer": {
           "title": "DrawIO gömme sunucu URL'si"
-        },
-        "matplotlib": {
-          "enabled": {
-            "title": "Matplotlib diyagramlarını etkinleştir (kodları yerel Python ile çalıştırır)"
-          },
-          "pythonPath": {
-            "title": "Python çalıştırılabilir dosyası yolu"
-          }
         }
       },
       "misc": {
@@ -1372,16 +1394,10 @@
       "mavenHomePlaceholder": "örn. D:/Program Files/apache-maven-3.9.9",
       "pythonPath": "Python yorumlayıcı",
       "pythonPathNotes": "Sistem PATH’indeki python’u kullanmak için boş bırakın.",
-      "pythonPathPlaceholder": "boş = otomatik algıla"
-    },
-    "detected": {
-      "title": "Algılanan ortam (salt okunur)",
-      "notes": "Ortam değişkenlerinden / PATH’den otomatik algılanır; güncellemek için sistem değişkenlerini değiştirin.",
-      "hadoopHome": "Hadoop dizini (HADOOP_HOME)",
-      "mavenHome": "Maven dizini (MAVEN_HOME)",
-      "dotPath": "Graphviz dot",
-      "plantumlServer": "PlantUML sunucusu",
-      "unset": "Algılanmadı"
+      "pythonPathPlaceholder": "boş = otomatik algıla",
+      "hadoopHome": "Hadoop dizini",
+      "hadoopHomeNotes": "Boş bırakırsanız sistem değişkeni HADOOP_HOME kullanılır.",
+      "hadoopHomePlaceholder": "örn. D:/hadoop/hadoop-3.1.3"
     }
   },
   "ai": {
@@ -1426,7 +1442,19 @@
     "noAgent": "Harici AI aracısı bulunamadı",
     "taskFailed": "Görev dosyası yazılamadı",
     "launchFailed": "AI başlatılamadı",
-    "generateSpec": "AI özellik dosyalarını oluştur (AGENTS.md / CLAUDE.md)"
+    "generateSpec": "AI özellik dosyalarını oluştur (AGENTS.md / CLAUDE.md)",
+    "bubbleThinking": "Düşünülüyor…",
+    "bubbleContextTip": "Yanıt seçili metinle iyileştiriliyor",
+    "bubbleSuggesting": "Takip soruları öneriliyor…",
+    "bubbleContinuePlaceholder": "Bir takip sorusu sorun…",
+    "bubbleFollowupDetail": "Bunu daha ayrıntılı açıklayabilir misin?",
+    "bubbleFollowupExample": "Bir örnek verebilir misin?",
+    "bubbleFollowupDiff": "Benzer bir kavramdan farkı nedir?",
+    "bubbleSpeak": "Sesli oku",
+    "bubbleStopSpeak": "Okumayı durdur",
+    "bubbleRegenerate": "Yeniden oluştur",
+    "copiedAnswer": "Yanıt panoya kopyalandı",
+    "bubbleDragTip": "Taşımak için başlık çubuğunu sürükleyin"
   },
   "aiPref": {
     "chatTitle": "Uygulama içi AI sohbeti",

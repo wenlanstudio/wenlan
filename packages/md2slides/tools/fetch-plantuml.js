@@ -3,7 +3,9 @@
 /**
  * fetch-plantuml.js — 下载固定版本的 PlantUML jar 到 host/lib/。
  *
- * PlantUML 是 GPL-3.0，二进制不进版本库；第一次画 plantuml 图前跑一次：
+ * 取官方 Apache-2.0 构建（plantuml-asl）：闭源软件可以直接随安装包分发，只需
+ * 保留许可声明（桌面安装包内见 static/licenses/plantuml-APACHE-2.0.txt）。
+ * 二进制不进版本库；画图或打安装包前跑一次：
  *   npm run fetch:plantuml
  *
  * 版本与 SHA-256 都钉死；下载内容不符即失败，不会把半截文件留在仓库里。
@@ -14,9 +16,10 @@ const crypto = require("crypto")
 const fs = require("fs")
 const path = require("path")
 
-const VERSION = "8059"
-const SHA256 = "85eaaad99d64f0733c9ce46edcf176f2e9e14264556d8bf73fc3847059c00995"
-const URL = `https://repo1.maven.org/maven2/net/sourceforge/plantuml/plantuml/${VERSION}/plantuml-${VERSION}.jar`
+const VERSION = "1.2026.10"
+const SHA256 = "51a3fc02ed22d04773d08d6439a17abc15b3b3f7fc3a2678f9d183562a273f4a"
+const ARTIFACT = "plantuml-asl"
+const URL = `https://repo1.maven.org/maven2/net/sourceforge/plantuml/${ARTIFACT}/${VERSION}/${ARTIFACT}-${VERSION}.jar`
 const DEST = path.join(__dirname, "..", "host", "lib", "plantuml.jar")
 
 const sha256 = buf => crypto.createHash("sha256").update(buf).digest("hex")

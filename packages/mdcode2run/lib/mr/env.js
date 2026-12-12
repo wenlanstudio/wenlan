@@ -6,11 +6,11 @@
  * （单基线：JDK 17 + Hadoop 3.1.3，winutils 就在这份发行版的 bin 里）、
  * Maven 启动脚本、classpath 展开、hermetic core-site.xml。解析顺序与存在性探针是保真点，勿调整。
  *
- * 单一目录模型（2026-11-19）：面板只让填 JDK 与 Python，Hadoop 路径走系统
- * HADOOP_HOME（学习场景无多版本需求），winutils 的 bin 由用户合并进 Hadoop 的
- * bin——故原生层锚点恒等于 hadoopHome/bin，不再有独立的 winutilsHome 候选链。
- * MDX_JDK_HOME / MDX_HADOOP_HOME 是**本机测试逃生口**（jenkins/jdk8 系统等），
- * 不是面板字段；宿主面板经 opts.jdkHome 注入，Hadoop 无 override。
+ * 单一目录模型：面板可填 JDK / Maven / Hadoop 三处（java.JAVA_HOME /
+ * maven.MAVEN_HOME / hadoop.HADOOP_HOME），留空即回落同名系统变量；winutils 的 bin
+ * 由用户合并进 Hadoop 的 bin——故原生层锚点恒等于 hadoopHome/bin，不再有独立的
+ * winutilsHome 候选链。MDX_JDK_HOME / MDX_HADOOP_HOME / MDX_MAVEN_HOME 是**本机
+ * 测试逃生口**（jenkins/jdk8 系统等），不是面板字段；宿主经 opts 注入 override。
  */
 const fs = require("fs")
 const path = require("path")
@@ -58,9 +58,9 @@ const mavenOf = override => {
   return null
 }
 
-// hadoop：override（引擎 API 兼容，面板不传）→ MDX_HADOOP_HOME（本机测试逃生口）
-//   → HADOOP_HOME（系统变量，常规入口）。必须是完整发行版（share/hadoop 下有客户端 jar）。
-//   面板层不再设置 Hadoop 路径：学习场景无多版本需求，统一走系统 HADOOP_HOME。
+// hadoop：override（面板 hadoop.HADOOP_HOME / 引擎 API 传入）→ MDX_HADOOP_HOME
+//   （本机测试逃生口）→ HADOOP_HOME（系统变量，常规入口）。必须是完整发行版
+//   （share/hadoop 下有客户端 jar）。
 const hadoopHomeOf = override => {
   for (const candidate of [override, process.env.MDX_HADOOP_HOME, process.env.HADOOP_HOME]) {
     const home = String(candidate ?? "").trim()

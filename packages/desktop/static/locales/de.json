@@ -441,7 +441,6 @@
         "isHtmlEnabled": "HTML-Rendering aktivieren",
         "softNewlineAsSpace": "Weiche Zeilenumbrüche als Leerzeichen behandeln",
         "sequenceTheme": "Sequenzdiagramm-Theme",
-        "plantumlServer": "PlantUML-Server-URL",
         "theme": "Das in Wenlan verwendete Theme auswählen",
         "followSystemTheme": "Systemdesign folgen",
         "lightModeTheme": "Design, das verwendet werden soll, wenn sich das System im hellen Modus befindet",
@@ -456,7 +455,9 @@
         "fileSortOrder": "Sortierreihenfolge für Dateien in geöffneten Ordnern: aufsteigend oder absteigend.",
         "openedFilesInSidebar": "Ob geöffnete Dateien in der Seitenleiste angezeigt werden sollen.",
         "showPandocConvert": "Pandoc-Konvertierungsmenü anzeigen. Erfordert eine Pandoc-Installation.",
-        "graphvizDotPath": "Graphviz dot executable path"
+        "graphvizDotPath": "Graphviz dot executable path",
+        "plantumlJarPath": "PlantUML-jar für das lokale Rendern",
+        "plantumlJavaPath": "Java-Programm, das die PlantUML-jar ausführt"
       }
     },
     "categories": {
@@ -492,11 +493,11 @@
         "requiresRestart": "Erfordert Neustart",
         "hideScrollbars": "Bildlaufleisten ausblenden",
         "interfaceMode": {
-          "title": "Oberflächenmodus",
-          "notes": "Normal: Menüleiste immer sichtbar, Inhalt beginnt unter der Titelleiste. Geek: Inhalt bis zum Rand, Menü ausgeblendet, Einstellungen über das Zahnrad in der Seitenleiste.",
-          "normal": "Normal",
-          "geek": "Geek",
-          "geekMenuHint": "Im Geek-Modus ist die Menüleiste ausgeblendet: Alt drücken oder mit der rechten Maustaste auf „文“ oben links klicken, um sie einzublenden; Ctrl+Shift+P öffnet die Befehlspalette.",
+          "title": "Oberflächenansicht",
+          "notes": "Normalansicht: Menüleiste immer sichtbar, Inhalt beginnt unter der Titelleiste. Geek-Ansicht: Inhalt bis zum Rand, Menü ausgeblendet, Einstellungen über das Zahnrad in der Seitenleiste.",
+          "normal": "Normalansicht",
+          "geek": "Geek-Ansicht",
+          "geekMenuHint": "In der Geek-Ansicht ist die Menüleiste ausgeblendet: Alt drücken oder mit der rechten Maustaste auf „文“ oben links klicken, um sie einzublenden; Ctrl+Shift+P öffnet die Befehlspalette.",
           "geekGear": "Einstellungen"
         },
         "menuBar": {
@@ -689,7 +690,36 @@
         "neverDetected": "Nie erkannt",
         "neverSuccessful": "Nie erfolgreich"
       },
-      "defaultBehavior": "Standardverhalten nach dem Einfügen oder Ziehen eines Bildes in Wenlan"
+      "defaultBehavior": "Standardverhalten nach dem Einfügen oder Ziehen eines Bildes in Wenlan",
+      "diagrams": {
+        "title": "Diagramm-Rendering",
+        "notes": "Graphviz und PlantUML werden mit den auf diesem Rechner installierten Werkzeugen gezeichnet. Wenlan weicht nur aus, wenn sie fehlen.",
+        "graphviz": {
+          "title": "Graphviz-dot-Programm",
+          "placeholder": "Leer lassen für automatische Erkennung"
+        },
+        "plantumlJar": {
+          "title": "PlantUML-jar",
+          "placeholder": "Leer lassen für automatische Erkennung"
+        },
+        "plantumlJava": {
+          "title": "Java für PlantUML (ab 11)",
+          "placeholder": "Leer lassen für automatische Erkennung"
+        },
+        "status": {
+          "graphviz": "Graphviz-Engine",
+          "plantuml": "PlantUML-Engine",
+          "wasm": "Integrierte JS-Engine",
+          "remote": "Öffentlicher Dienst"
+        },
+        "hint": {
+          "graphvizLocal": "Diagramme werden mit dem installierten Graphviz gezeichnet.",
+          "graphvizFallback": "Graphviz wurde nicht gefunden, daher zeichnet die integrierte JS-Engine: Schriften, Plugins und Layout können vom installierten Graphviz abweichen. Installieren Sie Graphviz oder tragen Sie oben den Pfad ein.",
+          "plantumlLocal": "Diagramme werden mit der lokalen PlantUML-jar gezeichnet; nichts verlässt diesen Rechner.",
+          "plantumlFallback": "Kein lokales PlantUML verfügbar, daher werden Diagramme an den öffentlichen Dienst plantuml.com gesendet: Das braucht eine Netzwerkverbindung und gibt den Diagrammquelltext an Dritte weiter. Mit einer lokalen jar zeichnen Sie offline."
+        },
+        "redetect": "Erneut prüfen"
+      }
     },
     "markdown": {
       "title": "Markdown",
@@ -720,14 +750,6 @@
         },
         "drawioServer": {
           "title": "DrawIO-Embed-Server-URL"
-        },
-        "matplotlib": {
-          "enabled": {
-            "title": "Matplotlib-Diagramme aktivieren (führt den Code mit lokalem Python aus)"
-          },
-          "pythonPath": {
-            "title": "Python-Pfad"
-          }
         }
       },
       "misc": {
@@ -1372,16 +1394,10 @@
       "mavenHomePlaceholder": "z. B. D:/Program Files/apache-maven-3.9.9",
       "pythonPath": "Python-Interpreter",
       "pythonPathNotes": "Leer lassen, um python aus dem System-PATH zu verwenden.",
-      "pythonPathPlaceholder": "leer = automatisch erkennen"
-    },
-    "detected": {
-      "title": "Erkannte Umgebung (schreibgeschützt)",
-      "notes": "Automatisch aus Umgebungsvariablen / PATH erkannt; zum Aktualisieren Systemvariablen ändern.",
-      "hadoopHome": "Hadoop-Verzeichnis (HADOOP_HOME)",
-      "mavenHome": "Maven-Verzeichnis (MAVEN_HOME)",
-      "dotPath": "Graphviz dot",
-      "plantumlServer": "PlantUML-Server",
-      "unset": "Nicht erkannt"
+      "pythonPathPlaceholder": "leer = automatisch erkennen",
+      "hadoopHome": "Hadoop-Verzeichnis",
+      "hadoopHomeNotes": "Leer lassen, um die Systemvariable HADOOP_HOME zu verwenden.",
+      "hadoopHomePlaceholder": "z. B. D:/hadoop/hadoop-3.1.3"
     }
   },
   "ai": {
@@ -1426,7 +1442,19 @@
     "noAgent": "Kein externer KI-Agent gefunden",
     "taskFailed": "Aufgabendatei konnte nicht geschrieben werden",
     "launchFailed": "KI konnte nicht gestartet werden",
-    "generateSpec": "KI-Spezifikationsdateien erstellen (AGENTS.md / CLAUDE.md)"
+    "generateSpec": "KI-Spezifikationsdateien erstellen (AGENTS.md / CLAUDE.md)",
+    "bubbleThinking": "Wird nachgedacht…",
+    "bubbleContextTip": "Die Antwort wird mit dem ausgewählten Text verbessert",
+    "bubbleSuggesting": "Anschlussfragen werden vorgeschlagen…",
+    "bubbleContinuePlaceholder": "Weiter fragen…",
+    "bubbleFollowupDetail": "Kannst du das ausführlicher erklären?",
+    "bubbleFollowupExample": "Kannst du ein Beispiel geben?",
+    "bubbleFollowupDiff": "Worin unterscheidet es sich von einem verwandten Begriff?",
+    "bubbleSpeak": "Vorlesen",
+    "bubbleStopSpeak": "Vorlesen stoppen",
+    "bubbleRegenerate": "Neu generieren",
+    "copiedAnswer": "Antwort in die Zwischenablage kopiert",
+    "bubbleDragTip": "Titelleiste ziehen zum Verschieben"
   },
   "aiPref": {
     "chatTitle": "KI-Chat in der App",

@@ -440,7 +440,6 @@
         "isHtmlEnabled": "Включить рендеринг HTML",
         "softNewlineAsSpace": "Считать мягкие переносы строк пробелами",
         "sequenceTheme": "Тема диаграмм последовательностей",
-        "plantumlServer": "URL сервера PlantUML",
         "theme": "Выберите тему, используемую в Wenlan",
         "followSystemTheme": "Следовать системной теме",
         "lightModeTheme": "Тема для светлого режима системы",
@@ -456,7 +455,9 @@
         "fileSortOrder": "Порядок сортировки файлов в открытых папках: по возрастанию или убыванию.",
         "openedFilesInSidebar": "Показывать открытые файлы на боковой панели.",
         "showPandocConvert": "Показывать меню конвертации Pandoc. Требуется установленный Pandoc.",
-        "graphvizDotPath": "Graphviz dot executable path"
+        "graphvizDotPath": "Graphviz dot executable path",
+        "plantumlJarPath": "jar-файл PlantUML для локальной отрисовки",
+        "plantumlJavaPath": "Исполняемый файл Java для запуска jar-файла PlantUML"
       }
     },
     "categories": {
@@ -492,11 +493,11 @@
         "requiresRestart": "Требуется перезапуск",
         "hideScrollbars": "Скрыть полосы прокрутки",
         "interfaceMode": {
-          "title": "Режим интерфейса",
-          "notes": "Обычный: строка меню всегда видна, содержимое ниже заголовка. Гик: содержимое до края, меню скрыто, настройки через шестерёнку в боковой панели.",
-          "normal": "Обычный",
-          "geek": "Гик",
-          "geekMenuHint": "В режиме гика строка меню скрыта: нажмите Alt или щёлкните правой кнопкой мыши по кнопке «文» в левом верхнем углу, чтобы показать её; Ctrl+Shift+P открывает палитру команд.",
+          "title": "Вид интерфейса",
+          "notes": "Обычный вид: строка меню всегда видна, содержимое ниже заголовка. Вид гика: содержимое до края, меню скрыто, настройки через шестерёнку в боковой панели.",
+          "normal": "Обычный вид",
+          "geek": "Вид гика",
+          "geekMenuHint": "В виде гика строка меню скрыта: нажмите Alt или щёлкните правой кнопкой мыши по кнопке «文» в левом верхнем углу, чтобы показать её; Ctrl+Shift+P открывает палитру команд.",
           "geekGear": "Настройки"
         },
         "menuBar": {
@@ -689,7 +690,36 @@
         "pleaseInstall": "Пожалуйста, установите",
         "scriptPath": "Путь к скрипту"
       },
-      "defaultBehavior": "Поведение по умолчанию после вставки или перетаскивания изображения в Wenlan"
+      "defaultBehavior": "Поведение по умолчанию после вставки или перетаскивания изображения в Wenlan",
+      "diagrams": {
+        "title": "Отрисовка диаграмм",
+        "notes": "Graphviz и PlantUML рисуются инструментами, установленными на этом компьютере. Wenlan переходит на запасной вариант, только если их нет.",
+        "graphviz": {
+          "title": "Исполняемый файл dot (Graphviz)",
+          "placeholder": "Пусто — определить автоматически"
+        },
+        "plantumlJar": {
+          "title": "jar-файл PlantUML",
+          "placeholder": "Пусто — определить автоматически"
+        },
+        "plantumlJava": {
+          "title": "Java для PlantUML (11 или новее)",
+          "placeholder": "Пусто — определить автоматически"
+        },
+        "status": {
+          "graphviz": "Движок Graphviz",
+          "plantuml": "Движок PlantUML",
+          "wasm": "Встроенный JS-движок",
+          "remote": "Публичный сервис"
+        },
+        "hint": {
+          "graphvizLocal": "Диаграммы рисует установленный Graphviz.",
+          "graphvizFallback": "Graphviz не найден, поэтому диаграммы рисует встроенный JS-движок: шрифты, плагины и раскладка могут отличаться от установленного Graphviz. Установите Graphviz или укажите путь выше.",
+          "plantumlLocal": "Диаграммы рисует локальный jar-файл PlantUML; ничего не покидает этот компьютер.",
+          "plantumlFallback": "Локальный PlantUML недоступен, поэтому диаграммы отправляются в публичный сервис plantuml.com: нужно подключение к сети, а исходный код диаграммы передаётся третьей стороне. Укажите локальный jar-файл, чтобы рисовать без сети."
+        },
+        "redetect": "Проверить снова"
+      }
     },
     "markdown": {
       "title": "Markdown",
@@ -720,14 +750,6 @@
         },
         "drawioServer": {
           "title": "URL встраиваемого сервера DrawIO"
-        },
-        "matplotlib": {
-          "enabled": {
-            "title": "Включить диаграммы Matplotlib (выполняет код локальным Python)"
-          },
-          "pythonPath": {
-            "title": "Путь к исполняемому файлу Python"
-          }
         }
       },
       "misc": {
@@ -1372,16 +1394,10 @@
       "mavenHomePlaceholder": "напр. D:/Program Files/apache-maven-3.9.9",
       "pythonPath": "Интерпретатор Python",
       "pythonPathNotes": "Оставьте пустым, чтобы использовать python из системного PATH.",
-      "pythonPathPlaceholder": "пусто = определить автоматически"
-    },
-    "detected": {
-      "title": "Обнаруженное окружение (только чтение)",
-      "notes": "Определяется автоматически из переменных окружения / PATH; измените системные переменные для обновления.",
-      "hadoopHome": "Каталог Hadoop (HADOOP_HOME)",
-      "mavenHome": "Каталог Maven (MAVEN_HOME)",
-      "dotPath": "Graphviz dot",
-      "plantumlServer": "Сервер PlantUML",
-      "unset": "Не обнаружено"
+      "pythonPathPlaceholder": "пусто = определить автоматически",
+      "hadoopHome": "Каталог Hadoop",
+      "hadoopHomeNotes": "Оставьте пустым, чтобы использовать системную переменную HADOOP_HOME.",
+      "hadoopHomePlaceholder": "например, D:/hadoop/hadoop-3.1.3"
     }
   },
   "ai": {
@@ -1426,7 +1442,19 @@
     "noAgent": "Внешний ИИ-агент не найден",
     "taskFailed": "Не удалось записать файл задачи",
     "launchFailed": "Не удалось запустить ИИ",
-    "generateSpec": "Создать файлы спецификации ИИ (AGENTS.md / CLAUDE.md)"
+    "generateSpec": "Создать файлы спецификации ИИ (AGENTS.md / CLAUDE.md)",
+    "bubbleThinking": "Думаю…",
+    "bubbleContextTip": "Ответ улучшается с учётом выделенного текста",
+    "bubbleSuggesting": "Подбираю продолжения…",
+    "bubbleContinuePlaceholder": "Задайте уточняющий вопрос…",
+    "bubbleFollowupDetail": "Можешь объяснить подробнее?",
+    "bubbleFollowupExample": "Можешь привести пример?",
+    "bubbleFollowupDiff": "Чем это отличается от похожего понятия?",
+    "bubbleSpeak": "Озвучить",
+    "bubbleStopSpeak": "Остановить озвучку",
+    "bubbleRegenerate": "Сгенерировать заново",
+    "copiedAnswer": "Ответ скопирован в буфер обмена",
+    "bubbleDragTip": "Перетащите заголовок, чтобы переместить"
   },
   "aiPref": {
     "chatTitle": "Встроенный AI-чат",

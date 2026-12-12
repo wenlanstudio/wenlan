@@ -7,8 +7,8 @@
  *   graphviz → 优先系统 dot.exe（-Tpng -Gdpi=192，直接冻结位图）；没装或失败
  *              才回退 `@viz-js/viz`（WASM，与 muya 编辑器同款依赖）→ SVG → PNG
  *              （2x，画白底）。与「文」视图共用 graphvizRender 的同一决策。
- *   plantuml → 既有 `mt::diagram::fetch-plantuml` IPC（main 进程 net.fetch 到
- *              plantuml server）→ PNG 字节 → data URL
+ *   plantuml → 本机 jar 优先（main 进程 `java -jar … -tpng -pipe`），不可用才
+ *              回退公有 plantuml server（`mt::diagram::fetch-plantuml`）→ PNG
  *   matplotlib → 既有 `mt::diagram::render-external` IPC（main 进程 spawn Python，
  *              与「文」视图同一条通道、同一个开关）→ SVG → PNG（同 graphviz 的栅格口径）
  *
@@ -19,6 +19,7 @@
 
 import { serializeSvg, type SerializedSvg } from './diagramExport'
 import { renderGraphvizWithExe } from './graphvizRender'
+import { clearPlantumlCache, renderPlantuml } from './plantumlRender'
 import type { instance as vizInstance } from '@viz-js/viz'
 
 const PNG_SCALE = 2
@@ -27,9 +28,10 @@ const BACKGROUND = '#ffffff'
 
 /**
  * 位图缓存（照 graphvizRender 的 Promise-LRU 口径）：键=源码 hash，命中返回同一
- * Promise 不重复 spawn Python / 打 plantuml server；失败不缓存（补装/换路径后
- * 下次生效）。deck 的 300ms 防抖 rebuild 每次都重发 RPC，没有这层缓存意味着同一
- * 张 matplotlib 图反复 spawn Python——黑屏久的大头就在这里。
+ * Promise 不重复 spawn Python；失败不缓存（补装/换路径后下次生效）。deck 的 300ms
+ * 防抖 rebuild 每次都重发 RPC，没有这层缓存意味着同一张 matplotlib 图反复 spawn
+ * Python——黑屏久的大头就在这里。PlantUML 的缓存在 plantumlRender 里（本地与公有
+ * 两条链各自一份）。
  */
 const MAX_CACHE = 64
 const hashSource = (code: string): string => {
@@ -41,7 +43,6 @@ const hashSource = (code: string): string => {
   return (hash >>> 0).toString(36)
 }
 const mplCache = new Map<string, Promise<string>>()
-const pumlCache = new Map<string, Promise<string>>()
 const cacheSet = (map: Map<string, Promise<string>>, key: string, p: Promise<string>) => {
   map.set(key, p)
   if (map.size > MAX_CACHE) {
@@ -52,7 +53,7 @@ const cacheSet = (map: Map<string, Promise<string>>, key: string, p: Promise<str
 /** 测试/偏好变更用：清空 matplotlib / plantuml 位图缓存。 */
 export const clearMd2slidesDiagramCache = (): void => {
   mplCache.clear()
-  pumlCache.clear()
+  clearPlantumlCache()
 }
 
 /** viz 实例是 WASM 编译器，加载一次全进程复用（muya 的 render.ts 同款用法）。 */
@@ -111,25 +112,11 @@ export const renderGraphvizToDataUrl = async(source: string): Promise<string> =>
   return rasterizeToDataUrl(svg)
 }
 
-/** plantuml 源码 → PNG data URL（编码后走既有 IPC；server 来自偏好，缺省用官方）。 */
-export const renderPlantumlToDataUrl = (source: string, server: string): Promise<string> => {
-  const key = hashSource(`${server}\0${source}`)
-  const pending = pumlCache.get(key)
-  if (pending) return pending
-  const request = (async() => {
-    const { encode } = await import('plantuml-encoder')
-    const result = await window.diagram.fetchPlantuml(server, encode(source), 'png')
-    if (!result.ok) throw new Error(`plantuml 渲染失败：${result.error}`)
-
-    // Uint8Array → base64 分块转换（spread 大数组会爆调用栈）。
-    let binary = ''
-    for (let i = 0; i < result.data.length; i += 0x8000) {
-      binary += String.fromCharCode(...result.data.subarray(i, i + 0x8000))
-    }
-    return `data:${result.mime};base64,${btoa(binary)}`
-  })().catch(err => { pumlCache.delete(key); throw err })   // 失败不缓存
-  cacheSet(pumlCache, key, request)
-  return request
+/** plantuml 源码 → PNG data URL（本地 jar 优先，公有服务兜底）。 */
+export const renderPlantumlToDataUrl = async(source: string): Promise<string> => {
+  const result = await renderPlantuml(source, 'png')
+  if (!result.ok) throw new Error(`plantuml 渲染失败：${result.error}`)
+  return result.dataUrl
 }
 
 /** base64（UTF-8 字节）→ 文本；atob 只给 latin1，必须过一遍 TextDecoder 才不会把中文弄坏。 */

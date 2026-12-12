@@ -224,7 +224,6 @@ import QRCode from 'qrcode'
 import { storeToRefs } from 'pinia'
 import { diagramTypeOfLang } from '@muyajs/core'
 import type { Md2rEvent } from '@shared/types/mdcode2run'
-import { DEFAULT_PLANTUML_SERVER } from '@shared/types/preferences'
 import { t } from '@/i18n'
 import notice from '@/services/notification'
 import { isBrowserHost } from '@/util'
@@ -802,7 +801,7 @@ const onRpc = async (data: { id: number; diagramType: string; source: string }):
   try {
     const dataUrl =
       data.diagramType === 'plantuml'
-        ? await renderPlantumlToDataUrl(data.source, DEFAULT_PLANTUML_SERVER)
+        ? await renderPlantumlToDataUrl(data.source)
         : data.diagramType === 'matplotlib'
           ? await renderMatplotlibToDataUrl(data.source)
           : await renderGraphvizToDataUrl(data.source)

@@ -440,7 +440,6 @@
         "isHtmlEnabled": "Enable HTML rendering",
         "softNewlineAsSpace": "Treat soft newlines as spaces",
         "sequenceTheme": "Sequence diagram theme",
-        "plantumlServer": "PlantUML server URL",
         "theme": "Select the theme used in Wenlan",
         "followSystemTheme": "Follow System Theme",
         "lightModeTheme": "Theme to use when system is in light mode",
@@ -456,7 +455,9 @@
         "fileSortOrder": "Sort order for files in opened folders: ascending or descending.",
         "openedFilesInSidebar": "Whether to show opened files in the sidebar.",
         "showPandocConvert": "Show the Pandoc conversion menu. Requires Pandoc to be installed.",
-        "graphvizDotPath": "Graphviz dot executable path"
+        "graphvizDotPath": "Graphviz dot executable path",
+        "plantumlJarPath": "PlantUML jar used for local rendering",
+        "plantumlJavaPath": "Java executable that runs the PlantUML jar"
       }
     },
     "categories": {
@@ -492,16 +493,16 @@
         "requiresRestart": "Requires restart",
         "hideScrollbars": "Hide scrollbars",
         "interfaceMode": {
-          "title": "Interface mode",
-          "notes": "Normal: menu bar always visible, panes below the title bar. Geek: edge-to-edge panes, menu hidden, settings via the sidebar gear.",
-          "normal": "Normal",
-          "geek": "Geek",
-          "geekMenuHint": "In Geek mode the menu bar is hidden: press Alt or right-click the 文 button at the top-left to reveal it; Ctrl+Shift+P opens the command palette.",
+          "title": "Interface view",
+          "notes": "Normal view: menu bar always visible, panes below the title bar. Geek view: edge-to-edge panes, menu hidden, settings via the sidebar gear.",
+          "normal": "Normal view",
+          "geek": "Geek view",
+          "geekMenuHint": "In Geek view the menu bar is hidden: press Alt or right-click the 文 button at the top-left to reveal it; Ctrl+Shift+P opens the command palette.",
           "geekGear": "Settings"
         },
         "menuBar": {
           "title": "Menu bar",
-          "notes": "Normal mode with the in-app title bar only. Auto hide shows the menu entries while the pointer is over the menu bar area.",
+          "notes": "Normal view with the in-app title bar only. Auto hide shows the menu entries while the pointer is over the menu bar area.",
           "alwaysShow": "Always show",
           "autoHide": "Auto hide"
         },
@@ -531,7 +532,7 @@
       },
       "devMode": {
         "title": "Developer mode",
-        "description": "Show all files in the folder tree (code included), restore the multi-tab bar, and open code files editable by default. Cannot be turned off while code-file tabs are open."
+        "description": "Available only in Geek view: show all files in the folder tree (code included), enable the multi-tab bar, and open code files editable by default. Cannot be turned off while code-file tabs are open."
       },
       "sidebar": {
         "title": "Sidebar",
@@ -689,7 +690,36 @@
         "pleaseInstall": "Please install",
         "scriptPath": "Script path"
       },
-      "defaultBehavior": "The default behavior after pasting or dragging the image to Wenlan"
+      "defaultBehavior": "The default behavior after pasting or dragging the image to Wenlan",
+      "diagrams": {
+        "title": "Diagram rendering",
+        "notes": "Graphviz and PlantUML are drawn with the tools installed on this machine. Wenlan only falls back when they are missing.",
+        "graphviz": {
+          "title": "Graphviz dot executable",
+          "placeholder": "Auto-detected when empty"
+        },
+        "plantumlJar": {
+          "title": "PlantUML jar",
+          "placeholder": "Auto-detected when empty"
+        },
+        "plantumlJava": {
+          "title": "Java for PlantUML (11 or newer)",
+          "placeholder": "Auto-detected when empty"
+        },
+        "status": {
+          "graphviz": "Graphviz engine",
+          "plantuml": "PlantUML engine",
+          "wasm": "Built-in JS engine",
+          "remote": "Public server"
+        },
+        "hint": {
+          "graphvizLocal": "Diagrams are drawn by the installed Graphviz.",
+          "graphvizFallback": "Graphviz was not found, so diagrams are drawn by the built-in JS engine: fonts, plugins and layout can differ from the installed Graphviz. Install Graphviz or set its path above.",
+          "plantumlLocal": "Diagrams are drawn by the local PlantUML jar; nothing leaves this machine.",
+          "plantumlFallback": "No local PlantUML is available, so diagrams are sent to the public plantuml.com service: this needs a network connection and hands the diagram source to a third party. Set up a local jar to draw offline."
+        },
+        "redetect": "Check again"
+      }
     },
     "markdown": {
       "title": "Markdown",
@@ -720,14 +750,6 @@
         },
         "drawioServer": {
           "title": "DrawIO Embed Server URL"
-        },
-        "matplotlib": {
-          "enabled": {
-            "title": "Enable Matplotlib Diagrams (runs your code with a local Python)"
-          },
-          "pythonPath": {
-            "title": "Python Executable Path"
-          }
         }
       },
       "misc": {
@@ -1372,16 +1394,10 @@
       "mavenHomePlaceholder": "e.g. D:/Program Files/apache-maven-3.9.9",
       "pythonPath": "Python interpreter",
       "pythonPathNotes": "Leave empty to use python from the system PATH.",
-      "pythonPathPlaceholder": "auto-detected if empty"
-    },
-    "detected": {
-      "title": "Detected environment (read-only)",
-      "notes": "Detected automatically from environment variables / PATH; change the system variables to update.",
-      "hadoopHome": "Hadoop home (HADOOP_HOME)",
-      "mavenHome": "Maven home (MAVEN_HOME)",
-      "dotPath": "Graphviz dot",
-      "plantumlServer": "PlantUML server",
-      "unset": "Not detected"
+      "pythonPathPlaceholder": "auto-detected if empty",
+      "hadoopHome": "Hadoop home",
+      "hadoopHomeNotes": "Leave empty to use the system HADOOP_HOME.",
+      "hadoopHomePlaceholder": "e.g. D:/hadoop/hadoop-3.1.3"
     }
   },
   "ai": {
@@ -1426,7 +1442,19 @@
     "noAgent": "No external AI agent detected",
     "taskFailed": "Failed to write task file",
     "launchFailed": "Failed to launch AI",
-    "generateSpec": "Generate AI spec files (AGENTS.md / CLAUDE.md)"
+    "generateSpec": "Generate AI spec files (AGENTS.md / CLAUDE.md)",
+    "bubbleThinking": "Thinking…",
+    "bubbleContextTip": "Answer is improved using the selected text",
+    "bubbleSuggesting": "Suggested follow-ups…",
+    "bubbleContinuePlaceholder": "Ask a follow-up…",
+    "bubbleFollowupDetail": "Can you explain that in more detail?",
+    "bubbleFollowupExample": "Can you give me an example?",
+    "bubbleFollowupDiff": "How is it different from a related concept?",
+    "bubbleSpeak": "Read aloud",
+    "bubbleStopSpeak": "Stop reading",
+    "bubbleRegenerate": "Regenerate",
+    "copiedAnswer": "Answer copied to clipboard",
+    "bubbleDragTip": "Drag the title bar to move"
   },
   "aiPref": {
     "chatTitle": "In-app AI chat",

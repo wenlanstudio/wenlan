@@ -308,6 +308,21 @@ export async function renderDiagram({
         }
     }
 
+    // Same shape for PlantUML: the host runs the local jar (`java -jar …`),
+    // which draws offline and keeps the diagram source on the machine. A host
+    // without one — or one whose jar/Java is unusable — falls through to the
+    // public render server below, and the block says so.
+    let plantumlFallback = false;
+    if (type === 'plantuml' && renderExternalDiagram) {
+        try {
+            await renderExternalDiagram(type, code, target);
+            return;
+        }
+        catch {
+            plantumlFallback = true;
+        }
+    }
+
     // An `svg` fence carries the complete drawing as markup. The host
     // validates + normalizes it (same rules as the deck's svgHost) and
     // injects a vector `<svg>` — 2026-11-29 拍板：视图里一切矢量，栅格化只在
@@ -356,6 +371,19 @@ export async function renderDiagram({
         const diagram = render.parse(code, plantumlServer);
         target.innerHTML = '';
         diagram.insertImgElement(target);
+        if (plantumlFallback) {
+            // Light-touch notice: a tooltip on hover, never an error card — the
+            // server drew it, and that is worth knowing (it needs the network
+            // and sends the diagram source to a third party).
+            const img = target.querySelector('img');
+            if (img) {
+                img.setAttribute('data-plantuml-engine', 'remote');
+                img.setAttribute(
+                    'title',
+                    'Rendered by the public PlantUML server — set up a local PlantUML in Preferences → Image',
+                );
+            }
+        }
     }
     else if (type === 'vega-lite') {
         // Same cache rationale as mermaid (svg renderer, tooltip/actions off —
@@ -425,10 +453,13 @@ export async function renderDiagram({
         target.innerHTML = '';
         const svg = viz.renderSVGElement(code);
         if (graphvizFallback) {
-            // Light-touch notice: a tooltip on hover, never an error card.
+            // Light-touch notice: a tooltip on hover, never an error card. The
+            // WASM compiler has no fonts or plugins from the installed
+            // Graphviz, so the drawing can differ from what dot.exe produces.
             svg.setAttribute('data-graphviz-engine', 'wasm-fallback');
             const title = document.createElementNS('http://www.w3.org/2000/svg', 'title');
-            title.textContent = 'Rendered with the built-in WASM engine - dot.exe was unavailable';
+            title.textContent
+                = 'Rendered with the built-in WASM engine — dot.exe was unavailable, so fonts, plugins and layout may differ from the installed Graphviz';
             svg.insertBefore(title, svg.firstChild);
         }
         target.appendChild(svg);

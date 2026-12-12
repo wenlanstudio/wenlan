@@ -441,7 +441,6 @@
         "isHtmlEnabled": "HTML レンダリングを有効にする",
         "softNewlineAsSpace": "ソフト改行をスペースとして扱う",
         "sequenceTheme": "シーケンス図のテーマ",
-        "plantumlServer": "PlantUML サーバーの URL",
         "theme": "Wenlan で使用するテーマの選択",
         "followSystemTheme": "システムのテーマに従う",
         "lightModeTheme": "システムがライトモードの時に使用するテーマ",
@@ -456,7 +455,9 @@
         "fileSortOrder": "開いたフォルダー内のファイルの並べ替え順、昇順または降順",
         "openedFilesInSidebar": "開いているファイルをサイドバーに表示するかどうか",
         "showPandocConvert": "Pandoc 変換メニューを表示します。Pandoc がインストールされている必要があります。",
-        "graphvizDotPath": "Graphviz dot executable path"
+        "graphvizDotPath": "Graphviz dot executable path",
+        "plantumlJarPath": "ローカル描画に使う PlantUML jar",
+        "plantumlJavaPath": "PlantUML jar を実行する Java 実行ファイル"
       }
     },
     "categories": {
@@ -492,11 +493,11 @@
         "requiresRestart": "再起動が必要",
         "hideScrollbars": "スクロールバーを隠す",
         "interfaceMode": {
-          "title": "インターフェース モード",
-          "notes": "通常：メニュー バーを常に表示し、コンテンツはタイトル バーの下から開始。ギーク：コンテンツを上端まで表示し、メニューを非表示にして設定はサイドバーのギアから。",
-          "normal": "通常",
-          "geek": "ギーク",
-          "geekMenuHint": "極客モードではメニューバーが隠れます：Alt を押すか左上の「文」を右クリックすると表示され、Ctrl+Shift+P でコマンドパレットを開けます。",
+          "title": "インターフェース ビュー",
+          "notes": "通常ビュー：メニュー バーを常に表示し、コンテンツはタイトル バーの下から開始。ギーク ビュー：コンテンツを上端まで表示し、メニューを非表示にして設定はサイドバーのギアから。",
+          "normal": "通常ビュー",
+          "geek": "ギーク ビュー",
+          "geekMenuHint": "ギーク ビューではメニュー バーが隠れます：Alt を押すか左上の「文」を右クリックすると表示され、Ctrl+Shift+P でコマンド パレットを開けます。",
           "geekGear": "設定"
         },
         "menuBar": {
@@ -689,7 +690,36 @@
         "neverDetected": "検出されたことがない",
         "neverSuccessful": "成功したことがない"
       },
-      "defaultBehavior": "Wenlan に画像を貼り付けまたはドラッグした後のデフォルト動作"
+      "defaultBehavior": "Wenlan に画像を貼り付けまたはドラッグした後のデフォルト動作",
+      "diagrams": {
+        "title": "図表のレンダリング",
+        "notes": "Graphviz と PlantUML はこの端末にインストールされたツールで描画します。見つからない場合のみ代替手段に切り替えます。",
+        "graphviz": {
+          "title": "Graphviz dot 実行ファイル",
+          "placeholder": "空欄なら自動検出"
+        },
+        "plantumlJar": {
+          "title": "PlantUML jar",
+          "placeholder": "空欄なら自動検出"
+        },
+        "plantumlJava": {
+          "title": "PlantUML を実行する Java（11 以降）",
+          "placeholder": "空欄なら自動検出"
+        },
+        "status": {
+          "graphviz": "Graphviz エンジン",
+          "plantuml": "PlantUML エンジン",
+          "wasm": "内蔵 JS エンジン",
+          "remote": "公開サービス"
+        },
+        "hint": {
+          "graphvizLocal": "インストール済みの Graphviz で描画しています。",
+          "graphvizFallback": "Graphviz が見つからないため、内蔵 JS エンジンで描画しています。フォント、プラグイン、レイアウトがインストール済みの Graphviz と異なる場合があります。Graphviz をインストールするか、上でパスを指定してください。",
+          "plantumlLocal": "ローカルの PlantUML jar で描画しています。図のソースは端末外に出ません。",
+          "plantumlFallback": "ローカルの PlantUML が使えないため、図は公開サービス plantuml.com に送信して描画します。ネットワーク接続が必要で、図のソースが第三者に渡ります。ローカルの jar を設定すればオフラインで描画できます。"
+        },
+        "redetect": "再検出"
+      }
     },
     "markdown": {
       "title": "Markdown",
@@ -720,14 +750,6 @@
         },
         "drawioServer": {
           "title": "DrawIO 埋め込みサーバー URL"
-        },
-        "matplotlib": {
-          "enabled": {
-            "title": "Matplotlib 図を有効にする（ローカル Python でコードを実行）"
-          },
-          "pythonPath": {
-            "title": "Python 実行ファイルのパス"
-          }
         }
       },
       "misc": {
@@ -1372,16 +1394,10 @@
       "mavenHomePlaceholder": "例：D:/Program Files/apache-maven-3.9.9",
       "pythonPath": "Python インタプリタ",
       "pythonPathNotes": "空の場合はシステム PATH の python を使用します。",
-      "pythonPathPlaceholder": "空なら自動検出"
-    },
-    "detected": {
-      "title": "環境検出（読み取り専用）",
-      "notes": "環境変数 / PATH から自動検出されます。変更するにはシステム変数を更新してください。",
-      "hadoopHome": "Hadoop ディレクトリ（HADOOP_HOME）",
-      "mavenHome": "Maven ディレクトリ（MAVEN_HOME）",
-      "dotPath": "Graphviz dot",
-      "plantumlServer": "PlantUML サーバー",
-      "unset": "検出されず"
+      "pythonPathPlaceholder": "空なら自動検出",
+      "hadoopHome": "Hadoop ホーム",
+      "hadoopHomeNotes": "空欄なら環境変数 HADOOP_HOME を使用します。",
+      "hadoopHomePlaceholder": "例: D:/hadoop/hadoop-3.1.3"
     }
   },
   "ai": {
@@ -1426,7 +1442,19 @@
     "noAgent": "外部 AI エージェントが見つかりません",
     "taskFailed": "タスクファイルの書き込みに失敗しました",
     "launchFailed": "AI の起動に失敗しました",
-    "generateSpec": "AI 仕様ファイルを生成（AGENTS.md / CLAUDE.md）"
+    "generateSpec": "AI 仕様ファイルを生成（AGENTS.md / CLAUDE.md）",
+    "bubbleThinking": "考え中…",
+    "bubbleContextTip": "選択したテキストを踏まえて回答を最適化しています",
+    "bubbleSuggesting": "追加の質問を提案中…",
+    "bubbleContinuePlaceholder": "追加で質問する…",
+    "bubbleFollowupDetail": "もう少し詳しく説明できますか？",
+    "bubbleFollowupExample": "例を挙げてもらえますか？",
+    "bubbleFollowupDiff": "似た概念とどう違いますか？",
+    "bubbleSpeak": "読み上げ",
+    "bubbleStopSpeak": "読み上げを停止",
+    "bubbleRegenerate": "再生成",
+    "copiedAnswer": "回答をクリップボードにコピーしました",
+    "bubbleDragTip": "タイトルバーをドラッグして移動"
   },
   "aiPref": {
     "chatTitle": "アプリ内 AI チャット",

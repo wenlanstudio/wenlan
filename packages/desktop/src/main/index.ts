@@ -50,7 +50,9 @@ import { registerSandboxIpcHandlers } from './ipc'
 import { setPlantumlServerSource } from './ipc/diagram'
 import { DEFAULT_PLANTUML_SERVER } from '@shared/types/preferences'
 import { setMatplotlibSource, warmUpPythonDetection } from './ipc/matplotlib'
+import { loadEngineProfile } from './mdcode2run/registry'
 import { setGraphvizSource } from './ipc/graphviz'
+import { setPlantumlSource } from './ipc/plantuml'
 import { initAuthManager, getAuthManager } from './auth'
 import { initTeachingProjects } from './teaching/projectsRoot'
 import { initLabCopyHandlers } from './teaching/labCopy'
@@ -158,19 +160,25 @@ try {
   }
   process.exit(1)
 }
-// PlantUML 服务地址归入只读探测（2026-11-19）：内置默认常量，不再由偏好面板配置。
+// PlantUML 服务地址是兜底通道的常量：本地 jar 不可用时才走公有服务。
 setPlantumlServerSource(() => DEFAULT_PLANTUML_SERVER)
-// matplotlib runs the document's Python only while the preference says so.
-// An empty path means "find one", which is the default: probing spawns a
-// process per candidate, so start it here rather than on the first diagram.
+// matplotlib 没有开关：围栏标成 matplotlib 且解释器可用就渲染。解释器取「代码执行」
+// 的 python.PYTHON_PATH（用户在那儿配过就用它），留空则自动探测——探测要为每个候选
+// 起进程，所以在这里预热，而不是等第一张图。
 setMatplotlibSource(() => ({
-  enabled: accessor.preferences.getItem<boolean>('matplotlibEnabled') ?? true,
-  pythonPath: accessor.preferences.getItem<string>('matplotlibPythonPath') ?? ''
+  pythonPath: String(loadEngineProfile().python?.PYTHON_PATH ?? '')
 }))
 warmUpPythonDetection()
-// dot 路径归入只读探测（2026-11-19）：空串 = 走 GRAPHVIZ_DOT / 安装目录 / PATH 自动探测，
-// 不再由偏好面板配置。
-setGraphvizSource(() => '')
+// 图表渲染器路径（设置 → 图片 → 图表渲染）懒读偏好：改完下一次渲染即生效，不必重启。
+// 留空 = 自动探测——dot 走 GRAPHVIZ_DOT → 安装目录 → PATH，PlantUML 走
+// PLANTUML_JAR → 内置 jar，Java 走 PLANTUML_JAVA → JAVA_HOME → PATH（要 11+）。
+setGraphvizSource(() => String(accessor.preferences.getItem('graphvizDotPath') ?? ''))
+setPlantumlSource(() => ({
+  jarPath: String(accessor.preferences.getItem('plantumlJarPath') ?? ''),
+  javaPath: String(accessor.preferences.getItem('plantumlJavaPath') ?? ''),
+  // 「代码执行」里配过的 JDK 也算数：一台机器一个 Java，图表不该再让用户填第二遍。
+  jdkHome: String(loadEngineProfile().java?.JAVA_HOME ?? '')
+}))
 
 // 课程工作区根目录：安装器交接文件在此采用一次，偏好就绪后才能解析。
 initTeachingProjects(accessor.preferences, appEnvironment.paths.userDataPath)

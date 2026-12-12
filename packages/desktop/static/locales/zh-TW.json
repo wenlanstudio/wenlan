@@ -441,7 +441,6 @@
         "isHtmlEnabled": "啟用 HTML 轉譯",
         "softNewlineAsSpace": "將軟換行視為空格",
         "sequenceTheme": "序列圖主題",
-        "plantumlServer": "PlantUML 伺服器 URL",
         "theme": "選擇文覽中使用的主題",
         "followSystemTheme": "跟隨系統主題",
         "lightModeTheme": "系統處於淺色模式時使用的主題",
@@ -456,7 +455,9 @@
         "fileSortOrder": "開啟資料夾中檔案的排序順序：遞增或遞減",
         "openedFilesInSidebar": "是否在側邊欄中顯示已開啟的檔案",
         "showPandocConvert": "顯示 Pandoc 轉換選單。需要先安裝 Pandoc。",
-        "graphvizDotPath": "Graphviz dot 執行檔路徑"
+        "graphvizDotPath": "Graphviz dot 執行檔路徑",
+        "plantumlJarPath": "本機渲染用的 PlantUML jar",
+        "plantumlJavaPath": "執行 PlantUML jar 的 Java 執行檔"
       }
     },
     "categories": {
@@ -492,16 +493,16 @@
         "requiresRestart": "需要重新啟動",
         "hideScrollbars": "隱藏捲軸",
         "interfaceMode": {
-          "title": "介面模式",
-          "notes": "常規：功能表列永遠顯示，內容從標題列下方開始。極客：內容通頂、功能表列隱藏，設定由側邊欄齒輪進入。",
-          "normal": "常規",
-          "geek": "極客",
-          "geekMenuHint": "極客模式下選單列收合：按 Alt 或右鍵左上角「文」喚出選單，Ctrl+Shift+P 開啟命令面板。",
+          "title": "介面檢視",
+          "notes": "普通檢視：功能表列永遠顯示，內容從標題列下方開始。極客檢視：內容通頂、功能表列隱藏，設定由側邊欄齒輪進入。",
+          "normal": "普通檢視",
+          "geek": "極客檢視",
+          "geekMenuHint": "極客檢視下選單列收合：按 Alt 或右鍵左上角「文」喚出選單，Ctrl+Shift+P 開啟命令面板。",
           "geekGear": "設定"
         },
         "menuBar": {
           "title": "選單列",
-          "notes": "僅一般模式（自訂標題列）生效。自動隱藏：滑鼠移到選單列區域時顯示，離開後隱藏。",
+          "notes": "僅普通檢視（自訂標題列）生效。自動隱藏：滑鼠移到選單列區域時顯示，離開後隱藏。",
           "alwaysShow": "常顯示",
           "autoHide": "自動隱藏"
         },
@@ -531,7 +532,7 @@
       },
       "devMode": {
         "title": "開發模式",
-        "description": "目錄樹顯示全部檔案（含程式碼）、恢復多標籤頁、程式碼檔案預設可編輯。有已開啟的程式碼檔案標籤時無法關閉。"
+        "description": "僅極客檢視可用：目錄樹顯示全部檔案（含程式碼）、啟用多標籤頁、程式碼檔案預設可編輯。有已開啟的程式碼檔案標籤時無法關閉。"
       },
       "sidebar": {
         "title": "側邊欄",
@@ -689,7 +690,36 @@
         "neverDetected": "從未偵測",
         "neverSuccessful": "從未成功"
       },
-      "defaultBehavior": "貼上或拖曳圖片到文覽後的預設行為"
+      "defaultBehavior": "貼上或拖曳圖片到文覽後的預設行為",
+      "diagrams": {
+        "title": "圖表渲染",
+        "notes": "Graphviz 與 PlantUML 優先用本機已安裝的工具渲染，找不到時才回退。",
+        "graphviz": {
+          "title": "Graphviz dot 執行檔",
+          "placeholder": "留空則自動偵測"
+        },
+        "plantumlJar": {
+          "title": "PlantUML jar",
+          "placeholder": "留空則自動偵測"
+        },
+        "plantumlJava": {
+          "title": "執行 PlantUML 的 Java（11 以上）",
+          "placeholder": "留空則自動偵測"
+        },
+        "status": {
+          "graphviz": "Graphviz 引擎",
+          "plantuml": "PlantUML 引擎",
+          "wasm": "內建 JS 引擎",
+          "remote": "公有服務"
+        },
+        "hint": {
+          "graphvizLocal": "正在使用本機安裝的 Graphviz 渲染。",
+          "graphvizFallback": "未偵測到 Graphviz，目前由內建 JS 引擎渲染：字型、外掛與版面可能與本機 Graphviz 不一致。建議安裝 Graphviz，或在上方填寫其路徑。",
+          "plantumlLocal": "正在使用本機 PlantUML jar 渲染，圖表原始碼不會離開這台機器。",
+          "plantumlFallback": "本機沒有可用的 PlantUML，圖表會送到公有 plantuml.com 服務渲染：需要連網，且圖表原始碼會交給第三方。設定本機 jar 後即可離線渲染。"
+        },
+        "redetect": "重新偵測"
+      }
     },
     "markdown": {
       "title": "PicGo 設定",
@@ -720,14 +750,6 @@
         },
         "drawioServer": {
           "title": "DrawIO 線上渲染服務位址"
-        },
-        "matplotlib": {
-          "enabled": {
-            "title": "啟用 Matplotlib 圖表（將以本機 Python 執行程式碼）"
-          },
-          "pythonPath": {
-            "title": "Python 可執行檔路徑"
-          }
         }
       },
       "misc": {
@@ -1372,16 +1394,10 @@
       "mavenHomePlaceholder": "例：D:/Program Files/apache-maven-3.9.9",
       "pythonPath": "Python 直譯器",
       "pythonPathNotes": "留空則使用系統 PATH 中的 Python。",
-      "pythonPathPlaceholder": "留空自動偵測"
-    },
-    "detected": {
-      "title": "環境偵測（唯讀）",
-      "notes": "由系統環境變數 / PATH 自動偵測，修改系統變數後生效。",
-      "hadoopHome": "Hadoop 目錄（HADOOP_HOME）",
-      "mavenHome": "Maven 目錄（MAVEN_HOME）",
-      "dotPath": "Graphviz dot",
-      "plantumlServer": "PlantUML 服務",
-      "unset": "未偵測到"
+      "pythonPathPlaceholder": "留空自動偵測",
+      "hadoopHome": "Hadoop 目錄",
+      "hadoopHomeNotes": "留空則使用系統環境變數 HADOOP_HOME。",
+      "hadoopHomePlaceholder": "例如 D:/hadoop/hadoop-3.1.3"
     }
   },
   "ai": {
@@ -1426,7 +1442,19 @@
     "noAgent": "未偵測到外部 AI",
     "taskFailed": "任務檔案寫入失敗",
     "launchFailed": "AI 啟動失敗",
-    "generateSpec": "產生 AI 規範檔案（AGENTS.md / CLAUDE.md）"
+    "generateSpec": "產生 AI 規範檔案（AGENTS.md / CLAUDE.md）",
+    "bubbleThinking": "正在思考…",
+    "bubbleContextTip": "回答時會結合選取內容來優化",
+    "bubbleSuggesting": "正在產生追問建議…",
+    "bubbleContinuePlaceholder": "繼續提問…",
+    "bubbleFollowupDetail": "能再詳細一點嗎？",
+    "bubbleFollowupExample": "能舉個例子嗎？",
+    "bubbleFollowupDiff": "和相關概念有什麼區別？",
+    "bubbleSpeak": "朗讀",
+    "bubbleStopSpeak": "停止朗讀",
+    "bubbleRegenerate": "重新產生",
+    "copiedAnswer": "回答已複製到剪貼簿",
+    "bubbleDragTip": "拖曳標題欄可移動浮窗"
   },
   "aiPref": {
     "chatTitle": "站內問答",

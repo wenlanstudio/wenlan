@@ -4,6 +4,7 @@ import { join } from 'path'
 import { ipcMain } from 'electron'
 import type { ExternalDiagramResult } from '@shared/types/ipc'
 import { graphvizDotPath, renderGraphvizWithDot } from './graphviz'
+import { renderPlantumlLocally } from './plantuml'
 
 // Matplotlib has no browser implementation: the code has to run under a real
 // Python. The main process runs the document's snippet in a short-lived
@@ -389,7 +390,6 @@ export const parseRendererOutput = (stdout: string): ExternalDiagramResult | nul
 }
 
 interface MatplotlibConfig {
-  enabled: boolean
   pythonPath: string
 }
 
@@ -413,20 +413,17 @@ export const registerMatplotlibHandlers = (): void => {
       if (type === 'graphviz') {
         return renderGraphvizWithDot(code, graphvizDotPath(), opts?.format ?? 'png')
       }
+      // PlantUML prefers the local jar; a failure is not fatal either — the
+      // renderer falls back to the public render server.
+      if (type === 'plantuml') {
+        return renderPlantumlLocally(code, { format: opts?.format ?? 'png' })
+      }
       if (type !== 'matplotlib') return { ok: false, error: `No external renderer for ${type}` }
       if (!configuredSource) return { ok: false, error: 'Invalid matplotlib request' }
 
-      const { enabled, pythonPath } = configuredSource()
-      if (!enabled) {
-        return {
-          ok: false,
-          error:
-            'Matplotlib diagrams are disabled — they run your code with a local Python. '
-          + 'Enable them in Preferences → Markdown.',
-        }
-      }
+      const { pythonPath } = configuredSource()
 
-      // An empty preference means "find one"; anything typed there wins.
+      // 「代码执行」里配过的解释器优先；留空则自动探测。
       const configured = parsePythonCommand(pythonPath)
       const interpreter = configured.command ? configured : await detectPython()
       if (!interpreter) {
@@ -434,7 +431,7 @@ export const registerMatplotlibHandlers = (): void => {
           ok: false,
           error:
             'No Python with matplotlib was found. Install it (`pip install matplotlib`) '
-            + 'or set the interpreter in Preferences → Markdown.',
+            + 'or set the interpreter in Preferences → Code Execution.',
         }
       }
       const label = [interpreter.command, ...interpreter.args].join(' ')
@@ -474,7 +471,7 @@ export const registerMatplotlibHandlers = (): void => {
             ok: false,
             error:
               `Could not run "${label}" — ${err.message}. `
-              + 'Set the Python path in Preferences → Markdown.',
+              + 'Set the Python path in Preferences → Code Execution.',
           })
         })
 

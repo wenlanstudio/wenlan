@@ -38,8 +38,10 @@
 npm run fetch:plantuml
 ```
 
-该命令从 Maven Central 下载未经修改的官方二进制到 `host/lib/plantuml.jar`（已 gitignore）。
-PlantUML 以 **GPL-3.0** 发布，源码与许可见上游：
-https://github.com/plantuml/plantuml
+该命令从 Maven Central 下载未经修改的官方 **Apache-2.0** 构建
+（`net.sourceforge.plantuml:plantuml-asl`）到 `host/lib/plantuml.jar`（已 gitignore）。
+版本与 SHA-256 钉死在 `tools/fetch-plantuml.js`；`scripts/sync-md2slides.mjs` 会把
+同一份 jar 复制进桌面版安装包，供 PlantUML 图离线渲染使用。
 
-如果你把该 jar 再分发出去，需要同时遵守 GPL-3.0。
+源码与许可见上游：https://github.com/plantuml/plantuml
+Apache-2.0 全文随桌面版安装包分发（`static/licenses/plantuml-APACHE-2.0.txt`）。

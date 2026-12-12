@@ -17,9 +17,12 @@ const { frontMatterValue } = require("../front-matter")
 const { hadoopHomeOf, classPathOf } = require("../mr/env")
 const { resolveMaxChars } = require("../runners/output-cap")
 
-const create = ({ config = {} } = {}) => {
+const create = ({ config = {}, engineConfig = {} } = {}) => {
   const sessions = new SessionManager()
   const maxChars = resolveMaxChars({ maxChars: config.MAX_OUTPUT_CHARS })
+
+  /** 引擎层 hadoop.HADOOP_HOME（跨族）；没配就交给 hadoopHomeOf 回落环境变量。 */
+  const hadoopHome = () => hadoopHomeOf(engineConfig?.hadoop?.HADOOP_HOME)
 
   /**
    * JAVA_HOME 的优先级：
@@ -39,10 +42,11 @@ const create = ({ config = {} } = {}) => {
 
   /**
    * class-path 的优先级：front-matter `code-exec.java.class-path` → 前言顶层（旧写法）→
-   * 引擎配置 java.CLASS_PATH → HADOOP_HOME 派生（完整发行版的 8 段客户端 jar 全集）。
+   * 引擎配置 java.CLASS_PATH → Hadoop 发行版派生（完整发行版的 8 段客户端 jar 全集）。
    * 键名抄 `java --class-path`（工具链的写法），大小写不敏感；值可以是 `;` 分隔的字符串，
    * 也可以是数组；`dir/*` 的展开在 runners/java.js 里做。末级回退让讲义不必手写
-   * 一长串 share/hadoop/* 路径——只要机器上 HADOOP_HOME 指向完整发行版即可。
+   * 一长串 share/hadoop/* 路径——引擎配置 hadoop.HADOOP_HOME 或系统 HADOOP_HOME
+   * 指向完整发行版即可。
    */
   const classPath = fm => {
     const declared = frontMatterValue(fm, "class-path", "java")
@@ -51,7 +55,7 @@ const create = ({ config = {} } = {}) => {
     if (Array.isArray(configured)) return configured.join(path.delimiter)
     const text = String(configured ?? "").trim()
     if (text) return text
-    return classPathOf("", hadoopHomeOf())
+    return classPathOf("", hadoopHome())
   }
 
   /** 相对 class-path 的基准目录 = 文档所在目录；没有就保持相对，交给进程 cwd。 */

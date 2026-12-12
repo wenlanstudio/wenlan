@@ -441,7 +441,6 @@
         "isHtmlEnabled": "Habilitar renderização HTML",
         "softNewlineAsSpace": "Tratar quebras de linha suaves como espaços",
         "sequenceTheme": "Tema do diagrama de sequência",
-        "plantumlServer": "URL do servidor PlantUML",
         "theme": "Selecionar o tema usado no Wenlan",
         "followSystemTheme": "Seguir tema do sistema",
         "lightModeTheme": "Tema a ser usado quando o sistema está no modo claro",
@@ -456,7 +455,9 @@
         "fileSortOrder": "Ordem de classificação dos arquivos nas pastas abertas: ascendente ou descendente.",
         "openedFilesInSidebar": "Se os arquivos abertos são mostrados na barra lateral.",
         "showPandocConvert": "Mostrar o menu de conversão do Pandoc. Requer o Pandoc instalado.",
-        "graphvizDotPath": "Graphviz dot executable path"
+        "graphvizDotPath": "Graphviz dot executable path",
+        "plantumlJarPath": "jar do PlantUML usado na renderização local",
+        "plantumlJavaPath": "Executável Java que roda o jar do PlantUML"
       }
     },
     "categories": {
@@ -492,11 +493,11 @@
         "requiresRestart": "Requer reinicialização",
         "hideScrollbars": "Ocultar barras de rolagem",
         "interfaceMode": {
-          "title": "Modo de interface",
-          "notes": "Normal: barra de menus sempre visível, conteúdo abaixo da barra de título. Geek: conteúdo até a borda, menu oculto, configurações pelo ícone na barra lateral.",
-          "normal": "Normal",
-          "geek": "Geek",
-          "geekMenuHint": "No modo Geek, a barra de menus fica oculta: pressione Alt ou clique com o botão direito no botão «文» no canto superior esquerdo para exibi-la; Ctrl+Shift+P abre a paleta de comandos.",
+          "title": "Visualização da interface",
+          "notes": "Visualização normal: barra de menus sempre visível, conteúdo abaixo da barra de título. Visualização Geek: conteúdo até a borda, menu oculto, configurações pelo ícone na barra lateral.",
+          "normal": "Visualização normal",
+          "geek": "Visualização Geek",
+          "geekMenuHint": "Na visualização Geek, a barra de menus fica oculta: pressione Alt ou clique com o botão direito no botão «文» no canto superior esquerdo para exibi-la; Ctrl+Shift+P abre a paleta de comandos.",
           "geekGear": "Configurações"
         },
         "menuBar": {
@@ -689,7 +690,36 @@
         "neverDetected": "Nunca detectado",
         "neverSuccessful": "Nunca bem-sucedido"
       },
-      "defaultBehavior": "O comportamento padrão após colar ou arrastar a imagem para o Wenlan"
+      "defaultBehavior": "O comportamento padrão após colar ou arrastar a imagem para o Wenlan",
+      "diagrams": {
+        "title": "Renderização de diagramas",
+        "notes": "Graphviz e PlantUML são desenhados com as ferramentas instaladas nesta máquina. O Wenlan só usa uma alternativa quando elas faltam.",
+        "graphviz": {
+          "title": "Executável dot do Graphviz",
+          "placeholder": "Vazio para detecção automática"
+        },
+        "plantumlJar": {
+          "title": "jar do PlantUML",
+          "placeholder": "Vazio para detecção automática"
+        },
+        "plantumlJava": {
+          "title": "Java para o PlantUML (11 ou mais recente)",
+          "placeholder": "Vazio para detecção automática"
+        },
+        "status": {
+          "graphviz": "Motor Graphviz",
+          "plantuml": "Motor PlantUML",
+          "wasm": "Motor JS integrado",
+          "remote": "Serviço público"
+        },
+        "hint": {
+          "graphvizLocal": "Os diagramas são desenhados pelo Graphviz instalado.",
+          "graphvizFallback": "O Graphviz não foi encontrado, então os diagramas são desenhados pelo motor JS integrado: fontes, plugins e layout podem diferir do Graphviz instalado. Instale o Graphviz ou informe o caminho acima.",
+          "plantumlLocal": "Os diagramas são desenhados pelo jar local do PlantUML; nada sai desta máquina.",
+          "plantumlFallback": "Não há PlantUML local disponível, então os diagramas são enviados ao serviço público plantuml.com: isso exige conexão de rede e entrega o código do diagrama a terceiros. Configure um jar local para desenhar offline."
+        },
+        "redetect": "Verificar novamente"
+      }
     },
     "markdown": {
       "title": "Markdown",
@@ -720,14 +750,6 @@
         },
         "drawioServer": {
           "title": "URL do servidor DrawIO"
-        },
-        "matplotlib": {
-          "enabled": {
-            "title": "Ativar diagramas Matplotlib (executa o código com um Python local)"
-          },
-          "pythonPath": {
-            "title": "Caminho do executável Python"
-          }
         }
       },
       "misc": {
@@ -1372,16 +1394,10 @@
       "mavenHomePlaceholder": "ex.: D:/Program Files/apache-maven-3.9.9",
       "pythonPath": "Interpretador Python",
       "pythonPathNotes": "Deixe vazio para usar o python do PATH do sistema.",
-      "pythonPathPlaceholder": "vazio = detectar automaticamente"
-    },
-    "detected": {
-      "title": "Ambiente detectado (somente leitura)",
-      "notes": "Detectado automaticamente das variáveis de ambiente / PATH; altere as variáveis do sistema para atualizar.",
-      "hadoopHome": "Diretório Hadoop (HADOOP_HOME)",
-      "mavenHome": "Diretório do Maven (MAVEN_HOME)",
-      "dotPath": "Graphviz dot",
-      "plantumlServer": "Servidor PlantUML",
-      "unset": "Não detectado"
+      "pythonPathPlaceholder": "vazio = detectar automaticamente",
+      "hadoopHome": "Diretório do Hadoop",
+      "hadoopHomeNotes": "Deixe vazio para usar a variável de sistema HADOOP_HOME.",
+      "hadoopHomePlaceholder": "ex.: D:/hadoop/hadoop-3.1.3"
     }
   },
   "ai": {
@@ -1426,7 +1442,19 @@
     "noAgent": "Nenhum agente de IA externo detectado",
     "taskFailed": "Falha ao gravar o arquivo de tarefa",
     "launchFailed": "Falha ao iniciar a IA",
-    "generateSpec": "Gerar arquivos de especificação de IA (AGENTS.md / CLAUDE.md)"
+    "generateSpec": "Gerar arquivos de especificação de IA (AGENTS.md / CLAUDE.md)",
+    "bubbleThinking": "Pensando…",
+    "bubbleContextTip": "A resposta é melhorada com o texto selecionado",
+    "bubbleSuggesting": "Sugerindo perguntas…",
+    "bubbleContinuePlaceholder": "Faça uma pergunta de acompanhamento…",
+    "bubbleFollowupDetail": "Pode explicar com mais detalhes?",
+    "bubbleFollowupExample": "Pode dar um exemplo?",
+    "bubbleFollowupDiff": "Como isso difere de um conceito relacionado?",
+    "bubbleSpeak": "Ler em voz alta",
+    "bubbleStopSpeak": "Parar leitura",
+    "bubbleRegenerate": "Regenerar",
+    "copiedAnswer": "Resposta copiada para a área de transferência",
+    "bubbleDragTip": "Arraste a barra de título para mover"
   },
   "aiPref": {
     "chatTitle": "Chat com IA no app",

@@ -7,8 +7,8 @@
 // is mechanically derived from schema.json in a follow-up.
 
 /**
- * PlantUML 渲染服务地址：2026-11-19 起归入只读探测，不再作为用户可配置偏好。
- * 与 Markdown / 代码执行面板探测区、main 注入源共用这一处常量。
+ * PlantUML 公有渲染服务：只作为本地 jar 不可用时的兜底（需联网，源码外发第三方）。
+ * 与 main 注入源、渲染层兜底链路共用这一处常量。
  */
 export const DEFAULT_PLANTUML_SERVER = 'https://www.plantuml.com/plantuml'
 
@@ -66,6 +66,10 @@ export interface IUserPreferences {
   multilineBlockquote?: boolean
   isHtmlEnabled?: boolean
   softNewlineAsSpace?: boolean
+  /** 图表渲染器路径（设置 → 图片 → 图表渲染）；留空 = 自动探测。 */
+  graphvizDotPath?: string
+  plantumlJarPath?: string
+  plantumlJavaPath?: string
   theme?: string
   spellcheckerEnabled?: boolean
   spellcheckerNoUnderline?: boolean

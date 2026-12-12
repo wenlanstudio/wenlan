@@ -440,7 +440,6 @@
         "isHtmlEnabled": "HTML-weergave inschakelen",
         "softNewlineAsSpace": "Zachte regeleinden als spaties behandelen",
         "sequenceTheme": "Sequentiediagram thema",
-        "plantumlServer": "PlantUML server-URL",
         "theme": "Selecteer het thema voor Wenlan",
         "followSystemTheme": "Systeemthema volgen",
         "lightModeTheme": "Thema voor lichte modus",
@@ -456,7 +455,9 @@
         "fileSortOrder": "Sorteervolgorde voor bestanden in geopende mappen: oplopend of aflopend.",
         "openedFilesInSidebar": "Geopende bestanden tonen in de zijbalk.",
         "showPandocConvert": "Het Pandoc-conversiemenu tonen. Vereist een installatie van Pandoc.",
-        "graphvizDotPath": "Graphviz dot executable path"
+        "graphvizDotPath": "Graphviz dot executable path",
+        "plantumlJarPath": "PlantUML-jar voor lokale rendering",
+        "plantumlJavaPath": "Java-programma dat de PlantUML-jar uitvoert"
       }
     },
     "categories": {
@@ -492,11 +493,11 @@
         "requiresRestart": "Herstart vereist",
         "hideScrollbars": "Schuifbalken verbergen",
         "interfaceMode": {
-          "title": "Interfacemodus",
-          "notes": "Normaal: menubalk altijd zichtbaar, inhoud begint onder de titelbalk. Geek: inhoud tot de rand, menu verborgen, instellingen via het tandwiel in de zijbalk.",
-          "normal": "Normaal",
-          "geek": "Geek",
-          "geekMenuHint": "In de geek-modus is de menubalk verborgen: druk op Alt of klik met de rechtermuisknop op de knop '文' linksboven om hem te tonen; Ctrl+Shift+P opent het opdrachtenpalet.",
+          "title": "Interfaceweergave",
+          "notes": "Normale weergave: menubalk altijd zichtbaar, inhoud begint onder de titelbalk. Geek-weergave: inhoud tot de rand, menu verborgen, instellingen via het tandwiel in de zijbalk.",
+          "normal": "Normale weergave",
+          "geek": "Geek-weergave",
+          "geekMenuHint": "In de Geek-weergave is de menubalk verborgen: druk op Alt of klik met de rechtermuisknop op de knop '文' linksboven om hem te tonen; Ctrl+Shift+P opent het opdrachtenpalet.",
           "geekGear": "Instellingen"
         },
         "menuBar": {
@@ -689,7 +690,36 @@
         "pleaseInstall": "Installeer a.u.b.",
         "scriptPath": "Scriptpad"
       },
-      "defaultBehavior": "Het standaardgedrag na plakken of slepen van een afbeelding naar Wenlan"
+      "defaultBehavior": "Het standaardgedrag na plakken of slepen van een afbeelding naar Wenlan",
+      "diagrams": {
+        "title": "Diagramrendering",
+        "notes": "Graphviz en PlantUML worden getekend met de tools die op deze computer zijn geïnstalleerd. Wenlan valt alleen terug als ze ontbreken.",
+        "graphviz": {
+          "title": "Graphviz dot-programma",
+          "placeholder": "Leeg laten voor automatische detectie"
+        },
+        "plantumlJar": {
+          "title": "PlantUML-jar",
+          "placeholder": "Leeg laten voor automatische detectie"
+        },
+        "plantumlJava": {
+          "title": "Java voor PlantUML (11 of nieuwer)",
+          "placeholder": "Leeg laten voor automatische detectie"
+        },
+        "status": {
+          "graphviz": "Graphviz-engine",
+          "plantuml": "PlantUML-engine",
+          "wasm": "Ingebouwde JS-engine",
+          "remote": "Publieke dienst"
+        },
+        "hint": {
+          "graphvizLocal": "Diagrammen worden getekend door de geïnstalleerde Graphviz.",
+          "graphvizFallback": "Graphviz is niet gevonden, dus diagrammen worden getekend door de ingebouwde JS-engine: lettertypen, plug-ins en lay-out kunnen afwijken van de geïnstalleerde Graphviz. Installeer Graphviz of vul hierboven het pad in.",
+          "plantumlLocal": "Diagrammen worden getekend door de lokale PlantUML-jar; er verlaat niets deze computer.",
+          "plantumlFallback": "Er is geen lokale PlantUML beschikbaar, dus diagrammen gaan naar de publieke dienst plantuml.com: dat vereist een netwerkverbinding en geeft de diagrambron door aan derden. Stel een lokale jar in om offline te tekenen."
+        },
+        "redetect": "Opnieuw controleren"
+      }
     },
     "markdown": {
       "title": "Markdown",
@@ -720,14 +750,6 @@
         },
         "drawioServer": {
           "title": "DrawIO embed-server-URL"
-        },
-        "matplotlib": {
-          "enabled": {
-            "title": "Matplotlib-diagrammen inschakelen (voert code uit met lokale Python)"
-          },
-          "pythonPath": {
-            "title": "Pad naar uitvoerbaar Python-bestand"
-          }
         }
       },
       "misc": {
@@ -1372,16 +1394,10 @@
       "mavenHomePlaceholder": "bijv. D:/Program Files/apache-maven-3.9.9",
       "pythonPath": "Python-interpreter",
       "pythonPathNotes": "Leeg laten om python uit het systeem-PATH te gebruiken.",
-      "pythonPathPlaceholder": "leeg = automatisch detecteren"
-    },
-    "detected": {
-      "title": "Gedetecteerde omgeving (alleen lezen)",
-      "notes": "Automatisch gedetecteerd uit omgevingsvariabelen / PATH; wijzig systeemvariabelen om bij te werken.",
-      "hadoopHome": "Hadoop-map (HADOOP_HOME)",
-      "mavenHome": "Maven-map (MAVEN_HOME)",
-      "dotPath": "Graphviz dot",
-      "plantumlServer": "PlantUML-server",
-      "unset": "Niet gedetecteerd"
+      "pythonPathPlaceholder": "leeg = automatisch detecteren",
+      "hadoopHome": "Hadoop-map",
+      "hadoopHomeNotes": "Laat leeg om de systeemvariabele HADOOP_HOME te gebruiken.",
+      "hadoopHomePlaceholder": "bijv. D:/hadoop/hadoop-3.1.3"
     }
   },
   "ai": {
@@ -1426,7 +1442,19 @@
     "noAgent": "Geen externe AI-agent gedetecteerd",
     "taskFailed": "Kan taakbestand niet schrijven",
     "launchFailed": "Kan AI niet starten",
-    "generateSpec": "AI-specificatiebestanden genereren (AGENTS.md / CLAUDE.md)"
+    "generateSpec": "AI-specificatiebestanden genereren (AGENTS.md / CLAUDE.md)",
+    "bubbleThinking": "Denken…",
+    "bubbleContextTip": "Het antwoord wordt verbeterd met de geselecteerde tekst",
+    "bubbleSuggesting": "Vervolgvragen worden voorgesteld…",
+    "bubbleContinuePlaceholder": "Stel een vervolgvraag…",
+    "bubbleFollowupDetail": "Kun je dat gedetailleerder uitleggen?",
+    "bubbleFollowupExample": "Kun je een voorbeeld geven?",
+    "bubbleFollowupDiff": "Hoe verschilt dit van een vergelijkbaar begrip?",
+    "bubbleSpeak": "Voorlezen",
+    "bubbleStopSpeak": "Voorlezen stoppen",
+    "bubbleRegenerate": "Opnieuw genereren",
+    "copiedAnswer": "Antwoord gekopieerd naar klembord",
+    "bubbleDragTip": "Sleep de titelbalk om te verplaatsen"
   },
   "aiPref": {
     "chatTitle": "AI-chat in de app",

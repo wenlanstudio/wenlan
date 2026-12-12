@@ -80,7 +80,7 @@ const getByPath = (obj: unknown, dotPath: string): unknown => {
 const TECHNICAL_TERMS: Array<{ path: string; mustContain: string }> = [
   { path: 'menu.paragraph.frontMatter', mustContain: 'Front Matter' },
   { path: 'commands.paragraph.frontMatter', mustContain: 'Front Matter' },
-  { path: 'preferences.markdown.diagrams.plantumlServer.title', mustContain: 'PlantUML' },
+  { path: 'preferences.image.diagrams.plantumlJar.title', mustContain: 'PlantUML' },
 ]
 
 // Not a script property — ru is Cyrillic and still keeps the English product

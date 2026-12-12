@@ -43,7 +43,7 @@ jobs:
           cache: npm
       - run: npm ci
 
-      # PlantUML 二进制不进仓库（GPL），e2e 的图表 fixture 需要它
+      # PlantUML 二进制不进仓库（Apache-2.0 构建），e2e 的图表 fixture 需要它
       - name: PlantUML jar
         run: npm run fetch:plantuml
 

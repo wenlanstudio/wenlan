@@ -118,6 +118,20 @@ if (!deckHtmlForQuiz.includes(quizTag)) {
 }
 console.log('发题浮层模块已注入 → resources/md2slides/quiz-deck.js + deck.html')
 
+// PlantUML jar 随桌面版安装包分发：主进程按
+// process.resourcesPath/resources/plantuml.jar 解析（dev 下是 app.getAppPath()），
+// 和 md2slides 资产走同一个 extraResources 入口。从 md2slides 钉死版本的下载产物
+// 复制；下面的闸门会校验 SHA-256，旧版 GPL jar 或半截下载都进不了安装包。
+const plantumlSrc = resolve(here, '..', 'packages', 'md2slides', 'host', 'lib', 'plantuml.jar')
+const plantumlDest = resolve(here, '..', 'packages', 'desktop', 'resources', 'plantuml.jar')
+if (!existsSync(plantumlSrc)) {
+  console.error(`缺 ${plantumlSrc}——先在 packages/md2slides 跑 npm run fetch:plantuml`)
+  process.exit(1)
+}
+mkdirSync(dirname(plantumlDest), { recursive: true })
+copyFileSync(plantumlSrc, plantumlDest)
+console.log(`PlantUML jar 已同步 → ${plantumlDest}`)
+
 // 打包前的最后一道闸门：这份目录是 extraResources 的唯一来源，缺件会让安装包
 // 静默残废（装得上、点「览/示」才炸）。宁可在这里失败，也不要出残包。
 const check = spawnSync(process.execPath, [resolve(here, 'check-md2slides-assets.mjs')], {
