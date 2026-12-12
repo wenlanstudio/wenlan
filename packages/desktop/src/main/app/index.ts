@@ -25,6 +25,7 @@ import EditorWindow from '../windows/editor'
 import SettingWindow from '../windows/setting'
 import TeachingWindow from '../windows/teaching'
 import { setOpenTeachingWindowHandler } from '../auth'
+import { guardCourseOwner } from '../teaching/courseOwnerGuard'
 import { setLanguage } from '../i18n'
 import { matchSupportedLanguage } from 'common/i18n'
 import { getNativeThemeSource, isDarkApplicationTheme } from './nativeTheme'
@@ -807,15 +808,19 @@ class App {
         openInSameWindow: boolean,
         activateTab: boolean = true
       ) => {
-        const { openFolderInNewWindow } = this._accessor.preferences.getAll()
-        if (openInSameWindow || !openFolderInNewWindow) {
-          const editor = this._windowManager.get(windowId) as EditorWindow | undefined
-          if (editor) {
-            editor.openFolder(pathname, activateTab)
-            return
+        // 课程工程按身份隔离：任何目录打开入口都要过同一道归属护栏。
+        void guardCourseOwner(pathname).then(allowed => {
+          if (!allowed) return
+          const { openFolderInNewWindow } = this._accessor.preferences.getAll()
+          if (openInSameWindow || !openFolderInNewWindow) {
+            const editor = this._windowManager.get(windowId) as EditorWindow | undefined
+            if (editor) {
+              editor.openFolder(pathname, activateTab)
+              return
+            }
           }
-        }
-        this._createEditorWindow(pathname)
+          this._createEditorWindow(pathname)
+        })
       }
     )
 

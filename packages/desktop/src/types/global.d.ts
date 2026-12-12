@@ -55,10 +55,16 @@ import type {
   Md2rTraceStateOpts
 } from '@shared/types/mdcode2run'
 import type {
+  AuthActionAck,
   AuthActionResult,
   AuthLoginParams,
   AuthRequestOptions,
   AuthRequestResult,
+  AuthProfileView,
+  AuthResetPasswordParams,
+  AuthSmsLoginParams,
+  AuthSmsRegisterParams,
+  AuthSmsSendParams,
   AuthState,
   TenantInfo
 } from '@shared/types/auth'
@@ -73,6 +79,7 @@ declare global {
   // ---- Build-time defines (electron-vite `define`) ----
   const MARKTEXT_VERSION: string
   const MARKTEXT_VERSION_STRING: string
+  const WENSHU_BASE_URL_DEFAULT: string
   const __static: string
 
   // ---- contextBridge surface ----
@@ -268,9 +275,16 @@ declare global {
   interface AuthAPI {
     request<T = unknown>(opts: AuthRequestOptions): Promise<AuthRequestResult<T>>
     login(params: AuthLoginParams): Promise<AuthActionResult>
+    sendSmsCode(params: AuthSmsSendParams): Promise<AuthActionAck>
+    smsLogin(params: AuthSmsLoginParams): Promise<AuthActionResult>
+    smsRegister(params: AuthSmsRegisterParams): Promise<AuthActionResult>
+    resetPassword(params: AuthResetPasswordParams): Promise<AuthActionAck>
     logout(): Promise<void>
     getState(): Promise<AuthState>
     listTenants(): Promise<TenantInfo[]>
+    listProfiles(): Promise<AuthProfileView[]>
+    switchProfile(key: string): Promise<AuthActionResult>
+    removeProfile(key: string): Promise<void>
     openTeaching(): Promise<void>
     onStateChanged(listener: (state: AuthState) => void): () => void
   }

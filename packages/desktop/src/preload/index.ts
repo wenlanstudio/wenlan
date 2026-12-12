@@ -33,6 +33,11 @@ import type {
 import type {
   AuthLoginParams,
   AuthRequestOptions,
+  AuthProfileView,
+  AuthResetPasswordParams,
+  AuthSmsLoginParams,
+  AuthSmsRegisterParams,
+  AuthSmsSendParams,
   AuthState,
   TenantInfo
 } from '@shared/types/auth'
@@ -423,9 +428,16 @@ const mdcode2runAPI = {
 const authAPI = {
   request: (opts: AuthRequestOptions) => invoke('auth::request', opts),
   login: (params: AuthLoginParams) => invoke('auth::login', params),
+  sendSmsCode: (params: AuthSmsSendParams) => invoke('auth::send-sms-code', params),
+  smsLogin: (params: AuthSmsLoginParams) => invoke('auth::sms-login', params),
+  smsRegister: (params: AuthSmsRegisterParams) => invoke('auth::sms-register', params),
+  resetPassword: (params: AuthResetPasswordParams) => invoke('auth::reset-password', params),
   logout: () => invoke('auth::logout'),
   getState: () => invoke('auth::get-state'),
   listTenants: (): Promise<TenantInfo[]> => invoke('auth::list-tenants'),
+  listProfiles: (): Promise<AuthProfileView[]> => invoke('auth::list-profiles'),
+  switchProfile: (key: string) => invoke('auth::switch-profile', key),
+  removeProfile: (key: string): Promise<void> => invoke('auth::remove-profile', key),
   // 机房启动壳专用（命令面板 teaching.openWindow）；日常教学走侧栏教学 tab。
   openTeaching: (): Promise<void> => invoke('auth::open-teaching-window'),
   onStateChanged: (listener: (state: AuthState) => void): (() => void) => {

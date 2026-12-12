@@ -87,6 +87,31 @@ describe('project model v2', () => {
     expect(result.message).toContain('Nested')
   })
 
+  it('records course owner and filters the local registry by identity', () => {
+    const home = temp('pm-home-owner-')
+    const root = temp('pm-owner-')
+    const result = initCourseProject(root, home, {
+      name: '归属工程',
+      courseCode: 'owner-demo',
+      ownerTenant: 7,
+      ownerUid: 659
+    })
+    expect(result.ok).toBe(true)
+    expect(readProjectManifest(root)).toMatchObject({ ownerTenant: 7, ownerUid: 659 })
+    expect(listRegisteredProjects(home, { tenantId: 7, userId: 659 })).toMatchObject([
+      { root, name: '归属工程', ownerTenant: 7, ownerUid: 659 }
+    ])
+    expect(listRegisteredProjects(home, { tenantId: 1, userId: 659 })).toEqual([])
+
+    // 存量无归属工程：由当前身份首次重新登记时补齐，绝不覆盖已有归属。
+    const legacyRoot = temp('pm-owner-legacy-')
+    initCourseProject(legacyRoot, home)
+    initCourseProject(legacyRoot, home, { ownerTenant: 7, ownerUid: 659 })
+    expect(readProjectManifest(legacyRoot)).toMatchObject({ ownerTenant: 7, ownerUid: 659 })
+    initCourseProject(legacyRoot, home, { ownerTenant: 1, ownerUid: 1 })
+    expect(readProjectManifest(legacyRoot)).toMatchObject({ ownerTenant: 7, ownerUid: 659 })
+  })
+
   it('forbids writing spec files at volume roots and generated folders', () => {
     expect(isForbiddenSpecRoot(path.parse(os.tmpdir()).root, userData)).toBe(true)
     expect(isForbiddenSpecRoot(path.join(os.tmpdir(), 'node_modules'), userData)).toBe(true)

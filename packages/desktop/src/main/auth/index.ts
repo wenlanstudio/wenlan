@@ -15,18 +15,39 @@ import fs from 'fs'
 import path from 'path'
 import log from 'electron-log'
 import type {
+  AuthActionAck,
   AuthActionResult,
+  AuthIdentity,
   AuthLoginParams,
   AuthPersisted,
   AuthRequestOptions,
   AuthRequestResult,
+  AuthResetPasswordParams,
+  AuthSmsLoginParams,
+  AuthSmsRegisterParams,
+  AuthSmsSendParams,
   AuthState,
+  AuthProfile,
+  AuthProfileView,
+  AuthProfilesFile,
   TenantInfo,
   WenshuUser
 } from '@shared/types/auth'
 
-const DEFAULT_BASE_URL = 'http://localhost:48080'
+/**
+ * 文枢后端默认地址。
+ *
+ * 构建期由 electron-vite 注入 WENSHU_BASE_URL_DEFAULT，安装包默认连线上；
+ * 运行时仍可用 WENSHU_BASE_URL 覆盖，方便开发/测试切环境。
+ * fallback 仅用于未走 electron-vite 定义的单测等场景。
+ */
+const DEFAULT_BASE_URL =
+  typeof WENSHU_BASE_URL_DEFAULT !== 'undefined'
+    ? WENSHU_BASE_URL_DEFAULT
+    : 'https://wenlanstudio.cn'
 const AUTH_FILE = 'auth.json'
+/** 双身份：多身份持久化文件。auth.json 仍是「当前身份」镜像，本文件是身份列表真源。 */
+const PROFILES_FILE = 'auth-profiles.json'
 const AUTH_API_PREFIX = '/admin-api'
 
 /** 登录 / 刷新 / 权限接口里 user 的最小面（yudao AuthPermissionInfoRespVO.UserVO） */
@@ -60,6 +81,11 @@ class AuthManager {
   private tenantId: number | null = null
   private user: WenshuUser | null = null
   private roles: string[] = []
+  /** 当前身份类型：由登录入口决定，仅 UI 展示用。 */
+  private kind: 'regular' | 'education' = 'regular'
+  /** 多身份列表（token 加密）。首次 restore 时从 auth-profiles.json 读，兼容旧单份 auth.json。 */
+  private profiles: AuthProfile[] = []
+  private activeKey: string | null = null
 
   private initPromise: Promise<void> | null = null
   private listeners = new Set<(state: AuthState) => void>()
@@ -96,21 +122,29 @@ class AuthManager {
       return
     }
     try {
-      const raw = await fs.promises.readFile(this.authFilePath(), 'utf-8')
-      const persisted = JSON.parse(raw) as AuthPersisted
-      this.accessToken = safeStorage.decryptString(Buffer.from(persisted.encAccessToken, 'base64'))
-      this.refreshToken = safeStorage.decryptString(Buffer.from(persisted.encRefreshToken, 'base64'))
-      this.expiresAt = persisted.expiresAt
-      this.tenantId = persisted.tenantId
-      this.user = persisted.user
-      // 2026-12-05：角色随凭据落盘。先填缓存让教育入口离线可用，再异步刷新；
-      // 刷新失败保留缓存（project-model.md §7）。
-      this.roles = Array.isArray(persisted.roles) ? persisted.roles : []
-      log.info('[auth] 已恢复登录态 userId=%s', this.user?.id)
-      this.broadcast()
-      void this.refreshRoles()
-    } catch {
+      // 1. 先尝试多身份文件；不存在则从旧 auth.json 迁移一份过来
+      await this.loadProfiles()
+      if (this.profiles.length === 0) {
+        const legacy = await this.readLegacy()
+        if (legacy) {
+          const key = this.profileKey(legacy.tenantId, legacy.user?.id)
+          this.profiles = [{ key, kind: this.inferKind(legacy.tenantId), persisted: legacy }]
+          this.activeKey = key
+          await this.writeProfiles()
+        }
+      }
+      // 2. 装载 active 身份到内存
+      const active = this.profiles.find(p => p.key === this.activeKey) ?? this.profiles[0]
+      if (active) {
+        this.applyProfile(active)
+        log.info('[auth] 已恢复登录态 userId=%s tenant=%s kind=%s',
+          this.user?.id, this.tenantId, this.kind)
+        this.broadcast()
+        void this.refreshRoles()
+      }
+    } catch (error) {
       // 无文件 / 损坏 / 解密失败 → 未登录，静默
+      log.warn('[auth] 恢复登录态失败：%s', String(error))
     }
   }
 
@@ -119,8 +153,150 @@ class AuthManager {
       loggedIn: this.accessToken != null,
       tenantId: this.tenantId,
       user: this.user,
+      roles: [...this.roles],
+      profileKey: this.activeKey ?? undefined
+    }
+  }
+
+  /** main 内部取当前身份摘要；工程根按 key 隔离，课程工程按 tenantId/userId 记归属。 */
+  getIdentity(): AuthIdentity | null {
+    if (!this.accessToken || !this.activeKey) return null
+    const [tenantId, userId] = this.activeKey.split(':').map(Number)
+    return {
+      key: this.activeKey,
+      kind: this.kind,
+      tenantId: Number.isFinite(tenantId) ? tenantId : 0,
+      userId: Number.isFinite(userId) ? userId : 0
+    }
+  }
+
+  /** 按 profile key 查已保存身份（打开他人课程工程时用于提示切换）。 */
+  findProfile(key: string): AuthProfileView | null {
+    return this.listProfiles().find(p => p.key === key) ?? null
+  }
+
+  // ===== 双身份：多 profile 管理 =====
+
+  private profileKey(tenantId: number, userId?: number): string {
+    return `${tenantId}:${userId ?? 0}`
+  }
+
+  /** tenant=1 视为常规身份；教育身份由学校 tenant 决定。UI 展示用，不改权限。 */
+  private inferKind(tenantId: number): 'regular' | 'education' {
+    return tenantId === 1 ? 'regular' : 'education'
+  }
+
+  private applyProfile(profile: AuthProfile): void {
+    const p = profile.persisted
+    this.accessToken = safeStorage.decryptString(Buffer.from(p.encAccessToken, 'base64'))
+    this.refreshToken = safeStorage.decryptString(Buffer.from(p.encRefreshToken, 'base64'))
+    this.expiresAt = p.expiresAt
+    this.tenantId = p.tenantId
+    this.user = p.user
+    this.roles = Array.isArray(p.roles) ? p.roles : []
+    this.kind = profile.kind
+    this.activeKey = profile.key
+  }
+
+  /** 从当前内存凭据构造一份 AuthPersisted（token 加密）。 */
+  private currentPersisted(): AuthPersisted | null {
+    if (!this.accessToken || !this.refreshToken) return null
+    return {
+      tenantId: this.tenantId ?? 0,
+      encAccessToken: safeStorage.encryptString(this.accessToken).toString('base64'),
+      encRefreshToken: safeStorage.encryptString(this.refreshToken).toString('base64'),
+      expiresAt: this.expiresAt ?? '',
+      user: this.user as WenshuUser,
       roles: [...this.roles]
     }
+  }
+
+  private async readLegacy(): Promise<AuthPersisted | null> {
+    try {
+      const raw = await fs.promises.readFile(this.authFilePath(), 'utf-8')
+      return JSON.parse(raw) as AuthPersisted
+    } catch {
+      return null
+    }
+  }
+
+  private async loadProfiles(): Promise<void> {
+    try {
+      const raw = await fs.promises.readFile(this.profilesFilePath(), 'utf-8')
+      const file = JSON.parse(raw) as AuthProfilesFile
+      this.profiles = Array.isArray(file.profiles) ? file.profiles : []
+      this.activeKey = file.activeKey ?? null
+    } catch {
+      this.profiles = []
+      this.activeKey = null
+    }
+  }
+
+  private async writeProfiles(): Promise<void> {
+    const file: AuthProfilesFile = { activeKey: this.activeKey, profiles: this.profiles }
+    await fs.promises.writeFile(this.profilesFilePath(), JSON.stringify(file), 'utf-8')
+  }
+
+  private profilesFilePath(): string {
+    return path.join(this.userDataPath, PROFILES_FILE)
+  }
+
+  /** 把当前内存身份写入 profiles 列表（登录/注册/刷新后调用）。 */
+  private async upsertCurrentProfile(): Promise<void> {
+    const persisted = this.currentPersisted()
+    if (!persisted) return
+    const key = this.profileKey(persisted.tenantId, persisted.user?.id)
+    const kind = this.inferKind(persisted.tenantId)
+    const idx = this.profiles.findIndex(p => p.key === key)
+    const entry: AuthProfile = { key, kind, persisted }
+    if (idx >= 0) this.profiles[idx] = entry
+    else this.profiles.push(entry)
+    this.activeKey = key
+    await this.writeProfiles()
+  }
+
+  /** renderer 可见的身份摘要列表（不含 token）。 */
+  listProfiles(): AuthProfileView[] {
+    return this.profiles.map(p => ({
+      key: p.key,
+      kind: p.kind,
+      tenantId: p.persisted.tenantId,
+      user: p.persisted.user,
+      active: p.key === this.activeKey
+    }))
+  }
+
+  /** 切换身份：把目标 profile 装回内存、更新 active、重写 auth.json 镜像、广播。 */
+  async switchProfile(key: string): Promise<AuthActionResult> {
+    await this.init()
+    const target = this.profiles.find(p => p.key === key)
+    if (!target) return { ok: false, error: '身份不存在' }
+    // 切换前先保存当前身份的最新状态（token 可能已刷新）
+    await this.upsertCurrentProfile()
+    this.applyProfile(target)
+    await this.writeProfiles()
+    await this.writeLegacyMirror()
+    this.broadcast()
+    void this.refreshRoles()
+    return { ok: true, state: this.getState() }
+  }
+
+  /** 移除某个身份；若移除的是当前身份，切到剩余第一个或退出登录。 */
+  async removeProfile(key: string): Promise<void> {
+    await this.init()
+    this.profiles = this.profiles.filter(p => p.key !== key)
+    if (this.activeKey === key) {
+      const next = this.profiles[0]
+      if (next) {
+        this.applyProfile(next)
+        await this.writeLegacyMirror()
+        this.broadcast()
+        void this.refreshRoles()
+      } else {
+        await this.clearMemory()
+      }
+    }
+    await this.writeProfiles()
   }
 
   /** 仅 main 内部使用：ws 握手 URL 需要 access_token，绝不暴露给 renderer。 */
@@ -164,14 +340,65 @@ class AuthManager {
     if (!resp.ok) {
       return { ok: false, error: resp.error ?? '登录失败' }
     }
-    const data = resp.data as LoginData
+    return await this.acceptLogin(resp.data as LoginData, params.tenantId)
+  }
+
+  /** 发送短信验证码（scene 21 登录 / 22 注册 / 23 找回）。匿名请求，tenant 决定校验范围。 */
+  async sendSmsCode(params: AuthSmsSendParams): Promise<AuthActionAck> {
+    await this.init()
+    const resp = await this.rawRequest('/system/auth/send-sms-code', 'POST', {
+      mobile: params.mobile,
+      scene: params.scene
+    }, { tenantId: params.tenantId, anonymous: true })
+    return resp.ok ? { ok: true } : { ok: false, error: resp.error ?? '验证码发送失败' }
+  }
+
+  /** 短信验证码登录：常规用户或已绑定手机号的教育用户。 */
+  async smsLogin(params: AuthSmsLoginParams): Promise<AuthActionResult> {
+    await this.init()
+    const resp = await this.rawRequest('/system/auth/sms-login', 'POST', {
+      mobile: params.mobile,
+      code: params.code
+    }, { tenantId: params.tenantId, anonymous: true })
+    if (!resp.ok) {
+      return { ok: false, error: resp.error ?? '登录失败' }
+    }
+    return await this.acceptLogin(resp.data as LoginData, params.tenantId)
+  }
+
+  /** 手机号注册（常规用户 tenant=1）：注册后直接登录。 */
+  async smsRegister(params: AuthSmsRegisterParams): Promise<AuthActionResult> {
+    await this.init()
+    const resp = await this.rawRequest('/system/auth/sms-register', 'POST', {
+      mobile: params.mobile,
+      code: params.code,
+      nickname: params.nickname
+    }, { tenantId: params.tenantId, anonymous: true })
+    if (!resp.ok) {
+      return { ok: false, error: resp.error ?? '注册失败' }
+    }
+    return await this.acceptLogin(resp.data as LoginData, params.tenantId)
+  }
+
+  /** 短信找回密码：校验验证码后重置密码，成功即可用新密码登录。 */
+  async resetPassword(params: AuthResetPasswordParams): Promise<AuthActionAck> {
+    await this.init()
+    const resp = await this.rawRequest('/system/auth/reset-password', 'POST', {
+      mobile: params.mobile,
+      code: params.code,
+      password: params.password
+    }, { tenantId: params.tenantId, anonymous: true })
+    return resp.ok ? { ok: true } : { ok: false, error: resp.error ?? '重置失败' }
+  }
+
+  /** 拿到令牌后的统一收尾：写入凭据、拉用户资料、持久化、广播登录态。 */
+  private async acceptLogin(data: LoginData, tenantId: number): Promise<AuthActionResult> {
     this.accessToken = data.accessToken
     this.refreshToken = data.refreshToken
     this.expiresAt = data.expiresTime
-    this.tenantId = params.tenantId
+    this.tenantId = tenantId
     this.user = null
 
-    // 拉用户资料（昵称 / 头像）
     this.roles = []
     const profile = await this.rawRequest('/system/auth/get-permission-info', 'GET', undefined, {})
     if (profile.ok) {
@@ -187,7 +414,10 @@ class AuthManager {
       }
       this.roles = Array.isArray(info?.roles) ? info.roles : []
     }
+    this.kind = this.inferKind(tenantId)
     await this.persist()
+    await this.upsertCurrentProfile()
+    await this.writeLegacyMirror()
     this.broadcast()
     return { ok: true, state: this.getState() }
   }
@@ -199,18 +429,35 @@ class AuthManager {
     } catch {
       // 网络失败也照常清本地态
     }
+    // 双身份：退出只移除当前身份，其余身份保留可切换
+    const key = this.activeKey
+    await this.clearMemory()
+    // 清 auth.json 镜像（否则仅剩身份被退出后，下次启动会从旧 auth.json 复活登录态）
+    try { await fs.promises.unlink(this.authFilePath()) } catch { /* 文件不存在即可 */ }
+    if (key) await this.removeProfile(key)
+    this.broadcast()
+  }
+
+  /** 清空内存登录态（不动 profiles 文件）。 */
+  private async clearMemory(): Promise<void> {
     this.accessToken = null
     this.refreshToken = null
     this.expiresAt = null
     this.user = null
     this.roles = []
     this.tenantId = null
-    try {
-      await fs.promises.unlink(this.authFilePath())
-    } catch {
-      // 文件不存在即可
+    this.kind = 'regular'
+    this.activeKey = null
+  }
+
+  /** 把当前身份写回 auth.json 镜像（兼容只读 auth.json 的旧逻辑）。 */
+  private async writeLegacyMirror(): Promise<void> {
+    const persisted = this.currentPersisted()
+    if (!persisted) {
+      try { await fs.promises.unlink(this.authFilePath()) } catch { /* 不存在即可 */ }
+      return
     }
-    this.broadcast()
+    await fs.promises.writeFile(this.authFilePath(), JSON.stringify(persisted), 'utf-8')
   }
 
   async listTenants(): Promise<TenantInfo[]> {
@@ -275,6 +522,13 @@ class AuthManager {
       roles: [...this.roles]
     }
     await fs.promises.writeFile(this.authFilePath(), JSON.stringify(persisted), 'utf-8')
+    // 同步刷新后的 token 到 profile 列表（tryRefresh 也走这里）
+    const key = this.profileKey(persisted.tenantId, persisted.user?.id)
+    const idx = this.profiles.findIndex(p => p.key === key)
+    if (idx >= 0) {
+      this.profiles[idx] = { key, kind: this.inferKind(persisted.tenantId), persisted }
+      await this.writeProfiles()
+    }
   }
 
   private authFilePath(): string {

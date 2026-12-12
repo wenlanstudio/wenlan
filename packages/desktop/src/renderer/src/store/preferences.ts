@@ -43,6 +43,8 @@ export interface PreferencesState {
   startUpAction: StartUpAction | string
   restoreLayoutState: boolean
   defaultDirectoryToOpen: string
+  projectsRootsByProfile: Record<string, string>
+  /** 迁移来源：P3 前的全局课程工作区根，教育身份首次继承后清空。 */
   projectsRoot: string
   lastOpenedFolder: string
   treePathExcludePatterns: string[]
@@ -192,7 +194,9 @@ export const usePreferencesStore = defineStore('preferences', {
     aiProvider: { ...DEFAULT_AI_PROVIDER },
     restoreLayoutState: true,
     defaultDirectoryToOpen: '',
-    // Empty means "resolve to ~/WenlanProjects on the first teaching login".
+    // 课程工作区根按文枢身份隔离，由 main 侧按 profile key 读写。
+    projectsRootsByProfile: {},
+    // 迁移来源：P3 前的全局根，教育身份首次继承后由 main 侧清空。
     projectsRoot: '',
     lastOpenedFolder: '',
     // Keep the file-tree walker off generated/noise directories by default.

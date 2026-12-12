@@ -73,12 +73,16 @@
   "name": "<目录名或课程名>",
   "specTemplate": 1,
   "course": { "code": "bigdata", "id": 12, "tenantId": 1 },
-  "dirs": { "doc": "doc", "code": "code" }
+  "dirs": { "doc": "doc", "code": "code" },
+  "ownerTenant": 7,
+  "ownerUid": 659
 }
 ```
 
 - `kind` 只有 `generic` / `course`；`course` 与 `dirs` 仅课程工程必填。
 - `specTemplate` 对应 `AUTHORING-SPEC.md` 的模板版本，用于升级检测。
+- `ownerTenant` / `ownerUid` 是创建该课程工程的文枢身份，与 `AuthProfile` 的
+  `${tenantId}:${userId}` 同源；由 main 侧注入，renderer 不能自报归属。
 - v1（`{version:1, kind:'wenlan-project'}`）按 `generic` 读入，下次写规范时升级。
 
 ### 3.2 `~/.wenlan/registry.json`
@@ -95,6 +99,8 @@
       "courseCode": "bigdata",
       "courseId": 12,
       "tenantId": 1,
+      "ownerTenant": 7,
+      "ownerUid": 659,
       "name": "大数据技术原理与应用"
     }
   ]
@@ -105,6 +111,20 @@
   服务端没这门课，不进发布链。
 - `defaultRoot` 只表示「新建课程工程的默认父目录」，不再是硬边界；课程工程可创建
   在任意位置。
+- registry 项带 `ownerTenant` / `ownerUid`；教学 Tab 只显示当前身份拥有的工程。
+  打开不属于当前身份的课程工程时，若本机保存了对应 profile，提示切换后打开。
+
+### 3.3 工作区根按身份隔离
+
+课程工作区根不再全局共用：`preferences.json::projectsRootsByProfile` 以
+`${tenantId}:${userId}` 为 key 分别记忆。常规用户默认
+`~/Documents/WenLanProjects`，教育用户默认 `~/WenLanProjects`；切换身份时教学
+文件树跟随换根。安装器交接文件只作为教育身份首次默认根采用一次。
+
+P3 前的全局根 `projectsRoot` 不丢弃：schema/static 保留该键作为迁移来源（否则
+偏好 `hasSameKeys` 清理会在升级时静默删除存量用户的值）。教育身份**首次**解析根
+时认领它——写回该身份的 `projectsRootsByProfile` 后清空旧键；已配置过、常规身份、
+盘根等无效值都不认领。因此用户安装时选过的课程目录被继承，且不会污染常规身份。
 
 ---
 
@@ -219,13 +239,15 @@ Windows 系统 jump list 由 `app.addRecentDocument` 管理，无法按 marker �
 
 ## 12. 裁决记录（2026-12-05）
 
-| #   | 裁决                                                               |
-| --- | ------------------------------------------------------------------ |
-| 1   | 学生 = 普通用户，编辑器创作侧入口一视同仁；教学窗仍按窗口类型硬拒  |
-| 2   | 三层砍两层：文件夹 = 工程，课程工程 = 带标记的特殊工程             |
-| 3   | 首次 AI 对话自动生成 AGENTS.md / CLAUDE.md，需一次性确认与禁写保护 |
-| 4   | 课程工程可在任意位置创建，`projectsRoot` 只是默认父目录            |
-| 5   | 全局索引落 `~/.wenlan/registry.json`，只登记课程工程               |
-| 6   | 解除初始化只删标记与登记，保留 `doc/code` 文件                     |
-| 7   | 最近工程从访问轨迹派生，不新建第四份数据                           |
-| 8   | 非教育用户看不到初始化课程工程；离线用本地缓存角色判定             |
+| #   | 裁决                                                                      |
+| --- | ------------------------------------------------------------------------- |
+| 1   | 学生 = 普通用户，编辑器创作侧入口一视同仁；教学窗仍按窗口类型硬拒         |
+| 2   | 三层砍两层：文件夹 = 工程，课程工程 = 带标记的特殊工程                    |
+| 3   | 首次 AI 对话自动生成 AGENTS.md / CLAUDE.md，需一次性确认与禁写保护        |
+| 4   | 课程工程可在任意位置创建；每身份各自的 `projectsRoot` 只是默认父目录      |
+| 5   | 全局索引落 `~/.wenlan/registry.json`，只登记课程工程                      |
+| 6   | 解除初始化只删标记与登记，保留 `doc/code` 文件                            |
+| 7   | 最近工程从访问轨迹派生，不新建第四份数据                                  |
+| 8   | 非教育用户看不到初始化课程工程；离线用本地缓存角色判定                    |
+| 9   | 工作区根按身份隔离；课程工程记 ownerTenant/ownerUid，打开时校验归属       |
+| 10  | P3 前全局 `projectsRoot` 不丢弃，由首个教育身份认领后清空；常规身份不继承 |

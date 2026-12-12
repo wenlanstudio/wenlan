@@ -71,7 +71,9 @@ export const readProjectManifest = (dir: string): ProjectManifest | null => {
       name: typeof m.name === 'string' ? m.name : path.basename(path.resolve(dir)),
       specTemplate: typeof m.specTemplate === 'number' ? m.specTemplate : 1,
       course: m.course && typeof m.course === 'object' ? m.course : undefined,
-      dirs: m.dirs && typeof m.dirs === 'object' ? m.dirs : undefined
+      dirs: m.dirs && typeof m.dirs === 'object' ? m.dirs : undefined,
+      ownerTenant: typeof m.ownerTenant === 'number' ? m.ownerTenant : undefined,
+      ownerUid: typeof m.ownerUid === 'number' ? m.ownerUid : undefined
     }
   } catch {
     return null
@@ -92,7 +94,15 @@ export const writeProjectManifest = (
     name: patch.name || old?.name || path.basename(path.resolve(root)),
     specTemplate: patch.specTemplate ?? old?.specTemplate ?? 1,
     course: kind === 'course' ? (patch.course ?? old?.course) : undefined,
-    dirs: kind === 'course' ? (patch.dirs ?? old?.dirs ?? { doc: 'doc', code: 'code' }) : undefined
+    dirs: kind === 'course' ? (patch.dirs ?? old?.dirs ?? { doc: 'doc', code: 'code' }) : undefined,
+    ownerTenant:
+      kind === 'course'
+        ? (patch.ownerTenant ?? old?.ownerTenant)
+        : undefined,
+    ownerUid:
+      kind === 'course'
+        ? (patch.ownerUid ?? old?.ownerUid)
+        : undefined
   }
   const marker = path.join(root, PROJECT_MARKER)
   fs.mkdirSync(path.dirname(marker), { recursive: true })
@@ -138,10 +148,16 @@ export const readRegistry = (homeDir: string): ProjectRegistry => {
     return {
       version: 1,
       defaultRoot: typeof raw.defaultRoot === 'string' ? raw.defaultRoot : fallback.defaultRoot,
-      projects: raw.projects.filter(
-        (p): p is RegisteredProject =>
-          Boolean(p && typeof p.id === 'string' && typeof p.root === 'string' && p.kind === 'course')
-      )
+      projects: raw.projects
+        .filter(
+          (p): p is RegisteredProject =>
+            Boolean(p && typeof p.id === 'string' && typeof p.root === 'string' && p.kind === 'course')
+        )
+        .map(p => ({
+          ...p,
+          ownerTenant: typeof p.ownerTenant === 'number' ? p.ownerTenant : undefined,
+          ownerUid: typeof p.ownerUid === 'number' ? p.ownerUid : undefined
+        }))
     }
   } catch {
     return fallback
@@ -163,7 +179,9 @@ const register = (homeDir: string, root: string, manifest: ProjectManifest): Reg
     courseCode: manifest.course?.code,
     courseId: manifest.course?.id,
     tenantId: manifest.course?.tenantId,
-    name: manifest.name
+    name: manifest.name,
+    ownerTenant: manifest.ownerTenant,
+    ownerUid: manifest.ownerUid
   }
   const rest = registry.projects.filter(p => p.id !== project.id && p.root !== project.root)
   writeRegistry(homeDir, { ...registry, projects: [project, ...rest] })
@@ -178,9 +196,19 @@ const unregister = (homeDir: string, root: string, id: string): void => {
   }
 }
 
-/** 只返回仍带 course 标记的登记项，避免删除目录后教学 Tab 出现幽灵项。 */
-export const listRegisteredProjects = (homeDir: string): RegisteredProject[] =>
-  readRegistry(homeDir).projects.filter(p => readProjectManifest(p.root)?.kind === 'course')
+/**
+ * 只返回仍带 course 标记的登记项，避免删除目录后教学 Tab 出现幽灵项。
+ * 传入 owner 时按身份严格过滤：未按该身份创建（或归属缺失）的工程不展示。
+ */
+export const listRegisteredProjects = (
+  homeDir: string,
+  owner?: { tenantId: number; userId: number }
+): RegisteredProject[] =>
+  readRegistry(homeDir).projects.filter(
+    p =>
+      readProjectManifest(p.root)?.kind === 'course' &&
+      (!owner || (p.ownerTenant === owner.tenantId && p.ownerUid === owner.userId))
+  )
 
 const fail = (root: string, message: string): ProjectActionResult => ({ ok: false, root, message })
 
@@ -210,8 +238,19 @@ export const initCourseProject = (
 
   const existing = readProjectManifest(root)
   if (existing?.kind === 'course') {
-    const project = register(homeDir, root, existing)
-    return { ok: true, root, manifest: existing, project }
+    // 存量课程工程首次由登录身份打开时补齐归属；已有归属绝不覆盖。
+    const needsOwner =
+      existing.ownerTenant == null || existing.ownerUid == null
+    const manifest =
+      needsOwner && options.ownerTenant != null && options.ownerUid != null
+        ? writeProjectManifest(root, {
+          kind: 'course',
+          ownerTenant: existing.ownerTenant ?? options.ownerTenant,
+          ownerUid: existing.ownerUid ?? options.ownerUid
+        })
+        : existing
+    const project = register(homeDir, root, manifest)
+    return { ok: true, root, manifest, project }
   }
 
   const course: CourseBinding = {
@@ -241,7 +280,9 @@ export const initCourseProject = (
     name: options.name || existing?.name || path.basename(root),
     specTemplate: existing?.specTemplate ?? SPEC_TEMPLATE_VERSION,
     course,
-    dirs
+    dirs,
+    ownerTenant: options.ownerTenant,
+    ownerUid: options.ownerUid
   })
   const project = register(homeDir, root, manifest)
   return { ok: true, root, manifest, project }

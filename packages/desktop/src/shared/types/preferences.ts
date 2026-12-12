@@ -27,6 +27,9 @@ export interface IUserPreferences {
   fileSortOrder?: string
   startUpAction?: string
   defaultDirectoryToOpen?: string
+  /** P3：课程工作区根按文枢 profile（`tenantId:userId`）分别记忆。 */
+  projectsRootsByProfile?: Record<string, string>
+  /** P3 之前的全局课程工作区根；仅作迁移来源，教育身份首次继承后清空。 */
   projectsRoot?: string
   /** 首次 AI 对话自动生成 AGENTS.md / CLAUDE.md，不再逐次确认。 */
   aiAutoSpec?: boolean

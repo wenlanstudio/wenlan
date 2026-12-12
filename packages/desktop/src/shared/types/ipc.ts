@@ -74,10 +74,16 @@ import type {
   Md2rTraceStateOpts
 } from './mdcode2run'
 import type {
+  AuthActionAck,
   AuthLoginParams,
   AuthRequestOptions,
   AuthRequestResult,
   AuthActionResult,
+  AuthProfileView,
+  AuthResetPasswordParams,
+  AuthSmsLoginParams,
+  AuthSmsRegisterParams,
+  AuthSmsSendParams,
   AuthState,
   TenantInfo
 } from './auth'
@@ -134,9 +140,18 @@ export interface IpcInvokeChannels {
   // 请求代理：renderer 永不接触 token，经 main 注入 Authorization + tenant-id。
   'auth::request': { args: [opts: AuthRequestOptions]; ret: AuthRequestResult }
   'auth::login': { args: [params: AuthLoginParams]; ret: AuthActionResult }
+  // 文览双身份：短信发码 / 短信登录 / 手机号注册 / 短信找回密码
+  'auth::send-sms-code': { args: [params: AuthSmsSendParams]; ret: AuthActionAck }
+  'auth::sms-login': { args: [params: AuthSmsLoginParams]; ret: AuthActionResult }
+  'auth::sms-register': { args: [params: AuthSmsRegisterParams]; ret: AuthActionResult }
+  'auth::reset-password': { args: [params: AuthResetPasswordParams]; ret: AuthActionAck }
   'auth::logout': { args: []; ret: void }
   'auth::get-state': { args: []; ret: AuthState }
   'auth::list-tenants': { args: []; ret: TenantInfo[] }
+  // 双身份 profile 管理
+  'auth::list-profiles': { args: []; ret: AuthProfileView[] }
+  'auth::switch-profile': { args: [key: string]; ret: AuthActionResult }
+  'auth::remove-profile': { args: [key: string]; ret: void }
   // 打开教学启动壳（E2 壳，B 方案后仅供机房/演示的进阶入口）
   'auth::open-teaching-window': { args: []; ret: void }
   // 课程工作区（E3.0）：位置存 main 偏好，renderer 只拿路径/触发打开。

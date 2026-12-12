@@ -57,43 +57,143 @@
       </header>
 
       <div class="login-body">
+        <!-- 身份类型：常规 / 教育。借鉴 WorkBuddy 个人版/企业版的分段切换。 -->
+        <div
+          class="mode-switch"
+          role="tablist"
+        >
+          <button
+            type="button"
+            role="tab"
+            :aria-selected="mode === 'regular'"
+            :class="['mode-tab', { active: mode === 'regular' }]"
+            @click="switchMode('regular')"
+          >
+            {{ t('account.modeRegular') }}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            :aria-selected="mode === 'education'"
+            :class="['mode-tab', { active: mode === 'education' }]"
+            @click="switchMode('education')"
+          >
+            {{ t('account.modeEducation') }}
+          </button>
+        </div>
+
         <el-form
           label-position="top"
           @submit.prevent
         >
-          <el-form-item :label="t('account.school')">
-            <el-select
-              v-model="tenantId"
-              :placeholder="t('account.tenantRequired')"
-              filterable
-              popper-class="wenlan-login-popper"
-              style="width: 100%"
-            >
-              <el-option
-                v-for="item in tenants"
-                :key="item.id"
-                :label="item.name"
-                :value="item.id"
+          <!-- 常规用户：手机号即账号，验证码登录 / 注册 / 找回密码 -->
+          <template v-if="mode === 'regular'">
+            <el-form-item :label="t('account.mobile')">
+              <el-input
+                v-model="mobile"
+                :prefix-icon="User"
+                inputmode="numeric"
+                autocomplete="tel"
+                maxlength="11"
               />
-            </el-select>
-          </el-form-item>
-          <el-form-item :label="t('account.username')">
-            <el-input
-              v-model="username"
-              :prefix-icon="User"
-              autocomplete="username"
-            />
-          </el-form-item>
-          <el-form-item :label="t('account.password')">
-            <el-input
-              v-model="password"
-              type="password"
-              :prefix-icon="Lock"
-              show-password
-              autocomplete="current-password"
-              @keyup.enter="submit"
-            />
-          </el-form-item>
+            </el-form-item>
+            <el-form-item :label="t('account.code')">
+              <div class="code-row">
+                <el-input
+                  v-model="code"
+                  inputmode="numeric"
+                  maxlength="6"
+                  @keyup.enter="submit"
+                />
+                <el-button
+                  class="code-btn"
+                  :disabled="countdown > 0 || !mobileValid"
+                  :loading="sending"
+                  @click="sendCode()"
+                >
+                  {{ countdown > 0 ? `${countdown}s` : (codeSent ? t('account.resendCode') : t('account.sendCode')) }}
+                </el-button>
+              </div>
+            </el-form-item>
+            <el-form-item
+              v-if="regularAction === 'register'"
+              :label="t('account.nickname')"
+            >
+              <el-input v-model="nickname" />
+            </el-form-item>
+            <p class="mode-tip">
+              {{ t('account.smsRegisterTip') }}
+            </p>
+          </template>
+
+          <!-- 教育用户：学校 + 学号 + 密码；绑定手机号后可改用手机号验证码登录 -->
+          <template v-else>
+            <el-form-item :label="t('account.school')">
+              <el-select
+                v-model="tenantId"
+                :placeholder="t('account.tenantRequired')"
+                filterable
+                popper-class="wenlan-login-popper"
+                style="width: 100%"
+              >
+                <el-option
+                  v-for="item in tenants"
+                  :key="item.id"
+                  :label="item.name"
+                  :value="item.id"
+                />
+              </el-select>
+            </el-form-item>
+            <template v-if="!educationSms">
+              <el-form-item :label="t('account.studentId')">
+                <el-input
+                  v-model="username"
+                  :prefix-icon="User"
+                  autocomplete="username"
+                />
+              </el-form-item>
+              <el-form-item :label="t('account.password')">
+                <el-input
+                  v-model="password"
+                  type="password"
+                  :prefix-icon="Lock"
+                  show-password
+                  autocomplete="current-password"
+                  @keyup.enter="submit"
+                />
+              </el-form-item>
+            </template>
+            <template v-else>
+              <el-form-item :label="t('account.mobile')">
+                <el-input
+                  v-model="mobile"
+                  inputmode="numeric"
+                  maxlength="11"
+                />
+              </el-form-item>
+              <el-form-item :label="t('account.code')">
+                <div class="code-row">
+                  <el-input
+                    v-model="code"
+                    inputmode="numeric"
+                    maxlength="6"
+                    @keyup.enter="submit"
+                  />
+                  <el-button
+                    class="code-btn"
+                    :disabled="countdown > 0 || !mobileValid"
+                    :loading="sending"
+                    @click="sendCode(21)"
+                  >
+                    {{ countdown > 0 ? `${countdown}s` : (codeSent ? t('account.resendCode') : t('account.sendCode')) }}
+                  </el-button>
+                </div>
+              </el-form-item>
+            </template>
+            <p class="mode-tip">
+              {{ t('account.bindMobileTip') }}
+            </p>
+          </template>
         </el-form>
 
         <el-alert
@@ -104,18 +204,50 @@
           show-icon
           class="login-alert"
         />
+        <el-alert
+          v-else-if="notice"
+          :title="notice"
+          type="success"
+          :closable="false"
+          show-icon
+          class="login-alert"
+        />
 
         <div class="login-actions">
-          <el-button @click="emit('update:modelValue', false)">
-            {{ t('common.cancel') }}
-          </el-button>
           <el-button
             type="primary"
             :loading="loading"
             @click="submit"
           >
-            {{ t('account.login') }}
+            {{ submitLabel }}
           </el-button>
+        </div>
+
+        <div class="login-links">
+          <button
+            v-if="mode === 'regular'"
+            type="button"
+            class="link-btn"
+            @click="switchRegularAction"
+          >
+            {{ regularAction === 'login' ? t('account.noAccountRegister') : t('account.hasAccountLogin') }}
+          </button>
+          <button
+            v-else
+            type="button"
+            class="link-btn"
+            @click="educationSms = !educationSms"
+          >
+            {{ educationSms ? t('account.schoolLogin') : t('account.smsLogin') }}
+          </button>
+          <button
+            v-if="mode === 'regular' && regularAction === 'login'"
+            type="button"
+            class="link-btn"
+            @click="startReset"
+          >
+            {{ t('account.forgotPassword') }}
+          </button>
         </div>
       </div>
     </div>
@@ -123,7 +255,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import { Close, Lock, User } from '@element-plus/icons-vue'
 import { t } from '@/i18n'
 import type { TenantInfo } from '@shared/types/auth'
@@ -131,16 +263,46 @@ import type { TenantInfo } from '@shared/types/auth'
 defineProps<{ modelValue: boolean }>()
 const emit = defineEmits<{ (e: 'update:modelValue', v: boolean): void }>()
 
+type Mode = 'regular' | 'education'
+type RegularAction = 'login' | 'register'
+
+/** 常规用户账号归属 tenant=1（文枢默认租户，个人文档） */
+const REGULAR_TENANT = 1
+
+const mode = ref<Mode>('regular')
+const regularAction = ref<RegularAction>('login')
+const educationSms = ref(false)
+const resetting = ref(false)
+
 const tenants = ref<TenantInfo[]>([])
 const tenantId = ref<number | null>(null)
 const username = ref('')
 const password = ref('')
+const mobile = ref('')
+const code = ref('')
+const nickname = ref('')
 const loading = ref(false)
+const sending = ref(false)
 const error = ref('')
+const codeSent = ref(false)
+const countdown = ref(0)
+/** 重置密码成功提示：复用 error alert 承载（type=error 样式，文案为成功提示） */
+const notice = ref('')
+let timer: ReturnType<typeof setInterval> | null = null
+
+const mobileValid = computed(() => /^1\d{10}$/.test(mobile.value.trim()))
+const submitLabel = computed(() => {
+  if (resetting.value) return t('account.resetPassword')
+  if (mode.value === 'regular') {
+    return regularAction.value === 'register' ? t('account.registerAndLogin') : t('account.login')
+  }
+  return t('account.login')
+})
 
 async function onOpen(): Promise<void> {
-  error.value = ''
+  resetFeedback()
   password.value = ''
+  code.value = ''
   try {
     tenants.value = await window.auth.listTenants()
   } catch {
@@ -148,13 +310,108 @@ async function onOpen(): Promise<void> {
   }
 }
 
-async function submit(): Promise<void> {
+function resetFeedback(): void {
   error.value = ''
-  if (tenantId.value == null) {
+  notice.value = ''
+  codeSent.value = false
+  countdown.value = 0
+  stopTimer()
+}
+
+function switchMode(next: Mode): void {
+  mode.value = next
+  resetting.value = false
+  resetFeedback()
+}
+
+function switchRegularAction(): void {
+  regularAction.value = regularAction.value === 'login' ? 'register' : 'login'
+  resetting.value = false
+  resetFeedback()
+}
+
+function startReset(): void {
+  resetting.value = true
+  resetFeedback()
+}
+
+function startTimer(): void {
+  stopTimer()
+  countdown.value = 60
+  timer = setInterval(() => {
+    countdown.value -= 1
+    if (countdown.value <= 0) stopTimer()
+  }, 1000)
+}
+
+function stopTimer(): void {
+  if (timer) {
+    clearInterval(timer)
+    timer = null
+  }
+}
+
+onBeforeUnmount(stopTimer)
+
+/** scene：23 找回 / 22 注册 / 21 登录（对齐文枢 SmsSceneEnum） */
+async function sendCode(overrideScene?: 21 | 22 | 23): Promise<void> {
+  error.value = ''
+  notice.value = ''
+  if (!mobileValid.value) {
+    error.value = t('account.fillRequired')
+    return
+  }
+  const scene = overrideScene ?? (
+    resetting.value ? 23 : (mode.value === 'regular' && regularAction.value === 'register' ? 22 : 21)
+  )
+  const tenant = mode.value === 'education' ? tenantId.value : REGULAR_TENANT
+  if (tenant == null) {
     error.value = t('account.tenantRequired')
     return
   }
-  if (!username.value || !password.value) {
+  sending.value = true
+  try {
+    const res = await window.auth.sendSmsCode({ mobile: mobile.value.trim(), scene, tenantId: tenant })
+    if (res.ok) {
+      codeSent.value = true
+      startTimer()
+    } else {
+      error.value = res.error ?? t('account.loginFailed')
+    }
+  } finally {
+    sending.value = false
+  }
+}
+
+function submit(): void {
+  if (resetting.value) void submitReset()
+  else if (mode.value === 'regular') void submitRegular()
+  else if (educationSms.value) void submitEducationSms()
+  else void submitEducation()
+}
+
+async function submitRegular(): Promise<void> {
+  error.value = ''
+  if (!mobileValid.value || !code.value.trim()) {
+    error.value = t('account.fillRequired')
+    return
+  }
+  loading.value = true
+  try {
+    const params = { mobile: mobile.value.trim(), code: code.value.trim(), tenantId: REGULAR_TENANT }
+    const res = regularAction.value === 'register'
+      ? await window.auth.smsRegister({ ...params, nickname: nickname.value.trim() || undefined })
+      : await window.auth.smsLogin(params)
+    if (res.ok) finish()
+    else error.value = res.error ?? t('account.loginFailed')
+  } finally {
+    loading.value = false
+  }
+}
+
+async function submitEducation(): Promise<void> {
+  error.value = ''
+  if (tenantId.value == null || !username.value.trim() || !password.value) {
     error.value = t('account.fillRequired')
     return
   }
@@ -162,49 +419,104 @@ async function submit(): Promise<void> {
   try {
     const res = await window.auth.login({
       tenantId: tenantId.value,
-      username: username.value,
+      username: username.value.trim(),
       password: password.value
     })
+    if (res.ok) finish()
+    else error.value = res.error ?? t('account.loginFailed')
+  } finally {
+    loading.value = false
+  }
+}
+
+async function submitEducationSms(): Promise<void> {
+  error.value = ''
+  if (tenantId.value == null || !mobileValid.value || !code.value.trim()) {
+    error.value = t('account.fillRequired')
+    return
+  }
+  loading.value = true
+  try {
+    const res = await window.auth.smsLogin({
+      mobile: mobile.value.trim(),
+      code: code.value.trim(),
+      tenantId: tenantId.value
+    })
+    if (res.ok) finish()
+    else error.value = res.error ?? t('account.loginFailed')
+  } finally {
+    loading.value = false
+  }
+}
+
+async function submitReset(): Promise<void> {
+  error.value = ''
+  notice.value = ''
+  if (!mobileValid.value || !code.value.trim() || !password.value) {
+    error.value = t('account.fillRequired')
+    return
+  }
+  loading.value = true
+  try {
+    const res = await window.auth.resetPassword({
+      mobile: mobile.value.trim(),
+      code: code.value.trim(),
+      password: password.value,
+      tenantId: REGULAR_TENANT
+    })
     if (res.ok) {
-      username.value = ''
+      resetting.value = false
       password.value = ''
-      emit('update:modelValue', false)
+      code.value = ''
+      notice.value = t('account.passwordChanged')
     } else {
-      error.value = res.error
+      error.value = res.error ?? t('account.loginFailed')
     }
   } finally {
     loading.value = false
   }
 }
+
+function finish(): void {
+  username.value = ''
+  password.value = ''
+  mobile.value = ''
+  code.value = ''
+  nickname.value = ''
+  resetting.value = false
+  emit('update:modelValue', false)
+}
 </script>
 
 <style scoped>
-/* 品牌登录卡固定浅色：不跟编辑器深色主题走，保证米黄底 + 墨篆「文」的
-   配色一致。在卡片上重设 Element Plus 局部变量，让输入框/button/表单标签
-   在深色主题下也保持浅底深字；下拉面板 teleport 到 body，另用全局块兜底。 */
+/* 登录卡跟随编辑器主题：表面 / 文字 / 边框 / 控件 / 主按钮全部消费主题变量，
+   深浅主题各取所需。品牌米黄底 + 墨篆「文」徽标按既有约定保持不变。
+   Element Plus 局部变量同步映射到主题变量；select 面板 teleport 到 body，
+   另用文末全局块兜底。 */
 .login-card {
-  --el-bg-color: #ffffff;
-  --el-bg-color-overlay: #ffffff;
-  --el-fill-color-blank: #ffffff;
-  --el-fill-color-light: #f6f4ee;
-  --el-text-color-primary: #1a1a1c;
-  --el-text-color-regular: #4a463e;
-  --el-text-color-placeholder: #9a9489;
-  --el-border-color: #e2ddd1;
-  --el-border-color-light: #eae5da;
-  --el-color-primary: #1a1a1c;
-  --el-color-primary-light-3: #3d3d42;
-  --el-color-primary-light-5: #5c5c61;
-  --el-color-primary-light-7: #8b8b90;
-  --el-color-primary-light-8: #b5b5b9;
-  --el-color-primary-light-9: #efeeea;
-  --el-color-primary-dark-2: #101012;
+  --el-bg-color: var(--floatBgColor);
+  --el-bg-color-overlay: var(--floatBgColor);
+  --el-fill-color-blank: var(--floatBgColor);
+  --el-fill-color-light: var(--editorColor04);
+  --el-text-color-primary: var(--editorColor80);
+  --el-text-color-regular: var(--editorColor);
+  --el-text-color-placeholder: var(--editorColor40);
+  --el-border-color: var(--editorColor10);
+  --el-border-color-light: var(--editorColor10);
+  --el-color-primary: var(--themeColor);
+  --el-color-primary-light-3: var(--themeColor60);
+  --el-color-primary-light-5: var(--themeColor50);
+  --el-color-primary-light-7: var(--themeColor30);
+  --el-color-primary-light-8: var(--themeColor20);
+  --el-color-primary-light-9: var(--themeColor10);
+  --el-color-primary-dark-2: var(--themeColor80);
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  max-height: 86vh;
+  overflow-y: auto;
   border-radius: 16px;
-  background: #ffffff;
-  color: #1a1a1c;
+  background: var(--floatBgColor);
+  color: var(--editorColor);
 }
 
 .login-hero {
@@ -213,8 +525,8 @@ async function submit(): Promise<void> {
   align-items: center;
   gap: 14px;
   padding: 24px;
-  background: linear-gradient(135deg, #ffffff 0%, #f7f3e8 100%);
-  border-bottom: 1px solid rgba(26, 26, 28, 0.06);
+  background: var(--editorBgColor);
+  border-bottom: 1px solid var(--editorColor10);
 }
 
 .brand-mark {
@@ -226,7 +538,7 @@ async function submit(): Promise<void> {
   border-radius: 10px;
   overflow: hidden;
   flex-shrink: 0;
-  box-shadow: 0 1px 3px rgba(26, 26, 28, 0.12), 0 0 0 1px rgba(26, 26, 28, 0.06);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 0 0 1px rgba(0, 0, 0, 0.06);
 }
 
 .brand-mark :deep(svg) {
@@ -239,7 +551,7 @@ async function submit(): Promise<void> {
 
 .brand-title {
   margin: 0;
-  color: #1a1a1c;
+  color: var(--editorColor80);
   font-size: 20px;
   font-weight: 600;
   letter-spacing: 3px;
@@ -247,7 +559,7 @@ async function submit(): Promise<void> {
 
 .brand-sub {
   margin: 4px 0 0;
-  color: #6b6459;
+  color: var(--editorColor50);
   font-size: 12px;
   letter-spacing: 1px;
 }
@@ -264,20 +576,96 @@ async function submit(): Promise<void> {
   padding: 0;
   border: none;
   border-radius: 50%;
-  background: rgba(26, 26, 28, 0.06);
-  color: #6b6459;
+  background: var(--editorColor10);
+  color: var(--editorColor60);
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease;
 }
 
 .login-close:hover {
-  background: rgba(26, 26, 28, 0.12);
-  color: #1a1a1c;
+  background: var(--floatHoverColor);
+  color: var(--editorColor80);
 }
 
 .login-body {
   padding: 20px 24px 22px;
-  background: #ffffff;
+  background: var(--floatBgColor);
+}
+
+.mode-switch {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  margin-bottom: 18px;
+  border-radius: 10px;
+  background: var(--editorColor04);
+}
+
+.mode-tab {
+  flex: 1;
+  height: 32px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--editorColor60);
+  cursor: pointer;
+  font-size: 13px;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.mode-tab:hover {
+  color: var(--editorColor80);
+}
+
+.mode-tab.active {
+  background: var(--floatBgColor);
+  color: var(--themeColor);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.code-row {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}
+
+.code-row :deep(.el-input) {
+  flex: 1;
+}
+
+.code-btn {
+  flex-shrink: 0;
+  min-width: 92px;
+  height: 38px;
+  padding: 0 10px;
+  border-radius: 8px;
+}
+
+.mode-tip {
+  margin: -4px 0 14px;
+  color: var(--editorColor40);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.login-links {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.link-btn {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--themeColor);
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.link-btn:hover {
+  text-decoration: underline;
 }
 
 .login-alert {
@@ -300,22 +688,17 @@ async function submit(): Promise<void> {
   border: none; /* 压掉 index.css 的 1px var(--floatBorderColor) 灰描边 */
   border-radius: 16px;
   overflow: hidden;
-  background: #ffffff;
-  box-shadow: 0 20px 60px rgba(26, 26, 28, 0.18);
+  background: var(--floatBgColor);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.28);
 }
 
 :deep(.el-dialog__body) {
   padding: 0;
 }
 
-/* —— 输入面板：钉死预览数值，压过 assets/styles/index.css 的全局硬覆盖 ——
-   该文件给 `input.el-input__inner` 刷主题底色（--inputBgColor，浅色主题
-   #f3f3f3），并让 `.el-button--primary` 走 --buttonPrimaryBgColor（=主题色，
-   当前是绿）而非 --el-color-primary；另外 focus 环用 --themeColor、
-   form-item 间距/label 字号取 Element Plus 默认值。上面重设 --el-* 变量对
-   这些规则一律无效，必须用更高优先级 + !important 逐条压掉。目标态 =
-   login-dialog-preview.html：38px 控件 / 8px 圆角 / 13px 标签 / 纯白底 /
-   墨黑主按钮 / 16px 项间距。 */
+/* 输入面板：沿用主题变量，同时压过 Element Plus 默认浅色底与
+   assets/styles/index.css 的全局硬覆盖（38px 控件 / 8px 圆角 /
+   13px 标签 / 16px 项间距）。 */
 .login-body :deep(.el-form-item) {
   margin-bottom: 16px;
 }
@@ -323,7 +706,7 @@ async function submit(): Promise<void> {
 .login-body :deep(.el-form-item__label) {
   padding: 0;
   margin-bottom: 6px;
-  color: #4a463e;
+  color: var(--editorColor60);
   font-size: 13px;
   line-height: 1.4;
 }
@@ -332,30 +715,30 @@ async function submit(): Promise<void> {
 .login-body :deep(.el-select__wrapper) {
   min-height: 38px;
   padding: 0 11px;
-  border: 1px solid #e2ddd1;
+  border: 1px solid var(--editorColor10);
   border-radius: 8px;
-  background: #ffffff !important;
+  background: var(--inputBgColor) !important;
   box-shadow: none !important;
 }
 
 .login-body :deep(.el-input__wrapper.is-focus),
 .login-body :deep(.el-input.is-focus .el-input__wrapper),
 .login-body :deep(.el-select__wrapper.is-focused) {
-  border-color: #1a1a1c;
-  box-shadow: 0 0 0 3px rgba(26, 26, 28, 0.08) !important;
+  border-color: var(--themeColor);
+  box-shadow: 0 0 0 3px var(--themeColor20) !important;
 }
 
 .login-body :deep(input.el-input__inner) {
   height: 36px;
   border: none !important;
   background: transparent !important;
-  color: #1a1a1c;
+  color: var(--editorColor80);
   font-size: 14px;
 }
 
 .login-body :deep(.el-input__prefix),
 .login-body :deep(.el-select__placeholder) {
-  color: #9a9489;
+  color: var(--editorColor40);
   font-size: 14px;
 }
 
@@ -369,47 +752,55 @@ async function submit(): Promise<void> {
 .login-actions :deep(.el-button:not(.el-button--primary)),
 .login-actions :deep(.el-button:not(.el-button--primary):hover),
 .login-actions :deep(.el-button:not(.el-button--primary):focus) {
-  color: #1a1a1c !important;
-  background: #ffffff !important;
-  border: 1px solid #e2ddd1 !important;
+  color: var(--buttonFontColor) !important;
+  background: var(--buttonBgColor) !important;
+  border: var(--buttonBorder) !important;
   box-shadow: none !important;
 }
 
 .login-actions :deep(.el-button:not(.el-button--primary):hover) {
-  background: #f6f4ee !important;
+  color: var(--buttonFontColorHover) !important;
+  background: var(--buttonBgColorHover) !important;
 }
 
 .login-actions :deep(.el-button--primary),
 .login-actions :deep(.el-button--primary:focus),
 .login-actions :deep(.el-button--primary:hover),
 .login-actions :deep(.el-button--primary:active) {
-  color: #ffffff !important;
-  background: #1a1a1c !important;
-  border: 1px solid #1a1a1c !important;
+  color: var(--buttonPrimaryFontColor) !important;
+  background: var(--buttonPrimaryBgColor) !important;
+  border: var(--buttonPrimaryBorder) !important;
   box-shadow: none !important;
 }
 
 .login-actions :deep(.el-button--primary:hover) {
-  background: #3d3d42 !important;
-  border-color: #3d3d42 !important;
+  color: var(--buttonPrimaryFontColorHover) !important;
+  background: var(--buttonPrimaryBgColorHover) !important;
 }
 
 .login-actions :deep(.el-button--primary:active) {
-  background: #101012 !important;
-  border-color: #101012 !important;
+  color: var(--buttonPrimaryFontColorActive) !important;
+  background: var(--buttonPrimaryBgColorActive) !important;
 }
 </style>
 
 <style>
 /* select 下拉面板被 teleport 到 body，拿不到 .login-card 上的局部变量。 */
 .wenlan-login-popper.el-popper {
-  --el-bg-color-overlay: #ffffff;
-  --el-text-color-regular: #4a463e;
-  --el-text-color-primary: #1a1a1c;
-  --el-border-color-light: #eae5da;
-  --el-fill-color-light: #f6f4ee;
-  --el-color-primary: #1a1a1c;
-  background: #ffffff;
-  color: #1a1a1c;
+  --el-bg-color-overlay: var(--floatBgColor);
+  --el-text-color-regular: var(--editorColor);
+  --el-text-color-primary: var(--editorColor80);
+  --el-border-color-light: var(--editorColor10);
+  --el-fill-color-light: var(--editorColor04);
+  --el-color-primary: var(--themeColor);
+  --el-color-primary-light-9: var(--themeColor10);
+  background: var(--floatBgColor);
+  color: var(--editorColor);
+}
+.wenlan-login-popper.el-popper .el-select-dropdown__item.is-hovering {
+  background: var(--floatHoverColor);
+}
+.wenlan-login-popper.el-popper .el-select-dropdown__item.is-selected {
+  color: var(--themeColor);
 }
 </style>

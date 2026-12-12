@@ -15,6 +15,7 @@
   "startUpAction": "restoreAll",
   "restoreLayoutState": true,
   "defaultDirectoryToOpen": "",
+  "projectsRootsByProfile": {},
   "projectsRoot": "",
   "lastOpenedFolder": "",
   "aiAutoSpec": false,

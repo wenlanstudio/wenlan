@@ -144,16 +144,25 @@ const timer = ref<ReturnType<typeof setTimeout> | null>(null)
  * 触发：通用窗里点「教学」tab 不落课程工作区，登录后还会抢本地文件树根
  * （违背 N1）。现在按「登录 + 教学 tab」触发，与窗口类型/路由彻底解耦。
  */
-const openTeachingWorkspace = async (): Promise<void> => {
+const openTeachingWorkspace = async (force = false): Promise<void> => {
   if (!authStore.state.loggedIn || layoutStore.sidebarTab !== 'teaching') return
-  if (projectStore.projectTree) return
+  if (!force && projectStore.projectTree) return
   await window.teachingWorkspace.openProjectsRoot({ activateTab: false })
 }
 
+// 身份切换（profileKey 变化）时强制换到该身份自己的工作区；不能只看 loggedIn，
+// 否则从一个身份切到另一个身份时布尔值不变，文件树会残留上一个身份的课程。
+let lastWorkspaceIdentity: string | null | undefined
 watch(
-  () => [authStore.state.loggedIn, layoutStore.sidebarTab] as const,
-  ([loggedIn, tab]) => {
-    if (loggedIn && tab === 'teaching') void openTeachingWorkspace()
+  () => [authStore.state.loggedIn, authStore.state.profileKey, layoutStore.sidebarTab] as const,
+  ([loggedIn, profileKey, tab]) => {
+    if (!loggedIn || tab !== 'teaching') return
+    const previous = lastWorkspaceIdentity
+    const current = profileKey ?? null
+    lastWorkspaceIdentity = current
+    if (previous !== undefined && previous === current) return
+    // 首次恢复会话且已有文件树时别抢用户的落点；真正切身份才强制换根。
+    void openTeachingWorkspace(previous !== undefined)
   },
   { immediate: true }
 )

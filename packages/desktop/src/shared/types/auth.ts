@@ -22,6 +22,18 @@ export interface AuthState {
   user: WenshuUser | null
   /** 服务端角色标识（`/system/auth/get-permission-info` 的 roles），可能为空。 */
   roles: string[]
+  /** 当前 profile key（`${tenantId}:${userId}`）；renderer 用它感知身份切换。 */
+  profileKey?: string
+}
+
+/**
+ * main 侧当前身份摘要：工程根按此 key 隔离，课程工程归属也记这一对值。
+ */
+export interface AuthIdentity {
+  key: string
+  kind: 'regular' | 'education'
+  tenantId: number
+  userId: number
 }
 
 /** 登录前的学校（租户）选项 */
@@ -62,6 +74,45 @@ export interface AuthLoginParams {
   password: string
 }
 
+/** 短信验证码场景：21 登录、22 注册、23 找回密码（对齐文枢 SmsSceneEnum） */
+export type AuthSmsScene = 21 | 22 | 23
+
+/** 发送短信验证码入参：tenantId 决定手机号在哪个租户下校验 */
+export interface AuthSmsSendParams {
+  mobile: string
+  scene: AuthSmsScene
+  tenantId: number
+}
+
+/** 短信登录入参（常规用户 tenant=1；教育用户在绑定手机号后带学校 tenant） */
+export interface AuthSmsLoginParams {
+  mobile: string
+  code: string
+  tenantId: number
+}
+
+/** 手机号注册入参（常规用户，固定 tenant=1） */
+export interface AuthSmsRegisterParams {
+  mobile: string
+  code: string
+  nickname?: string
+  tenantId: number
+}
+
+/** 短信找回密码入参 */
+export interface AuthResetPasswordParams {
+  mobile: string
+  code: string
+  password: string
+  tenantId: number
+}
+
+/** 无返回值的认证动作结果（发码 / 找回密码） */
+export interface AuthActionAck {
+  ok: boolean
+  error?: string
+}
+
 /** 登录 / 刷新等会改变登录态的操作结果 */
 export type AuthActionResult =
   | { ok: true; state: AuthState }
@@ -76,6 +127,32 @@ export interface AuthPersisted {
   user: WenshuUser
   /** 角色缓存：服务端仍是权限权威，本地只用于离线 UI 门控（project-model.md §7）。 */
   roles?: string[]
+}
+
+/**
+ * 双身份：一个自然人可在同一台设备上保存多个文枢身份（常规 tenant=1 与
+ * 教育 tenant=学校）。key = `${tenantId}:${userId}`，天然区分同账号跨租户身份。
+ */
+export interface AuthProfile {
+  key: string
+  /** 身份类型：由登录入口决定，仅用于 UI 展示；权限始终以 roles 为准。 */
+  kind: 'regular' | 'education'
+  persisted: AuthPersisted
+}
+
+/** 多身份持久化文件：activeKey 指向当前生效身份。 */
+export interface AuthProfilesFile {
+  activeKey: string | null
+  profiles: AuthProfile[]
+}
+
+/** renderer 可见的身份摘要（不含任何 token）。 */
+export interface AuthProfileView {
+  key: string
+  kind: 'regular' | 'education'
+  tenantId: number
+  user: WenshuUser | null
+  active: boolean
 }
 
 export type AuthRequest = <T = unknown>(

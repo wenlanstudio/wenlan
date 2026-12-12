@@ -2,6 +2,71 @@
   <div class="account-bar">
     <login-dialog v-model="showLogin" />
 
+    <!-- 教育用户绑定手机号：登录后可用手机号登录 / 找回密码 -->
+    <el-dialog
+      v-model="showBindMobile"
+      width="360px"
+      append-to-body
+      :show-header="false"
+      class="wenlan-bind-mobile"
+    >
+      <div class="bind-card">
+        <h3 class="bind-title">
+          {{ t('account.bindMobile') }}
+        </h3>
+        <p class="bind-sub">
+          {{ t('account.bindMobileTip') }}
+        </p>
+        <el-form
+          label-position="top"
+          @submit.prevent="submitBindMobile"
+        >
+          <el-form-item :label="t('account.mobile')">
+            <el-input
+              v-model="bindMobile"
+              inputmode="numeric"
+              maxlength="11"
+            />
+          </el-form-item>
+          <el-form-item :label="t('account.code')">
+            <div class="bind-code-row">
+              <el-input
+                v-model="bindCode"
+                inputmode="numeric"
+                maxlength="6"
+              />
+              <el-button
+                :disabled="bindCountdown > 0 || !/^1\d{10}$/.test(bindMobile.trim())"
+                :loading="bindSending"
+                @click="sendBindCode"
+              >
+                {{ bindCountdown > 0 ? `${bindCountdown}s` : t('account.sendCode') }}
+              </el-button>
+            </div>
+          </el-form-item>
+        </el-form>
+        <el-alert
+          v-if="bindError"
+          :title="bindError"
+          type="error"
+          :closable="false"
+          show-icon
+        />
+        <div class="bind-actions">
+          <el-button @click="showBindMobile = false">
+            {{ t('common.cancel') }}
+          </el-button>
+          <el-button
+            type="primary"
+            :loading="bindLoading"
+            @click="submitBindMobile"
+          >
+            {{ t('common.ok') }}
+          </el-button>
+        </div>
+      </div>
+    </el-dialog>
+
     <!-- 左：用户头像（用户名称）／未登录的登录入口。空间足够时带名，窄栏只留头像。
          浏览器版登录在文枢登录页，账号栏只显示身份与退出，不提供登录入口。 -->
     <button
@@ -53,9 +118,44 @@
       </div>
       <template #dropdown>
         <el-dropdown-menu>
+          <!-- 双身份：列出已保存身份，当前打勾；借鉴 WorkBuddy 个人版/企业版切换 -->
+          <template v-if="!browserHost && profiles.length > 0">
+            <div class="identity-head">
+              {{ t('account.switchIdentity') }}
+            </div>
+            <el-dropdown-item
+              v-for="p in profiles"
+              :key="p.key"
+              :command="`profile:${p.key}`"
+            >
+              <span class="identity-row">
+                <span class="identity-check">{{ p.active ? '✓' : '' }}</span>
+                <span class="identity-name">{{ identityLabel(p) }}</span>
+                <span
+                  v-if="!p.active"
+                  class="identity-remove"
+                  :title="t('account.removeIdentity')"
+                  @click.stop="onRemoveProfile(p.key, $event)"
+                >×</span>
+              </span>
+            </el-dropdown-item>
+            <el-dropdown-item
+              command="add-identity"
+              divided
+            >
+              {{ t('account.addIdentity') }}
+            </el-dropdown-item>
+          </template>
+          <el-dropdown-item
+            v-if="!browserHost && auth.state.loggedIn && showBindEntry"
+            command="bind-mobile"
+          >
+            {{ t('account.bindMobile') }}
+          </el-dropdown-item>
           <el-dropdown-item
             v-if="!auth.isStudent && !browserHost"
             command="publish"
+            :divided="browserHost || profiles.length === 0"
           >
             {{ t('teaching.publish') }}
           </el-dropdown-item>
@@ -111,9 +211,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { t } from '@/i18n'
+import type { AuthProfileView } from '@shared/types/auth'
 import { isBrowserHost } from '@/util'
 import { useAuthStore } from '@/store/auth'
 import { useTeachingStore } from '@/store/teaching'
@@ -139,11 +240,43 @@ const openPreferences = (): void => {
 }
 
 const showLogin = ref(false)
+const profiles = ref<AuthProfileView[]>([])
+// 绑定手机号：登录后可用手机号登录/找回密码（常规身份本就是手机号账号，入口对两者都可用）
+const showBindEntry = computed(() => state.value.loggedIn)
+const showBindMobile = ref(false)
+const bindMobile = ref('')
+const bindCode = ref('')
+const bindError = ref('')
+const bindLoading = ref(false)
+const bindSending = ref(false)
+const bindCountdown = ref(0)
+let bindTimer: ReturnType<typeof setInterval> | null = null
 
 onMounted(() => {
   void auth.init()
   auth.listen()
+  void loadProfiles()
 })
+
+// 登录/切换/退出后登录态变化，同步刷新身份列表
+watch(() => state.value.loggedIn, () => { void loadProfiles() })
+
+async function loadProfiles(): Promise<void> {
+  if (browserHost) return
+  try {
+    profiles.value = await window.auth.listProfiles()
+  } catch {
+    profiles.value = []
+  }
+}
+
+function identityLabel(profile: AuthProfileView): string {
+  const kind = profile.kind === 'education'
+    ? t('account.educationIdentity')
+    : t('account.regularIdentity')
+  const name = profile.user?.nickname || profile.user?.username || ''
+  return name ? `${kind} · ${name}` : kind
+}
 
 const displayName = computed(() => state.value.user?.nickname || state.value.user?.username || '')
 
@@ -154,14 +287,88 @@ const avatarText = computed(() => {
   return name.slice(0, 1).toUpperCase()
 })
 
-function onCommand(command: string): void {
+async function onCommand(command: string): Promise<void> {
   if (command === 'logout') {
     void window.auth.logout()
+  } else if (command === 'bind-mobile') {
+    bindMobile.value = ''
+    bindCode.value = ''
+    bindError.value = ''
+    showBindMobile.value = true
+  } else if (command === 'add-identity') {
+    showLogin.value = true
+  } else if (command.startsWith('profile:')) {
+    const key = command.slice('profile:'.length)
+    const res = await window.auth.switchProfile(key)
+    if (res.ok) void loadProfiles()
   } else if (command === 'publish') {
     if (auth.isStudent) return
     useTeachingStore().openPublish()
   } else if (command === 'teaching-tab') {
     useLayoutStore().SET_LAYOUT({ sidebarTab: 'teaching', showSideBar: true })
+  }
+}
+
+async function onRemoveProfile(key: string, event: MouseEvent): Promise<void> {
+  event.preventDefault()
+  event.stopPropagation()
+  await window.auth.removeProfile(key)
+  await loadProfiles()
+}
+
+/** 绑定手机号：发码走匿名通道（scene=21），但绑定接口经 request 代理带 token。 */
+async function sendBindCode(): Promise<void> {
+  bindError.value = ''
+  const mobile = bindMobile.value.trim()
+  if (!/^1\d{10}$/.test(mobile)) {
+    bindError.value = t('account.fillRequired')
+    return
+  }
+  const tenantId = state.value.tenantId ?? 1
+  bindSending.value = true
+  try {
+    // scene=22（待绑号码通常未注册）；绑定接口用同一 scene 校验验证码
+    const res = await window.auth.sendSmsCode({ mobile, scene: 22, tenantId })
+    if (res.ok) {
+      bindCountdown.value = 60
+      bindTimer = setInterval(() => {
+        bindCountdown.value -= 1
+        if (bindCountdown.value <= 0 && bindTimer) {
+          clearInterval(bindTimer)
+          bindTimer = null
+        }
+      }, 1000)
+    } else {
+      bindError.value = res.error ?? t('account.loginFailed')
+    }
+  } finally {
+    bindSending.value = false
+  }
+}
+
+async function submitBindMobile(): Promise<void> {
+  bindError.value = ''
+  const mobile = bindMobile.value.trim()
+  if (!/^1\d{10}$/.test(mobile) || !bindCode.value.trim()) {
+    bindError.value = t('account.fillRequired')
+    return
+  }
+  bindLoading.value = true
+  try {
+    const res = await window.auth.request({
+      url: '/system/auth/bind-mobile',
+      method: 'POST',
+      data: { mobile, code: bindCode.value.trim() }
+    })
+    if (res.ok) {
+      showBindMobile.value = false
+      bindMobile.value = ''
+      bindCode.value = ''
+    } else {
+      bindError.value = res.error ?? t('account.loginFailed')
+    }
+  } finally {
+    bindLoading.value = false
   }
 }
 </script>
@@ -278,5 +485,80 @@ function onCommand(command: string): void {
   white-space: nowrap;
   color: var(--editorColor, #333);
   font-size: 13px;
+}
+
+.identity-head {
+  padding: 6px 12px 4px;
+  color: var(--editorColor40, #999);
+  font-size: 12px;
+}
+
+.identity-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  white-space: nowrap;
+}
+
+.identity-check {
+  width: 14px;
+  color: var(--themeColor, #409eff);
+  font-size: 13px;
+}
+
+.identity-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.identity-remove {
+  padding: 0 4px;
+  color: var(--editorColor40, #999);
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.identity-remove:hover {
+  color: var(--editorColor80, #333);
+}
+
+.bind-card {
+  padding: 22px 24px 20px;
+  background: var(--floatBgColor);
+  color: var(--editorColor);
+}
+
+.bind-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.bind-sub {
+  margin: 6px 0 18px;
+  color: var(--editorColor50);
+  font-size: 12px;
+}
+
+.bind-code-row {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}
+
+.bind-code-row :deep(.el-input) {
+  flex: 1;
+}
+
+.bind-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.bind-actions :deep(.el-button) {
+  flex: 1;
 }
 </style>

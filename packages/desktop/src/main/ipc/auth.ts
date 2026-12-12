@@ -1,6 +1,13 @@
 import { ipcMain } from 'electron'
 import { getAuthManager, openTeachingWindow } from '../auth'
-import type { AuthLoginParams, AuthRequestOptions } from '@shared/types/auth'
+import type {
+  AuthLoginParams,
+  AuthRequestOptions,
+  AuthResetPasswordParams,
+  AuthSmsLoginParams,
+  AuthSmsRegisterParams,
+  AuthSmsSendParams
+} from '@shared/types/auth'
 
 /**
  * 教学客户端身份 IPC（edu-client E1）。
@@ -15,6 +22,12 @@ export const registerAuthHandlers = (): void => {
 
   ipcMain.handle('auth::login', (_event, params: AuthLoginParams) => auth().login(params))
 
+  // 文览双身份：短信发码 / 短信登录 / 手机号注册 / 短信找回密码
+  ipcMain.handle('auth::send-sms-code', (_event, params: AuthSmsSendParams) => auth().sendSmsCode(params))
+  ipcMain.handle('auth::sms-login', (_event, params: AuthSmsLoginParams) => auth().smsLogin(params))
+  ipcMain.handle('auth::sms-register', (_event, params: AuthSmsRegisterParams) => auth().smsRegister(params))
+  ipcMain.handle('auth::reset-password', (_event, params: AuthResetPasswordParams) => auth().resetPassword(params))
+
   ipcMain.handle('auth::logout', () => auth().logout())
 
   // 初始快照要等启动恢复（init）结束，否则重启后 renderer 先拿到「未登录」。
@@ -24,6 +37,11 @@ export const registerAuthHandlers = (): void => {
   })
 
   ipcMain.handle('auth::list-tenants', () => auth().listTenants())
+
+  // 双身份：列出 / 切换 / 移除已保存的身份
+  ipcMain.handle('auth::list-profiles', () => auth().listProfiles())
+  ipcMain.handle('auth::switch-profile', (_event, key: string) => auth().switchProfile(key))
+  ipcMain.handle('auth::remove-profile', (_event, key: string) => auth().removeProfile(key))
 
   // B 方案：不再是常驻 UI 入口，仅命令面板 teaching.openWindow /
   // 机房快捷启动壳调用。通道保留给启动壳，不要连同 WindowType.TEACHING 删掉。

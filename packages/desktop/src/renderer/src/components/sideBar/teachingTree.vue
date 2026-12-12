@@ -229,6 +229,8 @@ const teachingStore = useTeachingStore()
 const { state, isStudent } = storeToRefs(auth)
 const { openedRelease, openedLab, classroom } = storeToRefs(teachingStore)
 const loggedIn = computed(() => state.value.loggedIn)
+/** 身份切换时 loggedIn 不变，但本地课程工程列表要按新身份重拉。 */
+const profileKey = computed(() => state.value.profileKey ?? null)
 
 /** ADR-24 此刻有课：hit 态（含下课）或 multi/no_release 降级提示。 */
 const liveCard = computed(() => {
@@ -379,7 +381,7 @@ const openStudent = async (release: StudentRelease): Promise<void> => {
   error.value = await teachingStore.openLabRelease(release)
 }
 
-watch([loggedIn, isStudent], ([value]) => {
+watch([loggedIn, profileKey, isStudent], ([value]) => {
   if (value) void loadAll()
   else {
     courses.value = []

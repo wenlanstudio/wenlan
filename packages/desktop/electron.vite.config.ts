@@ -29,7 +29,12 @@ export default defineConfig({
     },
     define: {
       MARKTEXT_VERSION: JSON.stringify(packageJson.version),
-      MARKTEXT_VERSION_STRING: JSON.stringify(`v${packageJson.version}`)
+      MARKTEXT_VERSION_STRING: JSON.stringify(`v${packageJson.version}`),
+      // 文枢后端默认地址：安装包内置线上地址，终端用户无需配置环境变量。
+      // 需要切测试环境时用构建期 WENSHU_BASE_URL_DEFAULT，或运行时 WENSHU_BASE_URL 覆盖。
+      WENSHU_BASE_URL_DEFAULT: JSON.stringify(
+        process.env.WENSHU_BASE_URL_DEFAULT || 'https://wenlanstudio.cn'
+      )
     },
     resolve: {
       alias: {

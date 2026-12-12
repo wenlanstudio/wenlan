@@ -87,8 +87,14 @@
     "description": "General--The default directory that should be opened on startup when startUp=folder.",
     "type": "string"
   },
+  "projectsRootsByProfile": {
+    "description": "Teaching--Course workspace root per Wenshu identity key (tenantId:userId). Regular users default to Documents/WenLanProjects; education users default to ~/WenLanProjects.--internal",
+    "type": "object",
+    "additionalProperties": { "type": "string" },
+    "default": {}
+  },
   "projectsRoot": {
-    "description": "Teaching--Local course workspace root (each course keeps doc/ and code/ below it). Empty: resolved to ~/WenlanProjects on the first teaching login. The installer may seed a custom location.",
+    "description": "Teaching--Legacy pre-P3 course workspace root. Kept as a migration source only: adopted once by the first education identity, then cleared. Do not expose in settings.--internal",
     "type": "string"
   },
   "language": {

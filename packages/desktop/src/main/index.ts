@@ -180,8 +180,13 @@ setPlantumlSource(() => ({
   jdkHome: String(loadEngineProfile().java?.JAVA_HOME ?? '')
 }))
 
-// 课程工作区根目录：安装器交接文件在此采用一次，偏好就绪后才能解析。
-initTeachingProjects(accessor.preferences, appEnvironment.paths.userDataPath)
+// 课程工作区根目录：按当前文枢身份隔离；偏好就绪后由 AuthManager 提供 profile key。
+initTeachingProjects(accessor.preferences, appEnvironment.paths.userDataPath, () => {
+  const identity = getAuthManager().getIdentity()
+  return identity
+    ? { key: identity.key, kind: identity.kind, tenantId: identity.tenantId, userId: identity.userId }
+    : null
+})
 // E4：实验副本落盘（{projectsRoot}/{courseCode}/doc/，sidecar 归属 + 回填写回）。
 initLabCopyHandlers()
 

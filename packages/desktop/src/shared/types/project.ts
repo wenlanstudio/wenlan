@@ -25,6 +25,9 @@ export interface ProjectManifest {
   specTemplate: number
   course?: CourseBinding
   dirs?: ProjectDirs
+  /** 创建该课程工程的文枢身份；按身份隔离工程根与可见性。 */
+  ownerTenant?: number
+  ownerUid?: number
 }
 
 /** v1 标记按 generic 读入，写规范时升级。 */
@@ -42,6 +45,9 @@ export interface RegisteredProject {
   courseId?: number
   tenantId?: number
   name: string
+  /** 归属身份，与 AuthProfile key 同源（tenantId:userId）。 */
+  ownerTenant?: number
+  ownerUid?: number
 }
 
 export interface ProjectRegistry {
@@ -72,6 +78,9 @@ export interface InitCourseOptions {
   tenantId?: number
   docDir?: string
   codeDir?: string
+  /** 由 main 从当前登录身份注入，renderer 不能自报归属。 */
+  ownerTenant?: number
+  ownerUid?: number
 }
 
 export interface ProjectActionResult {

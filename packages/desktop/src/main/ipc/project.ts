@@ -6,6 +6,8 @@ import path from 'path'
 import { app, BrowserWindow, ipcMain } from 'electron'
 import log from 'electron-log'
 import { WindowType } from '../windows/base'
+import { getAuthManager } from '../auth'
+import { guardCourseOwner } from '../teaching/courseOwnerGuard'
 import {
   deinitCourseProject,
   ensureProjectIdentity,
@@ -28,6 +30,12 @@ const isTeachingWindow = (e: Electron.IpcMainInvokeEvent): boolean => {
 }
 
 const homeDir = (): string => app.getPath('home')
+
+/** 当前身份；renderer 不接受自报 owner，避免伪造归属。 */
+const currentOwner = (): { tenantId: number; userId: number } | undefined => {
+  const identity = getAuthManager().getIdentity()
+  return identity ? { tenantId: identity.tenantId, userId: identity.userId } : undefined
+}
 
 const refuse = (root: string): ProjectActionResult => ({
   ok: false,
@@ -58,16 +66,22 @@ export const registerProjectHandlers = (): void => {
     }
   )
 
-  ipcMain.handle('project::list-registered', (): RegisteredProject[] =>
-    listRegisteredProjects(homeDir())
-  )
+  ipcMain.handle('project::list-registered', (): RegisteredProject[] => {
+    const owner = currentOwner()
+    return owner ? listRegisteredProjects(homeDir(), owner) : []
+  })
 
   ipcMain.handle(
     'project::init-course',
     (e, dir: string, options?: InitCourseOptions): ProjectActionResult => {
       if (isTeachingWindow(e)) return refuse(path.resolve(dir || ''))
       try {
-        const result = initCourseProject(dir || '', homeDir(), options || {})
+        const owner = currentOwner()
+        const result = initCourseProject(dir || '', homeDir(), {
+          ...(options || {}),
+          ownerTenant: owner?.tenantId,
+          ownerUid: owner?.userId
+        })
         if (result.ok) ipcMain.emit('menu-add-recently-used', result.root)
         return result
       } catch (error) {
@@ -101,8 +115,9 @@ export const registerProjectHandlers = (): void => {
   )
 
   // 教学 Tab 的本地课程工程入口：复用 App 的 openFolder（含最近文档与 watcher）。
-  ipcMain.handle('project::open-root', (e, root: string): string => {
+  ipcMain.handle('project::open-root', async(e, root: string): Promise<string> => {
     const resolved = path.resolve(root || '')
+    if (!(await guardCourseOwner(resolved))) return ''
     const win = BrowserWindow.fromWebContents(e.sender)
     if (!win) return ''
     ipcMain.emit('app-open-directory-by-id', win.id, resolved, true, true)

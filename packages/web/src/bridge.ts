@@ -557,6 +557,12 @@ const electron = fallback({
     request: async () => ({ code: 0, data: undefined }),
     listTenants: async () => [],
     login: async () => ({ code: 1 }),
+    // 短信登录/注册/找回在网页版由文枢网页承载，文览 iframe 不直接调用。
+    // fallback 代理已补同形空实现，这里显式给出，返回「不可用」而不是 undefined。
+    sendSmsCode: async () => ({ ok: false, error: '请在文枢网页完成登录' }),
+    smsLogin: async () => ({ ok: false, error: '请在文枢网页完成登录' }),
+    smsRegister: async () => ({ ok: false, error: '请在文枢网页完成注册' }),
+    resetPassword: async () => ({ ok: false, error: '请在文枢网页找回密码' }),
     logout: async () => {
       try {
         if (isEmbedded()) await hostRequest('logout')
