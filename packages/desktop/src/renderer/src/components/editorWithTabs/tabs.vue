@@ -1,7 +1,7 @@
 <template>
   <div
     class="editor-tabs"
-    :class="{ 'is-geek': isGeek }"
+    :class="{ 'is-geek': isGeek, 'in-title-bar': inTitleBar }"
   >
     <div
       ref="tabContainer"
@@ -35,6 +35,7 @@
 
 <script setup lang="ts">
 /** 打开文档标签条（开发模式专属 UI，devMode 关时整条不渲染）。
+ *  默认嵌在标题栏中央；inTitleBar=false 时可按旧布局独立渲染。
  *  2026-10-17 曾随 1f9e12ea2 移除（多文档心智收敛为侧栏 Opened files 列表），
  *  12-07 随「开发模式」复位：开发模式开=显式选择多文档工作流。与被删版相比
  *  的刻意裁剪——
@@ -52,6 +53,12 @@ import { Close } from '@element-plus/icons-vue'
 import { showContextMenu } from '../../contextMenu/tabs'
 import bus from '../../bus'
 import type { IFileState } from '@shared/types/files'
+
+withDefaults(defineProps<{
+  inTitleBar?: boolean
+}>(), {
+  inTitleBar: false
+})
 
 const editorStore = useEditorStore()
 const preferencesStore = usePreferencesStore()
@@ -223,6 +230,18 @@ onBeforeUnmount(() => {
   margin-top: var(--titleBarHeight, 37px);
 }
 
+/* 标题栏内嵌：交给外层 .title 的可用宽度，保留原生拖拽，仅 tab 行放行点击。 */
+.editor-tabs.in-title-bar {
+  margin-top: 0;
+  height: 100%;
+  box-shadow: none;
+  -webkit-app-region: drag;
+  & > .scrollable-tabs {
+    height: 100%;
+    -webkit-app-region: no-drag;
+  }
+}
+
 .scrollable-tabs {
   flex: 0 1 auto;
   height: 28px;
@@ -251,6 +270,7 @@ onBeforeUnmount(() => {
     line-height: 28px;
     height: 28px;
     max-width: 280px;
+    -webkit-app-region: no-drag;
     display: flex;
     align-items: center;
     &:focus {
@@ -261,9 +281,6 @@ onBeforeUnmount(() => {
     }
     &:hover > .close-icon {
       opacity: 1;
-    }
-    &:hover > .unsaved-dot {
-      display: none;
     }
     & > span {
       overflow: hidden;
@@ -276,7 +293,7 @@ onBeforeUnmount(() => {
       width: 6px;
       height: 6px;
       border-radius: 50%;
-      background: var(--themeColor);
+      background: var(--highlightThemeColor);
       flex-shrink: 0;
     }
     & > .close-icon {
@@ -290,18 +307,10 @@ onBeforeUnmount(() => {
     font-size: 11px;
     opacity: 0.85;
   }
-  & > li.unsaved:not(.active) {
-    & > .close-icon {
-      opacity: 0;
-    }
+  /* 未保存点常驻：普通态 / 激活态 / hover 都显示，关闭按钮独立浮现。 */
+  & > li.unsaved {
     & > .unsaved-dot {
       display: block;
-    }
-    &:hover > .close-icon {
-      opacity: 1;
-    }
-    &:hover > .unsaved-dot {
-      display: none;
     }
   }
   & > li.active {
@@ -318,9 +327,6 @@ onBeforeUnmount(() => {
     }
     & > .close-icon {
       opacity: 1;
-    }
-    & > .unsaved-dot {
-      display: none;
     }
   }
 }

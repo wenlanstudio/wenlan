@@ -7,6 +7,7 @@
     />
     <div
       v-if="showTitleBar"
+      ref="titleBarEl"
       class="title-bar"
       :class="[
         { active: active },
@@ -20,12 +21,17 @@
     >
       <div
         class="title"
+        :class="{ 'has-tabs': devMode && isGeek && hasCurrentFile }"
         @dblclick.stop="toggleMaxmizeOnMacOS"
       >
-        <!-- The title slot is intentionally empty for now (TODO #5: turn it into
-             a Dynamic-Island-style activity hub). Until then it still carries
-             the unsaved-changes dot, which has no other place to live. -->
+        <!-- 开发模式只在极客视图可用：标签条进标题栏空槽；普通视图/未开
+             开发模式仍保留当前文件 dirty 圆点，标题栏中间不留空白。 -->
+        <tabs
+          v-if="devMode && isGeek && hasCurrentFile"
+          in-title-bar
+        />
         <span
+          v-else
           class="save-dot"
           :class="{ show: !isSaved }"
         />
@@ -130,8 +136,10 @@
 import { usePreferencesStore } from '@/store/preferences.js'
 import { useLayoutStore } from '@/store/layout.js'
 import { useI18n } from 'vue-i18n'
-import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { storeToRefs } from 'pinia'
+import Tabs from '@/components/editorWithTabs/tabs.vue'
+import { useEditorStore } from '@/store/editor'
 import { minimizePath, restorePath, maximizePath, closePath } from '../../assets/window-controls.js'
 import { isMac as isOsxPlatform, isBrowserHost } from '@/util'
 import { shouldShowInAppTitleBar } from './visibility'
@@ -153,6 +161,7 @@ const props = defineProps<{
 const { t } = useI18n()
 const preferencesStore = usePreferencesStore()
 const layoutStore = useLayoutStore()
+const editorStore = useEditorStore()
 
 const isOsx = isOsxPlatform
 /** 浏览器版没有窗口控制：右上角那组按钮（关闭/最大化/最小化/AI 栏）整体不渲染。 */
@@ -164,6 +173,7 @@ const windowIconClose = closePath
 
 const isFullScreen = ref(false)
 const isMaximized = ref(false)
+const titleBarEl = ref<HTMLElement | null>(null)
 
 onMounted(async () => {
   try {
@@ -178,7 +188,7 @@ onMounted(async () => {
   }
 })
 
-const { titleBarStyle, interfaceMode, devMode } = storeToRefs(preferencesStore)
+const { titleBarStyle, interfaceMode, devMode, editorLineWidth, theme } = storeToRefs(preferencesStore)
 
 // geek 模式：只保留左上角「文」字开关（menu-bar 内部隐藏条目）、标题栏透明、两栏通顶。
 // normal 模式：标题栏铺不透明底色成完整一条，菜单栏含条目常驻。
@@ -191,6 +201,79 @@ const showCustomTitleBar = computed(() => {
 const showTitleBar = computed(() => {
   return shouldShowInAppTitleBar(titleBarStyle.value, isOsx)
 })
+
+const { currentFile } = storeToRefs(editorStore)
+const hasCurrentFile = computed(() => currentFile.value?.markdown !== undefined)
+
+// 直接量当前正文节点的左边缘，避免用「居中正文列」公式猜测——窄窗口、
+// 页宽 100%、源码/代码视图等情况下正文并不一定按那个模型居中。
+const CONTENT_SELECTORS = [
+  '.editor-middle .pane-left .mu-container',
+  '.editor-middle .editor-wrapper .mu-container',
+  '.editor-middle .mu-container',
+  '.editor-middle .cm-editor',
+  '.editor-middle .CodeMirror',
+  '.editor-middle .source-code',
+  '.editor-middle .editor-component'
+]
+let contentResizeObserver: ResizeObserver | null = null
+let observedContent: HTMLElement | null = null
+
+const measureTabLeftInset = (): void => {
+  const bar = titleBarEl.value
+  if (!bar) return
+  const middle = document.querySelector<HTMLElement>('.editor-middle')
+  if (!middle) return
+
+  let content: HTMLElement | null = null
+  for (const selector of CONTENT_SELECTORS) {
+    const candidate = document.querySelector<HTMLElement>(selector)
+    if (candidate && candidate.getClientRects().length && candidate.getBoundingClientRect().width > 0) {
+      content = candidate
+      break
+    }
+  }
+  const anchor = content ?? middle
+  if (anchor !== observedContent) {
+    contentResizeObserver?.disconnect()
+    contentResizeObserver = new ResizeObserver(measureTabLeftInset)
+    contentResizeObserver.observe(anchor)
+    observedContent = anchor
+  }
+
+  const paddingLeft = parseFloat(getComputedStyle(content ?? middle).paddingLeft) || 0
+  const contentLeft = (content ?? middle).getBoundingClientRect().left + paddingLeft
+  const barRect = bar.getBoundingClientRect()
+  const maxInset = Math.max(0, barRect.width - 142)
+  const inset = Math.min(Math.max(0, Math.round(contentLeft - barRect.left)), maxInset)
+  bar.style.setProperty('--tab-left-inset', `${inset}px`)
+}
+
+const scheduleMeasure = (): void => {
+  nextTick(measureTabLeftInset)
+}
+
+onMounted(() => {
+  window.addEventListener('resize', measureTabLeftInset)
+  scheduleMeasure()
+})
+
+watch(
+  [
+    devMode,
+    isGeek,
+    hasCurrentFile,
+    editorLineWidth,
+    theme,
+    isFullScreen,
+    () => currentFile.value?.id,
+    () => layoutStore.showSideBar,
+    () => layoutStore.effectiveSideBarWidth,
+    () => layoutStore.showAiChat,
+    () => layoutStore.effectiveAiChatWidth
+  ],
+  scheduleMeasure
+)
 
 watch(
   () => props.filename,
@@ -251,6 +334,10 @@ onBeforeUnmount(() => {
   offUnmaximize()
   offEnterFullScreen()
   offLeaveFullScreen()
+  window.removeEventListener('resize', measureTabLeftInset)
+  contentResizeObserver?.disconnect()
+  contentResizeObserver = null
+  observedContent = null
 })
 </script>
 
@@ -281,6 +368,11 @@ onBeforeUnmount(() => {
 /* normal 模式：标题栏自己铺满不透明底色，盖住下方两栏的顶边，
    让菜单栏成为完整一条而不是被侧栏灰底/编辑器白底劈成两半。 */
 .title-bar.solid {
+  background: var(--editorBgColor);
+}
+/* 极客视图 + 开发模式：tab 条占据标题栏中段，给它铺编辑器同色底，
+   避免透明标题栏下正文从标签缝里透出来。颜色跟随主题变量。 */
+.title-bar.is-geek.tabs-visible {
   background: var(--editorBgColor);
 }
 /* geek 模式：标题栏从侧栏右缘开始，把侧栏顶部整条让出来。它是整窗宽的
@@ -318,6 +410,11 @@ img {
   vertical-align: top;
 }
 .title {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
   padding: 0 142px;
   height: 100%;
   line-height: var(--titleBarHeight);
@@ -334,7 +431,18 @@ img {
     -webkit-app-region: no-drag;
   }
 }
-/* Centers the unsaved-changes dot — the only thing left in the title slot. */
+/* 标题栏内嵌 tab 条占满中间可用宽度；左右按钮区各保留安全边距。 */
+div.title > .editor-tabs {
+  flex: 1;
+  min-width: 0;
+}
+/* tab 条与当前正文节点的实际左边缘对齐。--tab-left-inset 由组件量测
+   .mu-container（含其左内边距）后写入，侧栏显隐 / 页宽变化自动重算。 */
+div.title.has-tabs {
+  padding-left: var(--tab-left-inset, 142px);
+  justify-content: flex-start;
+}
+/* Centers the unsaved-changes dot when the tab strip is hidden. */
 div.title > .save-dot {
   vertical-align: middle;
 }

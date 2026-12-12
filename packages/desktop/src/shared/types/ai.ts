@@ -38,7 +38,7 @@ export interface AiLaunchResult {
 export type AiTaskIntent = 'ask' | 'rewrite' | 'explain' | 'translate' | 'custom'
 
 /** 站内问答意图：只影响 system prompt 的指令，不落任务文件（§4.5 v0.5）。 */
-export type AiChatIntent = 'ask' | 'rewrite' | 'explain' | 'translate' | 'custom'
+export type AiChatIntent = 'ask' | 'rewrite' | 'explain' | 'translate' | 'custom' | 'followups'
 
 /** 选区所属文档的 front-matter 元数据（读者立场的领域锚点）。 */
 export interface AiDocMeta {
@@ -72,24 +72,42 @@ export interface AiAskChunk {
   requestId: string
   text: string
   done: boolean
+  /** 文枢轨末帧带回的额度快照（可选，BYOK 轨没有） */
+  quota?: AiQuotaInfo
+  /** 结构化错误码（额度耗尽等）；有值时 text 是可读提示 */
+  error?: string
 }
+
+/** AI 供给模式：byok = 本机自带 key 直连；wenshu = 文枢服务端供给（P1）。 */
+export type AiProviderMode = 'byok' | 'wenshu'
 
 /** 站内问答配置（偏好层，只存非秘密字段；key 走 keytar，永不进此结构）。 */
 export interface AiProviderConfig {
   enabled: boolean
   baseURL: string
   model: string
+  /** 供给模式；缺省按 byok 处理，保证老用户配置不失效 */
+  mode?: AiProviderMode
 }
 
 export const DEFAULT_AI_PROVIDER: AiProviderConfig = {
   enabled: false,
-  baseURL: 'https://api.deepseek.com/v1',
-  model: 'deepseek-chat'
+  baseURL: 'https://api.deepseek.com',
+  model: 'deepseek-flash',
+  mode: 'byok'
 }
 
-/** 能力标志：main 按窗口类型判定，渲染端据此决定右栏挂载（§6）。 */
+/** 文枢供给的额度信息（个人 + 学校池；公共散客 tenant 为 null）。 */
+export interface AiQuotaInfo {
+  personal: { granted: number; used: number; remaining: number }
+  tenant: { granted: number; used: number; remaining: number } | null
+}
+
+/** 能力标志：main 按窗口类型 + 登录态判定，渲染端据此决定右栏挂载。 */
 export interface AiCapabilities {
   chatAvailable: boolean
+  /** 文枢供给轨是否可用（已登录 + 双门禁有余额）；仅本地版有，浏览器版恒 false */
+  wenshuAvailable?: boolean
 }
 
 /** 设置页「测试连接 / 存 key」结果。 */

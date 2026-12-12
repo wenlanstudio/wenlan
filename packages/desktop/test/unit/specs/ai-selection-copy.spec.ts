@@ -24,7 +24,7 @@ const emit = vi.hoisted(() => vi.fn())
 const makeDeps = () => ({
   _defineComponent: (o: unknown) => o,
   ref,
-  computed: (fn: () => unknown) => fn(),
+  computed: (fn: () => unknown) => ({ value: fn() }),
   toRaw,
   watch: () => {},
   nextTick: () => Promise.resolve(),
@@ -35,13 +35,26 @@ const makeDeps = () => ({
   // v0.5：站内轨依赖。默认「未启用站内问答」，外部轨（Agent 按钮）用例照旧。
   usePreferencesStore: () => ({ aiProvider: { enabled: false } }),
   useAiChatStore: () => ({
-    openWithIntent: (...args: unknown[]) => openWithIntentMock(...args)
-  })
+    sessions: [],
+    activeSession: { id: 's1', messages: [] },
+    openWithIntent: (...args: unknown[]) => openWithIntentMock(...args),
+    openChat: vi.fn(),
+    ask: vi.fn(),
+    cancel: vi.fn()
+  }),
+  useLayoutStore: () => ({ windowWidth: 1280 }),
+  renderMiniMarkdown: (value: string) => value,
+  computeAiResultPanelPosition: () => ({ x: 0, y: 0 }),
+  clampBubblePanelPosition: (position: { x: number; y: number }) => position,
+  clampBubblePanelSize: (size: { width: number; height: number }) => size
 })
 
 const openWithIntentMock = vi.hoisted(() => vi.fn())
 
-const loadBubble = (overrides: Record<string, unknown> = {}) => {
+const loadBubble = (
+  overrides: Record<string, unknown> = {},
+  depsOverrides: Record<string, unknown> = {}
+) => {
   const src = readFileSync(vuePath, 'utf8')
   const { descriptor } = parse(src)
   const compiled = compileScript(descriptor, { id: 'test' })
@@ -57,7 +70,9 @@ const loadBubble = (overrides: Record<string, unknown> = {}) => {
     'exports',
     'module',
     `const { _defineComponent, ref, computed, toRaw, watch, nextTick, onBeforeUnmount,
-      useI18n, ElMessage, useProjectStore, usePreferencesStore, useAiChatStore } = __deps
+      useI18n, ElMessage, useProjectStore, usePreferencesStore, useAiChatStore,
+      useLayoutStore, renderMiniMarkdown, computeAiResultPanelPosition,
+      clampBubblePanelPosition, clampBubblePanelSize } = __deps
     ${js}
     return module.exports`
   ) as (
@@ -69,11 +84,14 @@ const loadBubble = (overrides: Record<string, unknown> = {}) => {
       setup: (props: unknown, ctx: unknown) => {
         onCopy: () => Promise<void>
         run: (intent: string, customText?: string) => Promise<void>
+        onIntent: (intent: string) => void
+        onRootMousedown: (event: MouseEvent) => void
+        previewOpen: { value: boolean }
       }
     }
   }
   const mod = { exports: {} as Record<string, unknown> }
-  const component = factory(makeDeps(), mod.exports, mod).default
+  const component = factory({ ...makeDeps(), ...depsOverrides }, mod.exports, mod).default
   const props = {
     visible: true,
     x: 0,
@@ -99,6 +117,7 @@ describe('AI selection bubble "Copy" action', () => {
     warning.mockReset()
     error.mockReset()
     emit.mockReset()
+    openWithIntentMock.mockReset()
     const w = globalThis as unknown as { window: Record<string, unknown> }
     w.window.electron = {
       clipboard: { writeText },
@@ -171,5 +190,57 @@ describe('AI selection bubble "Copy" action', () => {
     expect(error).toHaveBeenCalledWith(expect.stringContaining('An object could not be cloned.'))
     expect(launchExternal).not.toHaveBeenCalled()
     expect(emit).not.toHaveBeenCalledWith('close')
+  })
+
+  it('keeps translate/explain preview in the bubble and defers opening the right bar', async() => {
+    const bubble = loadBubble({}, {
+      usePreferencesStore: () => ({ aiProvider: { enabled: true } }),
+      useAiChatStore: () => ({
+        sessions: [],
+        activeSession: { id: 's1', messages: [] },
+        openWithIntent: (...args: unknown[]) => openWithIntentMock(...args),
+        openChat: vi.fn(),
+        ask: vi.fn(),
+        cancel: vi.fn()
+      })
+    })
+
+    bubble.onIntent('translate')
+
+    expect(openWithIntentMock).toHaveBeenCalledWith(expect.objectContaining({
+      intent: 'translate',
+      label: 'ai.translate',
+      openChat: false
+    }))
+    expect(emit).not.toHaveBeenCalledWith('close')
+  })
+
+  it('lets the custom input receive mousedown while keeping action buttons selection-safe', () => {
+    const bubble = loadBubble()
+    const input = document.createElement('input')
+    const inputEvent = new MouseEvent('mousedown', { cancelable: true })
+    input.dispatchEvent(inputEvent)
+
+    bubble.onRootMousedown(inputEvent)
+    expect(inputEvent.defaultPrevented).toBe(false)
+
+    const button = document.createElement('button')
+    const buttonEvent = new MouseEvent('mousedown', { cancelable: true })
+    button.dispatchEvent(buttonEvent)
+
+    bubble.onRootMousedown(buttonEvent)
+    expect(buttonEvent.defaultPrevented).toBe(true)
+  })
+
+  it('does not prevent mousedown in preview mode so follow-up input stays focusable', () => {
+    const bubble = loadBubble()
+    bubble.previewOpen.value = true
+    const input = document.createElement('input')
+    const event = new MouseEvent('mousedown', { cancelable: true })
+    input.dispatchEvent(event)
+
+    bubble.onRootMousedown(event)
+
+    expect(event.defaultPrevented).toBe(false)
   })
 })

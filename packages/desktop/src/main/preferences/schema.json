@@ -551,14 +551,16 @@
     "type": "object",
     "properties": {
       "enabled": { "type": "boolean" },
+      "mode": { "type": "string", "enum": ["byok", "wenshu"] },
       "baseURL": { "type": "string" },
       "model": { "type": "string" }
     },
     "required": ["enabled", "baseURL", "model"],
     "default": {
       "enabled": false,
-      "baseURL": "https://api.deepseek.com/v1",
-      "model": "deepseek-chat"
+      "mode": "byok",
+      "baseURL": "https://api.deepseek.com",
+      "model": "deepseek-flash"
     }
   }
 }

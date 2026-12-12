@@ -3,11 +3,11 @@ import { launchWithMarkdown } from './helpers'
 
 /**
  * 简单轨 v0.5 真机闭环（external-ai-bridge.md §4.5 / §9 P3 验收）：
- * 选区 → 浮层意图 → 右栏流式回答（真实 provider，DEEPSEEK_API_KEY 走 env 回退）。
+ * 选区 → 浮层预览流式回答 → 浮窗追问 → 同一会话在右栏续聊（真实 provider，DEEPSEEK_API_KEY 走 env 回退）。
  * 前提：out/ 为 NODE_ENV=production 构建；env 提供 DEEPSEEK_API_KEY。
  * 产物：整窗截图存 Temp，供人工核对渲染效果。
  */
-test('in-app chat: selection bubble opens right bar and streams an answer', async() => {
+test('in-app chat: bubble previews answer, follow-up opens right bar', async() => {
   test.setTimeout(180_000)
   const { app, page } = await launchWithMarkdown(
     '# ZooKeeper 部署\n\n' +
@@ -39,8 +39,17 @@ test('in-app chat: selection bubble opens right bar and streams an answer', asyn
     const bubble = page.locator('.ai-selection-bubble')
     await expect(bubble).toBeVisible({ timeout: 15_000 })
 
-    // 点「Ask AI」意图按钮（站内轨）：右栏展开并流式回答。
-    await bubble.getByText('Ask AI', { exact: true }).click()
+    // 点「Explain」：结果先在浮窗里流式呈现，右栏此时不应打开。
+    await bubble.getByText('Explain', { exact: true }).click()
+    await expect(bubble.locator('.ai-bubble-result')).toBeVisible()
+    const bubbleAnswer = bubble.locator('.ai-bubble-answer')
+    await expect(bubbleAnswer).not.toHaveText('', { timeout: 120_000 })
+    const barBefore = page.locator('.ai-chat-bar')
+    await expect(barBefore).toBeHidden()
+
+    // 浮窗里继续提问：右栏展开，并在同一会话里续聊。
+    await bubble.locator('.ai-bubble-continue-input').fill('再举一个具体的例子')
+    await bubble.locator('.ai-bubble-continue-send').click()
     const bar = page.locator('.ai-chat-bar')
     try {
       await expect(bar).toBeVisible({ timeout: 15_000 })
@@ -76,15 +85,15 @@ test('in-app chat: selection bubble opens right bar and streams an answer', asyn
       )
     }
     await expect(bar.locator('.ai-chat-ctx')).toBeVisible()
-    await expect(bar.locator('.ai-chat-msg--user')).toBeVisible({ timeout: 15_000 })
+    await expect(bar.locator('.ai-chat-msg--user')).toHaveCount(2, { timeout: 15_000 })
 
     // 流式进行中是 Stop 按钮；回答结束恢复 Send。
     await expect(bar.locator('.ai-chat-stop')).toBeVisible({ timeout: 30_000 })
     await expect(bar.locator('.ai-chat-send')).toBeVisible({ timeout: 120_000 })
 
-    // assistant 气泡有内容（md 渲染容器）。
-    const answer = bar.locator('.ai-chat-msg--assistant .ai-chat-md').first()
-    await expect(answer).not.toHaveText('')
+    // assistant 气泡有内容（md 渲染容器），且包含浮窗首答与追问两轮。
+    const answers = bar.locator('.ai-chat-msg--assistant .ai-chat-md')
+    await expect(answers.nth(0)).not.toHaveText('')
 
     // 截图供人工核对（md 渲染 / 芯片 / 布局）。
     await page.screenshot({ path: 'D:/md-ecosystem/Temp/ai-chat-e2e.png', fullPage: false })

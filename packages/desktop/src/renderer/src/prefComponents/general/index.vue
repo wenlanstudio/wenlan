@@ -94,7 +94,8 @@
       </template>
     </compound>
 
-    <compound>
+    <!-- 开发模式是极客视图的子开关：普通视图不展示，也不提供多标签页入口。 -->
+    <compound v-if="interfaceMode === 'geek'">
       <template #head>
         <h6 class="title">
           {{ t('preferences.general.devMode.title') }}

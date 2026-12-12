@@ -275,6 +275,11 @@ export const useAiChatStore = defineStore('aiChat', () => {
     label?: string
     /** 文档 front-matter（领域锚点），随选区挂在会话上下文上。 */
     docMeta?: AiDocMeta
+    /**
+     * 默认打开右栏；选区浮窗的「先出结果」预览设为 false，
+     * 请求照常写入同一会话，追问时用 openChat() 再展开右栏续聊。
+     */
+    openChat?: boolean
   }): Promise<void> {
     const session = activeSession.value
     session.contextSelection = payload.selection || ''
@@ -285,13 +290,19 @@ export const useAiChatStore = defineStore('aiChat', () => {
       session.messages.push({ role: 'user', content: payload.label })
       autoTitle(session)
     }
+    if (payload.openChat !== false) await openChat(session.id)
+    await send(session, trimmed, payload.intent)
+  }
+
+  /** 把指定会话切到前台并展开右栏（已在目标会话时是幂等操作）。 */
+  async function openChat(sessionId?: string): Promise<void> {
+    if (sessionId && sessionId !== activeSessionId.value) switchSession(sessionId)
     // 动态 import 斩断与 layout store 的静态依赖链（单测与懒加载都受益）。
     const { useLayoutStore } = await import('./layout')
     const layoutStore = useLayoutStore()
     if (layoutStore.aiChatAvailable && !layoutStore.showAiChat) {
       layoutStore.TOGGLE_AI_CHAT()
     }
-    await send(session, trimmed, payload.intent)
   }
 
   function cancel(session: AiChatSession = activeSession.value): void {
@@ -387,6 +398,7 @@ export const useAiChatStore = defineStore('aiChat', () => {
     activeSession,
     ask,
     openWithIntent,
+    openChat,
     cancel,
     clearContext,
     newChat,

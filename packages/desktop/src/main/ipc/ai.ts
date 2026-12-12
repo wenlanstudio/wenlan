@@ -32,6 +32,7 @@ import {
 import { WindowType } from '../windows/base'
 import { samplesFile } from '../samples'
 import { t } from '../i18n'
+import { getAuthManager, isLoggedIn } from '../auth'
 import {
   DEFAULT_AGENTS,
   DEFAULT_AI_PROVIDER,
@@ -45,6 +46,7 @@ import {
   type AiLaunchResult,
   type AiProviderConfig,
   type AiProviderResult,
+  type AiQuotaInfo,
   type AiWriteTaskPayload,
   type AiWriteTaskResult,
   type AiSpecResult,
@@ -244,7 +246,10 @@ const CHAT_INTENT_INSTRUCTIONS: Record<AiChatIntent, string> = {
   explain: `面向学生的口径解释所选内容：先给结论，再分步说明，术语首次出现给出定义。${CHAT_STANCE_READER}` +
     '若按内容和按语法两种理解都成立且无法判定，先按内容解释，末尾补一句「若你想问的是文览语法，告诉我」。',
   translate: `${INTENT_INSTRUCTIONS.translate}选区默认是文档正文内容；仅当选区明显是文览语法标记（注释指令、quiz 标记行等）时，说明其作用而不是硬翻标记文本。`,
-  custom: '按用户最后一句提问作答。'
+  custom: '按用户最后一句提问作答。',
+  followups: '根据选区和最近一轮回答，生成 3 个用户最可能继续追问的问题。' +
+    '严格只输出 JSON 数组：["问题一","问题二","问题三"]，不要 markdown 围栏、编号、解释或额外文字。' +
+    '每个问题用用户提问的语言，20 字以内，必须具体且与刚才的回答直接相关。'
 }
 
 /** custom 意图的语法路由：问题命中才附 AUTHORING-SPEC（读者问题省 28KB token）。 */
@@ -492,7 +497,9 @@ const readProvider = (): AiProviderConfig => {
     return {
       enabled: typeof saved.enabled === 'boolean' ? saved.enabled : DEFAULT_AI_PROVIDER.enabled,
       baseURL: typeof saved.baseURL === 'string' ? saved.baseURL : DEFAULT_AI_PROVIDER.baseURL,
-      model: typeof saved.model === 'string' ? saved.model : DEFAULT_AI_PROVIDER.model
+      model: typeof saved.model === 'string' ? saved.model : DEFAULT_AI_PROVIDER.model,
+      // 老配置没有 mode：默认 byok，不破坏既有用户
+      mode: saved.mode === 'wenshu' || saved.mode === 'byok' ? saved.mode : 'byok'
     }
   } catch (err) {
     log.debug('ai.readProvider failed, using defaults:', err)
@@ -635,6 +642,86 @@ const streamChat = async(
   }
 }
 
+/**
+ * 文枢供给轨（P1）：经登录态调 /admin-api/ai-chat/chat，读 SSE 逐帧。
+ * token 只活在 main 的 auth 单例，renderer 全程不接触；服务端固定模型与关思考。
+ *
+ * 文枢帧：event: ack | delta | done | error，data 为 JSON。
+ * 兼容裸 data（无 event 行）的 OpenAI 兼容格式，按 choices[0].delta.content 取文本。
+ */
+const streamWenshuChat = async(
+  messages: ReturnType<typeof buildAskMessages>,
+  signal: AbortSignal,
+  onDelta: (text: string) => void,
+  onDone: (quota?: AiQuotaInfo) => void
+): Promise<void> => {
+  if (!isLoggedIn()) throw new Error('未登录文枢，请先登录后再使用。')
+  const auth = getAuthManager()
+  const token = auth.getAccessToken()
+  if (!token) throw new Error('登录态已失效，请重新登录文枢。')
+  const base = auth.getBaseUrl().replace(/\/+$/, '')
+  const url = `${base}/admin-api/ai-chat/chat`
+
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+      'tenant-id': String(auth.getState().tenantId ?? 1)
+    },
+    body: JSON.stringify({ requestId: crypto.randomUUID(), messages }),
+    signal
+  })
+  if (!res.ok) {
+    const detail = await res.text().catch(() => '')
+    if (res.status === 401) throw new Error('登录态已失效，请重新登录文枢。')
+    throw new Error(`文枢返回 HTTP ${res.status}: ${detail.slice(0, 300)}`)
+  }
+  if (!res.body) throw new Error('文枢响应流为空。')
+
+  const reader = res.body.getReader()
+  const decoder = new TextDecoder('utf-8')
+  let buffer = ''
+  let eventName = ''
+  while (true) {
+    const { value, done } = await reader.read()
+    if (done) break
+    buffer += decoder.decode(value, { stream: true })
+    const lines = buffer.split('\n')
+    buffer = lines.pop() || ''
+    for (const raw of lines) {
+      const line = raw.trim()
+      if (line.startsWith('event:')) {
+        eventName = line.slice(6).trim()
+        continue
+      }
+      if (!line.startsWith('data:')) continue
+      const data = line.slice(5).trim()
+      if (!data || data === '[DONE]') continue
+      let payload: {
+        text?: string; quota?: AiQuotaInfo; message?: string
+        choices?: Array<{ delta?: { content?: string } }>
+      } | null = null
+      try {
+        payload = JSON.parse(data)
+      } catch {
+        log.debug('ai.wenshu: skip non-json frame')
+      }
+      if (payload) {
+        if (eventName === 'delta' || (!eventName && payload.choices)) {
+          const text = payload.text ?? payload.choices?.[0]?.delta?.content
+          if (text) onDelta(text)
+        } else if (eventName === 'done') {
+          onDone(payload.quota)
+        } else if (eventName === 'error') {
+          throw new Error(payload.message || '文枢 AI 服务返回错误')
+        }
+      }
+      eventName = ''
+    }
+  }
+}
+
 const testProvider = async(): Promise<AiProviderResult> => {
   const provider = readProvider()
   if (!provider.enabled) return { ok: false, message: 'In-app AI chat is disabled.' }
@@ -729,9 +816,15 @@ export const registerAiHandlers = (): void => {
   })
 
   // —— 简单轨 v0.5：站内问答（§4.5）——
-  ipcMain.handle('mt::ai::capabilities', (e): AiCapabilities => ({
-    chatAvailable: !isTeachingWindow(e)
-  }))
+  ipcMain.handle('mt::ai::capabilities', (e): AiCapabilities => {
+    if (isTeachingWindow(e)) return { chatAvailable: false, wenshuAvailable: false }
+    const provider = readProvider()
+    return {
+      chatAvailable: !isTeachingWindow(e),
+      // 文枢轨：已登录即可用（额度是否够由服务端在 ask 时判定并回错误帧）
+      wenshuAvailable: provider.mode === 'wenshu' && isLoggedIn()
+    }
+  })
 
   ipcMain.handle('mt::ai::get-provider', (e) => {
     if (isTeachingWindow(e)) return { ...DEFAULT_AI_PROVIDER, enabled: false }
@@ -761,9 +854,11 @@ export const registerAiHandlers = (): void => {
     }
     const provider = readProvider()
     if (!provider.enabled) return { ok: false, message: 'In-app AI chat is disabled.' }
-    const apiKey = await getApiKey()
-    if (!apiKey) return { ok: false, message: 'API key is not configured.' }
     if (!payload || typeof payload !== 'object') return { ok: false, message: 'Invalid payload.' }
+    // 文枢供给轨：不读本机 key，改用文枢登录态；BYOK 轨才要求 key（P1）
+    const mode = provider.mode || 'byok'
+    const apiKey = mode === 'wenshu' ? '' : await getApiKey()
+    if (mode === 'byok' && !apiKey) return { ok: false, message: 'API key is not configured.' }
 
     const requestId = crypto.randomUUID()
     const controller = new AbortController()
@@ -783,10 +878,20 @@ export const registerAiHandlers = (): void => {
     void (async() => {
       try {
         const messages = buildAskMessages(payload, buildSpecTemplate())
-        await streamChat(provider, apiKey, messages, controller.signal, text => {
-          sendChunk({ requestId, text, done: false })
-        })
-        sendChunk({ requestId, text: '', done: true })
+        if (mode === 'wenshu') {
+          let doneSent = false
+          await streamWenshuChat(messages, controller.signal,
+            text => sendChunk({ requestId, text, done: false }),
+            quota => { doneSent = true; sendChunk({ requestId, text: '', done: true, quota }) }
+          )
+          // 上游没给 done 帧（如老版本服务）时补发，保证会话不卡在 streaming
+          if (!doneSent && !controller.signal.aborted) sendChunk({ requestId, text: '', done: true })
+        } else {
+          await streamChat(provider, apiKey, messages, controller.signal, text => {
+            sendChunk({ requestId, text, done: false })
+          })
+          sendChunk({ requestId, text: '', done: true })
+        }
       } catch (err) {
         if (!controller.signal.aborted) {
           const message = err instanceof Error ? err.message : String(err)
@@ -800,6 +905,31 @@ export const registerAiHandlers = (): void => {
     })()
 
     return { ok: true, requestId }
+  })
+
+  /** 查询文枢额度（wenshu 模式用；未登录或 byok 模式返回 null） */
+  ipcMain.handle('mt::ai::quota', async(e): Promise<AiQuotaInfo | null> => {
+    if (isTeachingWindow(e)) return null
+    if (readProvider().mode !== 'wenshu' || !isLoggedIn()) return null
+    try {
+      const auth = getAuthManager()
+      const token = auth.getAccessToken()
+      if (!token) return null
+      const res = await fetch(`${auth.getBaseUrl().replace(/\/+$/, '')}/admin-api/ai-chat/quota`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'tenant-id': String(auth.getState().tenantId ?? 1)
+        },
+        signal: AbortSignal.timeout(10000)
+      })
+      if (!res.ok) return null
+      // 文枢接口统一 CommonResult 包装：{ code, data, msg }
+      const wrapped = await res.json() as { code?: number; data?: AiQuotaInfo }
+      return wrapped && wrapped.code === 0 && wrapped.data ? wrapped.data : null
+    } catch (err) {
+      log.debug('ai.quota failed:', err)
+      return null
+    }
   })
 
   ipcMain.handle('mt::ai::ask-cancel', (e, requestId: string): AiAskResult => {

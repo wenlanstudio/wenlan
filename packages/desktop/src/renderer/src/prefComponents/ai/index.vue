@@ -19,66 +19,98 @@
           :bool="Boolean(preferences.aiProvider.enabled)"
           :on-change="onChatEnabledChange"
         />
-        <text-box
-          :description="t('aiPref.baseURL')"
-          :input="preferences.aiProvider.baseURL"
-          :on-change="(value: string) => onProviderChange('baseURL', value)"
+        <!-- 供给模式（P1）：文枢供给 = 登录即用、服务器送额度；自带 key = 本机直连 -->
+        <!-- data-pref-anchor：右栏 wenshu 芯片直达本行（切换供给方式的第一落点）。 -->
+        <cur-select
+          data-pref-anchor="ai-mode"
+          :description="t('aiPref.mode')"
+          :value="providerMode"
+          :options="modeOptions"
+          :notes="providerMode === 'wenshu' ? t('aiPref.modeWenshuHint') : t('aiPref.modeByokHint')"
+          :on-change="onModeChange"
         />
-        <!-- data-pref-anchor：右栏模型芯片直达本行（换模型的第一落点）。 -->
-        <text-box
-          :description="t('aiPref.model')"
-          :input="preferences.aiProvider.model"
-          :on-change="(value: string) => onProviderChange('model', value)"
-          data-pref-anchor="ai-model"
-        />
-        <!-- 密钥存系统钥匙串：输入框与保存按钮同一行，沿用 text-box 的行样式 -->
-        <section class="pref-text-box-item">
+        <!-- 文枢纽：只显示额度，无 key 配置 -->
+        <section
+          v-if="providerMode === 'wenshu'"
+          class="pref-text-box-item"
+        >
           <div class="description">
-            <span>{{ t('aiPref.apiKey') }}:</span>
-          </div>
-          <div class="pref-ai-inline">
-            <el-input
-              v-model="apiKeyInput"
-              class="input"
-              type="password"
-              show-password
-              :placeholder="t('aiPref.apiKeyPlaceholder')"
-            />
-            <el-button
-              :disabled="!apiKeyInput.trim()"
-              @click="onSaveKey"
-            >
-              {{ t('aiPref.saveKey') }}
-            </el-button>
+            <span>{{ t('aiPref.wenshuQuota') }}:</span>
           </div>
           <div class="notes">
-            {{ hasKey ? t('aiPref.keyConfigured') : t('aiPref.keyMissing') }}
-          </div>
-        </section>
-        <section class="pref-text-box-item">
-          <div class="description">
-            <span>{{ t('aiPref.testConnection') }}:</span>
-          </div>
-          <div class="pref-ai-inline">
+            {{ quotaText }}
             <el-button
-              :loading="testing"
-              :disabled="!preferences.aiProvider.enabled || !hasKey"
-              @click="onTest"
+              link
+              type="primary"
+              @click="loadQuota"
             >
-              {{ t('aiPref.testConnection') }}
+              {{ t('aiPref.refreshQuota') }}
             </el-button>
-            <span
-              v-if="testMessage"
-              class="notes"
-            >{{ testMessage }}</span>
-          </div>
-          <div
-            v-if="!preferences.aiProvider.enabled || !hasKey"
-            class="notes"
-          >
-            {{ t('aiPref.disabledHint') }}
           </div>
         </section>
+        <!-- BYOK 轨：baseURL / model / key / 测试连接（仅在自带 key 模式显示） -->
+        <template v-if="providerMode === 'byok'">
+          <text-box
+            :description="t('aiPref.baseURL')"
+            :input="preferences.aiProvider.baseURL"
+            :on-change="(value: string) => onProviderChange('baseURL', value)"
+          />
+          <!-- data-pref-anchor：右栏模型芯片直达本行（换模型的第一落点）。 -->
+          <text-box
+            :description="t('aiPref.model')"
+            :input="preferences.aiProvider.model"
+            :on-change="(value: string) => onProviderChange('model', value)"
+            data-pref-anchor="ai-model"
+          />
+          <!-- 密钥存系统钥匙串：输入框与保存按钮同一行，沿用 text-box 的行样式 -->
+          <section class="pref-text-box-item">
+            <div class="description">
+              <span>{{ t('aiPref.apiKey') }}:</span>
+            </div>
+            <div class="pref-ai-inline">
+              <el-input
+                v-model="apiKeyInput"
+                class="input"
+                type="password"
+                show-password
+                :placeholder="t('aiPref.apiKeyPlaceholder')"
+              />
+              <el-button
+                :disabled="!apiKeyInput.trim()"
+                @click="onSaveKey"
+              >
+                {{ t('aiPref.saveKey') }}
+              </el-button>
+            </div>
+            <div class="notes">
+              {{ hasKey ? t('aiPref.keyConfigured') : t('aiPref.keyMissing') }}
+            </div>
+          </section>
+          <section class="pref-text-box-item">
+            <div class="description">
+              <span>{{ t('aiPref.testConnection') }}:</span>
+            </div>
+            <div class="pref-ai-inline">
+              <el-button
+                :loading="testing"
+                :disabled="!preferences.aiProvider.enabled || !hasKey"
+                @click="onTest"
+              >
+                {{ t('aiPref.testConnection') }}
+              </el-button>
+              <span
+                v-if="testMessage"
+                class="notes"
+              >{{ testMessage }}</span>
+            </div>
+            <div
+              v-if="!preferences.aiProvider.enabled || !hasKey"
+              class="notes"
+            >
+              {{ t('aiPref.disabledHint') }}
+            </div>
+          </section>
+        </template>
       </template>
     </compound>
 
@@ -197,7 +229,7 @@ import Bool from '../common/bool/index.vue'
 import CurSelect from '../common/select/index.vue'
 import TextBox from '../common/textBox/index.vue'
 import { usePreferencesStore } from '@/store/preferences'
-import { DEFAULT_AGENTS, DEFAULT_AI_PROVIDER, type ExternalAgent, type ExternalAgentDetection } from '@shared/types/ai'
+import { DEFAULT_AGENTS, DEFAULT_AI_PROVIDER, type AiQuotaInfo, type ExternalAgent, type ExternalAgentDetection } from '@shared/types/ai'
 
 const { t } = useI18n()
 const preferences = usePreferencesStore()
@@ -209,6 +241,38 @@ const testMessage = ref('')
 
 const persistProvider = (): void => {
   preferences.SET_SINGLE_PREFERENCE({ type: 'aiProvider', value: { ...preferences.aiProvider } })
+}
+
+/** 供给模式（P1）：老配置没 mode 时按 byok，保证既有用户不失效 */
+const providerMode = computed<'byok' | 'wenshu'>(() =>
+  preferences.aiProvider?.mode === 'wenshu' ? 'wenshu' : 'byok')
+const modeOptions = [
+  { value: 'wenshu', label: '文枢供给（推荐：登录即用，免配 key）' },
+  { value: 'byok', label: '自带 key（本机直连 AI 平台）' }
+]
+const quota = ref<AiQuotaInfo | null>(null)
+const quotaText = computed(() => {
+  if (!quota.value) return t('aiPref.quotaUnavailable')
+  const p = quota.value.personal
+  const base = `${t('aiPref.personalRemaining')}: ${Math.max(0, p.granted - p.used).toLocaleString()}`
+  return quota.value.tenant
+    ? `${base} · ${t('aiPref.tenantRemaining')}: ${Math.max(0, quota.value.tenant.granted - quota.value.tenant.used).toLocaleString()}`
+    : base
+})
+const loadQuota = async (): Promise<void> => {
+  try {
+    quota.value = await window.electron.ai.quota()
+  } catch {
+    quota.value = null
+  }
+}
+const onModeChange = (value: string | number | boolean): void => {
+  const mode = value === 'wenshu' ? 'wenshu' : 'byok'
+  preferences.aiProvider.mode = mode
+  // 切到文枢纽强制开启问答开关：否则用户选了模式却以为没生效
+  if (mode === 'wenshu') preferences.aiProvider.enabled = true
+  persistProvider()
+  if (mode === 'wenshu') loadQuota()
 }
 
 const onChatEnabledChange = (value: boolean): void => {
@@ -365,6 +429,12 @@ onMounted(() => {
   // 否则列表/状态徽标都没地方显示，看起来像「一个都探测不到」。
   if (preferences.externalAgents.length === 0) resetAgents()
   if (!preferences.aiProvider) preferences.aiProvider = { ...DEFAULT_AI_PROVIDER }
+  // 老配置补 mode（P1）：没写就按 byok，不覆盖用户已有的 baseURL/model/key
+  if (!preferences.aiProvider.mode) {
+    preferences.aiProvider.mode = 'byok'
+    persistProvider()
+  }
+  loadQuota()
   window.electron.ai.hasApiKey()
     .then(result => { hasKey.value = Boolean(result.hasKey) })
     .catch(() => { /* 钥匙串不可用时只显示「未配置」，不阻断设置页 */ })

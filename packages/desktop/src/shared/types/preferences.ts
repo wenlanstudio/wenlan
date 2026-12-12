@@ -12,6 +12,8 @@
  */
 export const DEFAULT_PLANTUML_SERVER = 'https://www.plantuml.com/plantuml'
 
+import type { AiProviderConfig } from './ai'
+
 export interface IUserPreferences {
   autoSave?: boolean
   telemetryEnabled?: boolean
@@ -29,7 +31,7 @@ export interface IUserPreferences {
   /** 首次 AI 对话自动生成 AGENTS.md / CLAUDE.md，不再逐次确认。 */
   aiAutoSpec?: boolean
   /** 站内问答 provider 的非秘密配置；key 走 keytar，不在此结构中。 */
-  aiProvider?: { enabled: boolean; baseURL: string; model: string }
+  aiProvider?: AiProviderConfig
   language?: string
   editorFontFamily?: string
   fontSize?: number

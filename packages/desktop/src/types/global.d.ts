@@ -24,6 +24,7 @@ import type {
   AiLaunchResult,
   AiProviderConfig,
   AiProviderResult,
+  AiQuotaInfo,
 
   AiSpecResult,
   AiWriteTaskPayload,
@@ -152,6 +153,7 @@ declare global {
     setApiKey(key: string): Promise<AiProviderResult>
     hasApiKey(): Promise<AiProviderResult>
     testProvider(): Promise<AiProviderResult>
+    quota(): Promise<AiQuotaInfo | null>
   }
 
   interface ElectronAPI {

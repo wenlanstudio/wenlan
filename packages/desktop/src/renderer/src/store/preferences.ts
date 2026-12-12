@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import bus from '../bus'
 import { setLanguage } from '../i18n'
-import { DEFAULT_AGENTS, DEFAULT_AI_PROVIDER, type ExternalAgent } from '@shared/types/ai'
+import { DEFAULT_AGENTS, DEFAULT_AI_PROVIDER, type AiProviderConfig, type ExternalAgent } from '@shared/types/ai'
 
 // Finite-value unions where the runtime currently constrains the field.
 // We keep these as plain strings everywhere else to avoid forcing prematurely
@@ -145,7 +145,7 @@ export interface PreferencesState {
   defaultAgentId: string
   aiAutoSpec: boolean
   /** 站内问答 provider（非秘密字段）；key 由 main 存 keytar。 */
-  aiProvider: { enabled: boolean; baseURL: string; model: string }
+  aiProvider: AiProviderConfig
 }
 
 interface SingleSetPreferencePayload {

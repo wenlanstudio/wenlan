@@ -5,7 +5,11 @@
     class="side-bar-file"
     :style="{ 'padding-left': `${depth * 6 + 10}px`, opacity: file.isMarkdown ? 1 : 0.75 }"
     :class="[
-      { current: currentFile?.pathname === file.pathname, active: file.id === activeItem.id }
+      {
+        current: currentFile?.pathname === file.pathname,
+        active: file.id === activeItem.id,
+        dirty: !!openedTab && !openedTab.isSaved
+      }
     ]"
     @click="handleFileClick"
     @dblclick="handleFileDblClick"
@@ -25,7 +29,7 @@
 </template>
 
 <script setup lang="ts">
-import { inject, ref, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { computed, inject, ref, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useProjectStore } from '@/store/project'
 import { useEditorStore } from '@/store/editor'
@@ -64,6 +68,10 @@ const { activeItem } = storeToRefs(projectStore)
 const { clipboard } = storeToRefs(projectStore)
 const { currentFile, tabs } = storeToRefs(editorStore)
 
+const openedTab = computed(() =>
+  tabs.value.find((f) => window.fileUtils.isSamePathSync(f.pathname, props.file.pathname))
+)
+
 const handleFileClick = (event: MouseEvent): void => {
   // Select before the open-file branch runs, so non-markdown rows select too.
   projectStore.CHANGE_ACTIVE_ITEM(props.file)
@@ -72,12 +80,12 @@ const handleFileClick = (event: MouseEvent): void => {
   const { isMarkdown, pathname } = props.file
   // 代码/文本文件（.py/.json…）：CM6 代码视图打开（开发模式开后可见）。
   if (!isMarkdown && !window.fileUtils.hasCodeFileExtension(pathname)) return
-  const openedTab = tabs.value.find((f) => window.fileUtils.isSamePathSync(f.pathname, pathname))
-  if (openedTab) {
-    if (currentFile.value?.pathname === openedTab.pathname) {
+  const openedTabForClick = tabs.value.find((f) => window.fileUtils.isSamePathSync(f.pathname, pathname))
+  if (openedTabForClick) {
+    if (currentFile.value?.pathname === openedTabForClick.pathname) {
       return
     }
-    editorStore.UPDATE_CURRENT_FILE(openedTab)
+    editorStore.UPDATE_CURRENT_FILE(openedTabForClick)
     // Restoring the tab's caret pulls DOM focus into the editor.
     bus.emit('SIDEBAR::focus-tree')
   } else {
@@ -141,6 +149,16 @@ onBeforeUnmount(() => {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  /* 未保存指示点：右侧贴文件名，与左侧 current 竖条互不抢占伪元素。 */
+  &.dirty::after {
+    content: '';
+    flex: none;
+    width: 6px;
+    height: 6px;
+    margin-left: 6px;
+    border-radius: 50%;
+    background: var(--highlightThemeColor);
   }
   &::before {
     content: '';

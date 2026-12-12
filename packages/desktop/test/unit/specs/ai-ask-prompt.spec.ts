@@ -119,4 +119,19 @@ describe('chat ask stance contract', () => {
     const messages = await build({ intent: 'explain', selection: 'Follower', text: '', docMeta: {} })
     expect(messages[messages.length - 1].content).not.toContain('## 文档信息')
   })
+
+  it('followups asks for a strict JSON array and carries the last answer in history', async() => {
+    const messages = await build({
+      intent: 'followups',
+      selection: 'Follower',
+      text: '',
+      history: [
+        { role: 'user', content: '解释' },
+        { role: 'assistant', content: 'Follower 负责与 Leader 同步数据。' }
+      ]
+    })
+    expect(messages[0].content).toContain('严格只输出 JSON 数组')
+    expect(messages[0].content).not.toContain('AUTHORING-SPEC')
+    expect(messages.some(m => m.content === 'Follower 负责与 Leader 同步数据。')).toBe(true)
+  })
 })

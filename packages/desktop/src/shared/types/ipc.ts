@@ -40,6 +40,7 @@ import type {
   AiLaunchResult,
   AiProviderConfig,
   AiProviderResult,
+  AiQuotaInfo,
 
   AiSpecResult,
   AiWriteTaskPayload,
@@ -213,6 +214,7 @@ export interface IpcInvokeChannels {
   'mt::ai::set-api-key': { args: [key: string]; ret: AiProviderResult }
   'mt::ai::has-api-key': { args: []; ret: AiProviderResult }
   'mt::ai::test-provider': { args: []; ret: AiProviderResult }
+  'mt::ai::quota': { args: []; ret: AiQuotaInfo | null }
   // 工程模型（project-model.md v1.0）：身份标记、课程工程登记与教学 Tab 发现。
   'project::get-info': { args: [dir: string]; ret: ProjectInfo }
   // 状态栏徽标显式建档：普通工程懒身份提前生成 + §5 一次性确认规范。

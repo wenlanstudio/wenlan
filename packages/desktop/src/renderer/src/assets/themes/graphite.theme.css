@@ -161,6 +161,12 @@
 .title-bar-editor-bg.tabs-visible {
   background: #f3f3f3 !important;
 }
+/* 开发模式 tab 条已上移到标题栏，两种视图的标题栏都跟随标签条底色。
+   graphite 的标签条底色是硬编码的 #f3f3f3，这里同步覆盖 geek 的
+   --editorBgColor 规则，避免透明标题栏和标签条出现色差。 */
+.title-bar.tabs-visible {
+  background: #f3f3f3 !important;
+}
 
 .tabs-container > li {
   background: none !important;

@@ -55,6 +55,24 @@ describe('devMode 偏好单键化与迁移', () => {
     expect(general).not.toContain('treeShowAllFiles')
     expect(general).not.toContain('codeFileEditableByDefault')
   })
+
+  it('开发模式条目仅在极客视图渲染，标题栏 tab 条也仅极客视图 + 开发模式出现', () => {
+    const general = read('renderer/src/prefComponents/general/index.vue')
+    expect(general).toMatch(/<compound\s+v-if="interfaceMode === 'geek'">[\s\S]*?onSelectChange\('devMode', value\)/)
+
+    const titleBar = read('renderer/src/components/titleBar/index.vue')
+    expect(titleBar).toContain('v-if="devMode && isGeek && hasCurrentFile"')
+    // 标签条与正文节点实际左边缘对齐（量测值写入 CSS 变量），右侧留窗口控件空间。
+    expect(titleBar).toContain("'has-tabs': devMode && isGeek && hasCurrentFile")
+    expect(titleBar).toContain('div.title.has-tabs')
+    expect(titleBar).toContain('padding-left: var(--tab-left-inset, 142px)')
+    expect(titleBar).toContain("setProperty('--tab-left-inset'")
+    // 极客视图开发模式给标题栏铺主题底色，不是硬编码颜色。
+    expect(titleBar).toMatch(/\.title-bar\.is-geek\.tabs-visible\s*\{\s*background: var\(--editorBgColor\);/)
+
+    const graphite = read('renderer/src/assets/themes/graphite.theme.css')
+    expect(graphite).toContain('.title-bar.tabs-visible {')
+  })
 })
 
 describe('devMode OFF 闸门（main 侧）', () => {
@@ -143,6 +161,17 @@ describe('devMode 全链行为', () => {
     expect(tree).toContain('visibleRootFiles')
   })
 
+  it('未保存圆点：文件树行常驻，顶部 tab 激活/hover 也保留', () => {
+    const treeFile = read('renderer/src/components/sideBar/treeFile.vue')
+    expect(treeFile).toContain('dirty: !!openedTab && !openedTab.isSaved')
+    expect(treeFile).toContain('&.dirty::after')
+
+    const tabs = read('renderer/src/components/editorWithTabs/tabs.vue')
+    expect(tabs).toContain('& > li.unsaved {')
+    expect(tabs).not.toContain('li.unsaved:not(.active)')
+    expect(tabs).not.toMatch(/&:hover > \.unsaved-dot\s*\{\s*display: none/)
+  })
+
   it('codeFile.vue：devMode 开时代码文件默认可编辑', () => {
     const src = read('renderer/src/components/editorWithTabs/codeFile.vue')
     expect(src).toContain('isEditable = ref<boolean>(preferencesStore.devMode === true)')
@@ -160,5 +189,14 @@ describe('devMode 全链行为', () => {
       expect(locale.preferences.general.sidebar.showAllFiles, lang).toBeUndefined()
       expect(locale.preferences.general.sidebar.codeFileEditableByDefault, lang).toBeUndefined()
     }
+
+    const zh = JSON.parse(readFileSync(resolve(here, '../../../static/locales/zh-CN.json'), 'utf-8'))
+    expect(zh.preferences.general.window.interfaceMode.normal).toBe('普通视图')
+    expect(zh.preferences.general.window.interfaceMode.geek).toBe('极客视图')
+    expect(zh.preferences.general.devMode.title).toBe('开发模式')
+
+    const en = JSON.parse(readFileSync(resolve(here, '../../../static/locales/en.json'), 'utf-8'))
+    expect(en.preferences.general.window.interfaceMode.normal).toBe('Normal view')
+    expect(en.preferences.general.window.interfaceMode.geek).toBe('Geek view')
   })
 })

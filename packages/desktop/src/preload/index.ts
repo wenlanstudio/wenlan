@@ -109,7 +109,9 @@ const aiAPI = {
   getProvider: () => invoke('mt::ai::get-provider'),
   setApiKey: (key: string) => invoke('mt::ai::set-api-key', key),
   hasApiKey: () => invoke('mt::ai::has-api-key'),
-  testProvider: () => invoke('mt::ai::test-provider')
+  testProvider: () => invoke('mt::ai::test-provider'),
+  // 文枢供给轨（P1）：查额度；byok / 未登录返回 null
+  quota: () => invoke('mt::ai::quota')
 }
 
 // 工程模型 v1.0：课程工程初始化/解除、registry 查询与打开已登记工程。

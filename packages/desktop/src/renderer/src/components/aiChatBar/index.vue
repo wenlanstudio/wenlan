@@ -7,6 +7,12 @@
   >
     <div class="ai-chat-head">
       <span class="ai-chat-title">{{ t('aiPref.chatTitle') }}</span>
+      <span
+        v-if="isWenshu && quotaText"
+        class="ai-chat-quota"
+        :title="t('aiPref.wenshuQuota')"
+        @click="refreshQuota"
+      >{{ quotaText }}</span>
       <span class="ai-chat-actions">
         <!-- 显隐由标题栏开关管（与左栏同范式），面板内不放关闭钮。 -->
         <button
@@ -170,10 +176,10 @@
         <button
           type="button"
           class="ai-chat-chip"
-          :title="t('ai.chatModelTip')"
-          @click="openAiSettings('ai-model')"
+          :title="isWenshu ? t('ai.chatWenshuTip') : t('ai.chatModelTip')"
+          @click="openAiSettings(isWenshu ? 'ai-mode' : 'ai-model')"
         >
-          <span class="ai-chat-chip-dot" />{{ modelName || t('ai.chatOpenSettings') }}
+          <span class="ai-chat-chip-dot" />{{ isWenshu ? t('ai.chatWenshuChip') : (modelName || t('ai.chatOpenSettings')) }}
         </button>
         <span class="ai-chat-controls-spring" />
         <!-- 流式期间发送=排队下一问（store 单槽），停止随时可点。 -->
@@ -244,6 +250,7 @@ import { usePreferencesStore } from '@/store/preferences'
 import { useAiChatStore, type AiChatSession } from '@/store/aiChat'
 import { useProjectStore } from '@/store/project'
 import { renderMiniMarkdown } from '@/util/miniMarkdown'
+import type { AiQuotaInfo } from '@shared/types/ai'
 // 官网页头同款篆书「文」印章（wenlan-site/wen-seal.png，红底象形篆书）。
 import logoUrl from '../../assets/images/wen-seal.png'
 
@@ -278,6 +285,20 @@ const ctxExcerpt = computed<string>(() => {
 })
 
 const modelName = computed<string>(() => preferencesStore.aiProvider?.model || '')
+
+// 文枢纽额度展示（P1）：仅 wenshu 模式显示，进入时拉一次；点击可刷新。
+const isWenshu = computed<boolean>(() => preferencesStore.aiProvider?.mode === 'wenshu')
+const quota = ref<AiQuotaInfo | null>(null)
+const quotaText = computed<string>(() => {
+  if (!quota.value) return ''
+  const p = quota.value.personal
+  return `${(p.granted - p.used).toLocaleString()} ${t('aiPref.personalRemaining')}`
+})
+const refreshQuota = async (): Promise<void> => {
+  if (!isWenshu.value) return
+  try { quota.value = await window.electron.ai.quota() } catch { quota.value = null }
+}
+void refreshQuota()
 
 /** 排队只收一个槽：已有排队时按钮禁用，避免多连发打满列表。 */
 const canSend = computed<boolean>(() =>
@@ -511,6 +532,17 @@ const onDragStart = (event: MouseEvent): void => {
 .ai-chat-title {
   font-size: 13px;
   font-weight: 600;
+}
+
+.ai-chat-quota {
+  flex: 1;
+  text-align: center;
+  font-size: 11px;
+  color: var(--secondaryTextColor);
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .ai-chat-actions {

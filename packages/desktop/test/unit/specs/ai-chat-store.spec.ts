@@ -14,6 +14,7 @@ const hoisted = vi.hoisted(() => {
     askCancelMock: vi.fn(),
     writeTaskMock: vi.fn(),
     launchExternalMock: vi.fn(),
+    toggleAiChatMock: vi.fn(),
     chunks: [] as Array<{ requestId: string; text: string; done: boolean }>
   }
 })
@@ -24,7 +25,7 @@ vi.mock('../../../src/renderer/src/store/layout', () => ({
   useLayoutStore: () => ({
     aiChatAvailable: true,
     showAiChat: false,
-    TOGGLE_AI_CHAT: vi.fn()
+    TOGGLE_AI_CHAT: (...args: unknown[]) => hoisted.toggleAiChatMock(...args)
   })
 }))
 
@@ -49,6 +50,7 @@ describe('aiChat store (multi-session)', () => {
     hoisted.askCancelMock.mockReset()
     hoisted.writeTaskMock.mockReset()
     hoisted.launchExternalMock.mockReset()
+    hoisted.toggleAiChatMock.mockReset()
     hoisted.chunks = []
     chunkListener = null
     hoisted.ipcOn.mockImplementation((_channel: string, listener: ChunkListener) => {
@@ -130,6 +132,31 @@ describe('aiChat store (multi-session)', () => {
     // 空文本意图问句不进 payload.text，合成的气泡就是唯一的问句载体，
     // 必须留在 history 里模型才看得到问过什么。
     expect(payload.history).toEqual([{ role: 'user', content: '解释' }])
+  })
+
+  it('preview stays in the bubble until openChat resumes the same session', async() => {
+    const store = await loadStore()
+    hoisted.askMock.mockResolvedValue({ ok: true, requestId: 'r1' })
+    await store.openWithIntent({
+      intent: 'translate',
+      selection: '选区',
+      source: 'd/a.md',
+      label: '翻译',
+      openChat: false
+    })
+    const sessionId = active(store).id
+    expect(hoisted.toggleAiChatMock).not.toHaveBeenCalled()
+    expect(hoisted.askMock).toHaveBeenCalledTimes(1)
+
+    await store.openChat(sessionId)
+    expect(hoisted.toggleAiChatMock).toHaveBeenCalledTimes(1)
+    expect(active(store).id).toBe(sessionId)
+
+    hoisted.chunks = [{ requestId: 'r1', text: '译文', done: true }]
+    await flushChunks()
+    await store.ask('再译得更口语一点')
+    const payload = hoisted.askMock.mock.calls[1][0] as { text: string }
+    expect(payload.text).toBe('再译得更口语一点')
   })
 
   it('openWithIntent rides docMeta onto the session and every follow-up ask', async() => {
