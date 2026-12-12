@@ -282,7 +282,7 @@ const parseCodeExecFrontMatter = md => {
   for (let i = start + 1; i < end; i++) {
     const line = lines[i]
     if (!line.trim()) continue
-    const m = /^([ \t]*)([A-Za-z][\w-]*):(?:[ \t]*(.*))?$/.exec(line)
+    const m = /^([ \t]*)([A-Za-z][\w.-]*):(?:[ \t]*(.*))?$/.exec(line)
     if (!m) { problems.push(`front-matter 第 ${i + 1} 行无法解析：${line.trim()}`); continue }
     const indent = m[1].replace(/\t/g, "  ").length
     if (indent === 0) break                                  // 离开了 code-exec 段
@@ -290,11 +290,27 @@ const parseCodeExecFrontMatter = md => {
     const raw = (m[3] ?? "").trim()
     while (stack.length > 1 && indent <= stack[stack.length - 1].indent) stack.pop()
     const parent = stack[stack.length - 1].obj
-    if (raw === "") {
+    const unquote = v => v.replace(/^"([^"]*)"$/, "$1").replace(/^'([^']*)'$/, "$1")
+    if (key.includes(".")) {
+      // 点号键（AGENTS §1.3 的 code-exec.java.class-path 写法）等价于逐段嵌套，按段下钻
+      const segs = key.split(".").map(s => s.trim()).filter(Boolean)
+      let node = parent
+      for (let k = 0; k < segs.length - 1; k++) {
+        if (!node[segs[k]] || typeof node[segs[k]] !== "object") node[segs[k]] = {}
+        node = node[segs[k]]
+      }
+      const leaf = segs[segs.length - 1]
+      if (raw === "") {
+        node[leaf] = {}
+        stack.push({ indent, obj: node[leaf] })
+      } else {
+        node[leaf] = unquote(raw)
+      }
+    } else if (raw === "") {
       parent[key] = {}
       stack.push({ indent, obj: parent[key] })
     } else {
-      parent[key] = raw.replace(/^"([^"]*)"$/, "$1").replace(/^'([^']*)'$/, "$1")
+      parent[key] = unquote(raw)
     }
   }
   return { config, problems }
