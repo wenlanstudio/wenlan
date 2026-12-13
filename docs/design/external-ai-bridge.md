@@ -30,6 +30,12 @@
 >
 > 修订记录：
 >
+> - **v0.5.1（2026-12-13 ZCode 已运行实例启动修复）**：用户实测推翻「已运行时
+>   second-instance 同样路由 `--open-workspace`」的源码推断——ZCode 已打开时文览
+>   点 Agent 完全没反应。`mt::ai::launch-external` 增加进程探测：已运行改走 OS
+>   协议深链 `zcode://workspace/open?path=<encoded dir>` 交给运行实例置前并打开
+>   目录；未运行保持原 spawn，深链失败回退 spawn（§5）。
+>
 > - **v0.5（2026-12-11 简单轨形态定稿）**：㉑ 右侧边栏改按左侧 `side-bar`
 >   **平级对称**实现——`.body-row` 第三 flex 子项、贯穿到底，照抄左栏范式
 >   （独立组件 + layout store 三件套 + clamp + 隐藏归零 + 放映隐藏）；
@@ -370,6 +376,14 @@ stdio: 'ignore' })` 拉起桌面 app；`{dir}` 占位符替换为工程根。
   同样路由（源码 `packages/desktop/src/main/desktopDeepLinkUrl.ts` 的
   `OPEN_WORKSPACE_ARG = "--open-workspace"`，另有 deep link
   `zcode://workspace/open?path=...`）。旧裸 `{dir}` 是 bug 根因，已修。
+- **已运行实例（v0.5.1 修正，用户实测推翻上面推断）**：ZCode 已打开时文览点
+  Agent「完全没反应」——第 2 实例的 `--open-workspace` argv 路由并未真正打开
+  工作目录。`main/ipc/ai.ts::launch-external` 现先探测 ZCode 进程（Windows
+  `tasklist /FI IMAGENAME eq ZCode.exe`，POSIX `pgrep -f`）：**已运行**则
+  `shell.openExternal('zcode://workspace/open?path=' + encodeURIComponent(dir))`，
+  由 OS 交给运行实例置前并打开目录；**未运行**保持原 `spawn`，冷启动行为不变。
+  深链抛错（协议未注册等）回退 spawn；探测异常一律按「未运行」处理，绝不阻断
+  冷启动。深链只对该 agent 生效，`dsh` / `codebuddy` / 自定义 agent 不受影响。
 - **已知限制：dsh 桌面版无目录参数**——`apps/desktop/src/main.ts` 唯一 argv
   是 `--updated`（升级标记），无 workspace argv / second-instance / deep link；
   工作目录取内部配置，Electron 在 Windows 下会重置 cwd。文览侧无解，设置页

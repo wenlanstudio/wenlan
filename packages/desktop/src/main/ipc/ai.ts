@@ -20,7 +20,7 @@ import crypto from 'crypto'
 import keytar from 'keytar'
 import fs from 'fs'
 import path from 'path'
-import { app, BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron'
 import log from 'electron-log'
 import {
   isForbiddenSpecRoot,
@@ -66,6 +66,41 @@ const KNOWN_DESKTOP_APPS: Record<string, { dir: string; exe: string }> = {
 
 const PATH_FALLBACK: Record<string, string> = {
   codebuddy: 'codebuddy'
+}
+
+/**
+ * 已运行实例改走 OS 协议深链的 agent（external-ai-bridge.md §5 修正）。
+ *
+ * ZCode 冷启动认 `--open-workspace <dir>`，但实例已运行时第 2 实例的 argv
+ * 路由实测无反应（文览侧表现就是「点了完全没反应」）；协议深链由 OS 交给
+ * 运行实例并置前。未运行仍走原 spawn，冷启动行为不变。
+ */
+const WORKSPACE_DEEP_LINK: Record<string, (dir: string) => string> = {
+  zcode: dir => `zcode://workspace/open?path=${encodeURIComponent(dir)}`
+}
+
+/**
+ * 探测桌面 app 进程是否已在运行。任何探测失败都按「未运行」处理——探测
+ * 只是选启动通道的优化，绝不能反过来阻断既有 spawn 路径。
+ */
+const isAgentProcessRunning = (procName: string): boolean => {
+  if (!procName) return false
+  try {
+    if (process.platform === 'win32') {
+      const out = execFileSync(
+        'tasklist.exe',
+        ['/FI', `IMAGENAME eq ${procName}`, '/FO', 'CSV'],
+        { stdio: 'pipe', timeout: 3000, windowsHide: true }
+      )
+      // 未命中时 tasklist 输出 "INFO: No tasks are running..."，不含进程名。
+      return String(out ?? '').toLowerCase().includes(procName.toLowerCase())
+    }
+    const out = execFileSync('pgrep', ['-f', procName], { stdio: 'pipe', timeout: 3000 })
+    return String(out ?? '').trim().length > 0
+  } catch (err) {
+    log.debug('ai.processProbe failed:', err)
+    return false
+  }
 }
 
 const readAgents = (): ExternalAgent[] => {
@@ -798,6 +833,23 @@ export const registerAiHandlers = (): void => {
     const args = (agent.args.length ? agent.args : ['{dir}']).map(a =>
       a === '{dir}' ? cwd : a
     )
+
+    // ZCode 已运行时第 2 实例的 --open-workspace argv 路由无反应（用户实测
+    // 「完全没反应」）；改走 OS 协议深链，交给运行实例打开目录并置前。
+    // 深链未注册 / 被拒时回退原 spawn，冷启动路径保持不变。
+    const known = KNOWN_DESKTOP_APPS[agentId]
+    const deepLink = known && isAgentProcessRunning(known.exe)
+      ? WORKSPACE_DEEP_LINK[agentId]?.(cwd)
+      : undefined
+    if (deepLink) {
+      try {
+        // Electron 的 openExternal 返回 void：失败以异常抛出，成功即视为已交给运行实例。
+        await shell.openExternal(deepLink)
+        return { ok: true }
+      } catch (err) {
+        log.error('ai.launch deep link failed, falling back to spawn:', err)
+      }
+    }
 
     try {
       const child = spawn(detection.command, args, {

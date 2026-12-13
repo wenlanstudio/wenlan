@@ -13,10 +13,12 @@ const hoisted = vi.hoisted(() => {
     unref: vi.fn()
   }))
   const execFileSyncMock = vi.fn()
+  const openExternalMock = vi.fn()
   const handleMock = vi.fn()
   return {
     spawnMock,
     execFileSyncMock,
+    openExternalMock,
     handleMock,
     winType: { value: 'editor' as string },
     prefs: { value: {} as Record<string, unknown> }
@@ -39,6 +41,7 @@ vi.mock('electron', () => ({
       hoisted.handleMock(channel, fn)
     }
   },
+  shell: { openExternal: hoisted.openExternalMock },
   // 单测不提供 showMessageBox：ensureSpecForAi 静默跳过，由各用例显式 generateSpec。
   dialog: {}
 }))
@@ -70,7 +73,8 @@ describe('external AI bridge P0', () => {
     vi.resetModules()
     hoisted.handleMock.mockClear()
     hoisted.spawnMock.mockClear()
-    hoisted.execFileSyncMock.mockClear()
+    hoisted.execFileSyncMock.mockReset()
+    hoisted.openExternalMock.mockReset()
     hoisted.winType.value = 'editor'
     hoisted.prefs.value = {}
     try { fs.unlinkSync(tmpPrefs) } catch { /* no file */ }
@@ -249,6 +253,62 @@ describe('external AI bridge P0', () => {
     const { DEFAULT_AGENTS } = await import('../../../src/main/ipc/ai')
     const zcode = DEFAULT_AGENTS.find(a => a.id === 'zcode')
     expect(zcode?.args).toEqual(['--open-workspace', '{dir}'])
+  })
+
+  const writeZcodePrefs = (exe: string): void => {
+    fs.writeFileSync(exe, '')
+    fs.writeFileSync(tmpPrefs, JSON.stringify({
+      externalAgents: [{
+        id: 'zcode', label: 'ZCode', command: exe,
+        args: ['--open-workspace', '{dir}'], enabled: true
+      }]
+    }))
+  }
+
+  it('ZCode already running: opens the workspace via deep link, no 2nd spawn', async() => {
+    const exe = path.join(os.tmpdir(), 'zcode-running-test.exe')
+    writeZcodePrefs(exe)
+    // configured command 命中后不再探测 PATH；这里只影响进程探测那一次调用。
+    hoisted.execFileSyncMock.mockReturnValue('"Image Name","PID"\r\n"ZCode.exe","1234"\r\n')
+    const launch = await getHandler('mt::ai::launch-external')
+    const targetDir = fs.mkdtempSync(path.join(os.tmpdir(), 'zcode-cwd-'))
+    const result = await launch({ sender: {} }, 'zcode', targetDir, false) as { ok: boolean }
+    expect(result.ok).toBe(true)
+    expect(hoisted.openExternalMock).toHaveBeenCalledWith(
+      `zcode://workspace/open?path=${encodeURIComponent(targetDir)}`
+    )
+    expect(hoisted.spawnMock).not.toHaveBeenCalled()
+    fs.unlinkSync(exe)
+  })
+
+  it('ZCode not running: keeps the original spawn path', async() => {
+    const exe = path.join(os.tmpdir(), 'zcode-cold-test.exe')
+    writeZcodePrefs(exe)
+    hoisted.execFileSyncMock.mockReturnValue('INFO: No tasks are running which match the specified criteria.')
+    const launch = await getHandler('mt::ai::launch-external')
+    const targetDir = fs.mkdtempSync(path.join(os.tmpdir(), 'zcode-cold-'))
+    const result = await launch({ sender: {} }, 'zcode', targetDir, false) as { ok: boolean }
+    expect(result.ok).toBe(true)
+    expect(hoisted.spawnMock).toHaveBeenCalledWith(
+      exe,
+      ['--open-workspace', targetDir],
+      expect.objectContaining({ cwd: targetDir, detached: true })
+    )
+    expect(hoisted.openExternalMock).not.toHaveBeenCalled()
+    fs.unlinkSync(exe)
+  })
+
+  it('ZCode deep link failure falls back to spawn', async() => {
+    const exe = path.join(os.tmpdir(), 'zcode-fallback-test.exe')
+    writeZcodePrefs(exe)
+    hoisted.execFileSyncMock.mockReturnValue('"ZCode.exe","1234"')
+    hoisted.openExternalMock.mockRejectedValueOnce(new Error('no protocol handler'))
+    const launch = await getHandler('mt::ai::launch-external')
+    const targetDir = fs.mkdtempSync(path.join(os.tmpdir(), 'zcode-fb-'))
+    const result = await launch({ sender: {} }, 'zcode', targetDir, false) as { ok: boolean }
+    expect(result.ok).toBe(true)
+    expect(hoisted.spawnMock).toHaveBeenCalledWith(exe, ['--open-workspace', targetDir], expect.anything())
+    fs.unlinkSync(exe)
   })
 
   it('P1 refuses task file and spec generation in teaching window', async() => {
