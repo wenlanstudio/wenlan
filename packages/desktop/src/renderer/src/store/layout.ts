@@ -6,6 +6,9 @@ import { debouncedSendBufferedState } from './bufferedState'
 
 export type SidebarTab = 'files' | 'toc' | 'teaching' | 'cloud'
 
+/** 右侧栏当前挂载的面板：AI 问答与生词本互斥，共用 showAiChat 总开关与宽度。 */
+export type RightPanel = 'chat' | 'vocab'
+
 export interface LayoutPartial {
   sidebarTab?: SidebarTab
   showSideBar?: boolean
@@ -81,6 +84,8 @@ export const useLayoutStore = defineStore('layout', () => {
   // 右栏三件套（v0.5）：能力标志由 main 按窗口类型判定，渲染端只展示。
   const aiChatAvailable = ref(false)
   const showAiChat = ref(false)
+  /** v1 生词本：'chat'=AI 问答，'vocab'=生词本；与 showAiChat 一起决定右栏内容。 */
+  const rightPanel = ref<RightPanel>('chat')
   const aiChatWidth = ref<number>(initialAiChatWidth)
   const aiChatWidthLive = ref<number | null>(null)
 
@@ -244,6 +249,14 @@ export const useLayoutStore = defineStore('layout', () => {
     debouncedSendBufferedState()
   }
 
+  /** 切到右栏指定面板；教学窗无右栏能力，静默忽略。 */
+  function OPEN_RIGHT_PANEL(panel: RightPanel): void {
+    if (!aiChatAvailable.value) return
+    rightPanel.value = panel
+    showAiChat.value = true
+    debouncedSendBufferedState()
+  }
+
   function SET_AI_CHAT_WIDTH(width: number | string): void {
     const normalizedWidth = normalizeAiChatWidth(width)
     localStorage.setItem('ai-chat-width', String(normalizedWidth))
@@ -267,6 +280,7 @@ export const useLayoutStore = defineStore('layout', () => {
     effectiveSideBarWidth,
     aiChatAvailable,
     showAiChat,
+    rightPanel,
     aiChatWidth,
     aiChatWidthLive,
     effectiveAiChatWidth,
@@ -280,6 +294,7 @@ export const useLayoutStore = defineStore('layout', () => {
     DISPATCH_LAYOUT_MENU_ITEMS,
     CHANGE_SIDE_BAR_WIDTH,
     TOGGLE_AI_CHAT,
+    OPEN_RIGHT_PANEL,
     SET_AI_CHAT_WIDTH,
     INIT_AI_CHAT_AVAILABILITY
   }

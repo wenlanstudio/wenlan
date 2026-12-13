@@ -1,5 +1,7 @@
 /** 外部 AI 桥接契约（external-ai-bridge.md §4.4 / §5）。 */
 
+import type { DictionaryDefinition } from './vocabulary'
+
 export interface ExternalAgent {
   id: string
   label: string
@@ -34,11 +36,11 @@ export interface AiLaunchResult {
   message?: string
 }
 
-/** 选区浮动菜单的意图（external-ai-bridge.md §4.1）。v0.5 加 translate。 */
-export type AiTaskIntent = 'ask' | 'rewrite' | 'explain' | 'translate' | 'custom'
+/** 选区浮动菜单的意图（external-ai-bridge.md §4.1）。v0.5 加 translate，v2 加 lookup。 */
+export type AiTaskIntent = 'ask' | 'rewrite' | 'explain' | 'translate' | 'lookup' | 'custom'
 
 /** 站内问答意图：只影响 system prompt 的指令，不落任务文件（§4.5 v0.5）。 */
-export type AiChatIntent = 'ask' | 'rewrite' | 'explain' | 'translate' | 'custom' | 'followups'
+export type AiChatIntent = 'ask' | 'rewrite' | 'explain' | 'translate' | 'lookup' | 'custom' | 'followups'
 
 /** 选区所属文档的 front-matter 元数据（读者立场的领域锚点）。 */
 export interface AiDocMeta {
@@ -64,6 +66,25 @@ export interface AiAskPayload {
 export interface AiAskResult {
   ok: boolean
   requestId?: string
+  message?: string
+}
+
+/**
+ * 查词请求（renderer → main）：一次可批量查多个英文词。
+ * 与 ask 不同，查词要求严格 JSON 结构化输出，走非流式 invoke，不落会话。
+ */
+export interface AiLookupPayload {
+  /** 待查英文词/短语；renderer 已去重、限长，≤12 个。 */
+  words: string[]
+  /** 选区所在文档的 front-matter：多义词取义的领域锚点。 */
+  docMeta?: AiDocMeta
+}
+
+/** 查词结果：按输入顺序返回，缺项单独列出以便 renderer 提示部分成功。 */
+export interface AiLookupResult {
+  ok: boolean
+  entries: DictionaryDefinition[]
+  missing?: string[]
   message?: string
 }
 

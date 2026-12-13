@@ -115,6 +115,17 @@
           />
           <div class="ai-bubble-result-tools">
             <button
+              v-if="previewIntent === 'lookup'"
+              type="button"
+              class="ai-bubble-icon ai-bubble-icon--vocab"
+              :disabled="!lookupEntries.length || lookupLoading"
+              :title="t('vocab.saveAll')"
+              @mousedown.stop
+              @click="onSaveAll"
+            >
+              ★
+            </button>
+            <button
               v-if="previewIntent === 'translate'"
               type="button"
               class="ai-bubble-icon"
@@ -154,8 +165,103 @@
           </div>
         </div>
         <div class="ai-bubble-result-body">
+          <!-- 查词结果：标准词典词条（英文词 + 音标 + 词性 + 义项）。 -->
+          <template v-if="previewIntent === 'lookup'">
+            <!-- 英文选区含多个词：先让用户点选要查的词，再一次批量查。 -->
+            <div
+              v-if="selectionPick"
+              class="ai-bubble-wordpick"
+            >
+              <div class="ai-bubble-wordpick-tip">
+                {{ t('vocab.pickWords') }}
+              </div>
+              <div class="ai-bubble-chips">
+                <button
+                  v-for="word in selectionCandidates"
+                  :key="word"
+                  type="button"
+                  class="ai-bubble-chip"
+                  :class="{ 'ai-bubble-chip--selected': selectedCandidates.includes(word) }"
+                  @mousedown.stop
+                  @click="toggleCandidate(word)"
+                >
+                  {{ selectedCandidates.includes(word) ? '✓' : '+' }} {{ word }}
+                </button>
+              </div>
+              <button
+                type="button"
+                class="ai-bubble-lookup-btn"
+                :disabled="!selectedCandidates.length"
+                @mousedown.stop
+                @click="startLookup(selectedCandidates)"
+              >
+                {{ t('vocab.lookupSelected', { n: selectedCandidates.length }) }}
+              </button>
+            </div>
+            <div
+              v-else-if="lookupLoading"
+              class="ai-bubble-thinking"
+            >
+              {{ t('ai.bubbleThinking') }}
+            </div>
+            <div
+              v-else-if="lookupError"
+              class="ai-bubble-answer ai-bubble-answer--failed"
+            >
+              {{ lookupError }}
+            </div>
+            <template v-else>
+              <div
+                v-for="entry in lookupEntries"
+                :key="entry.word"
+                class="ai-bubble-dict-entry"
+              >
+                <div class="ai-bubble-dict-head">
+                  <span class="ai-bubble-dict-word">{{ entry.word }}</span>
+                  <span
+                    v-if="entry.phonetic"
+                    class="ai-bubble-dict-phonetic"
+                  >{{ entry.phonetic }}</span>
+                  <span
+                    v-if="entry.pos"
+                    class="ai-bubble-dict-pos"
+                  >{{ entry.pos }}</span>
+                  <button
+                    type="button"
+                    class="ai-bubble-dict-save"
+                    :class="{ 'ai-bubble-icon--saved': vocabulary.hasWord(entry.word) }"
+                    :title="vocabulary.hasWord(entry.word) ? t('vocab.saved') : t('vocab.save')"
+                    @mousedown.stop
+                    @click="onSaveDefinition(entry)"
+                  >
+                    {{ vocabulary.hasWord(entry.word) ? '★' : '☆' }}
+                  </button>
+                </div>
+                <div
+                  v-for="(sense, index) in entry.senses"
+                  :key="index"
+                  class="ai-bubble-dict-sense"
+                >
+                  <span class="ai-bubble-dict-index">{{ index + 1 }}.</span>
+                  <span class="ai-bubble-dict-def">{{ sense.def }}</span>
+                  <div
+                    v-if="sense.example"
+                    class="ai-bubble-dict-example"
+                  >
+                    {{ sense.example }}
+                  </div>
+                </div>
+              </div>
+              <p
+                v-if="lookupMissing.length"
+                class="ai-bubble-dict-missing"
+              >
+                {{ t('vocab.lookupPartial', { words: lookupMissing.join('、') }) }}
+              </p>
+            </template>
+          </template>
           <div
-            v-if="resultAnswer && !resultAnswer.failed"
+            v-else-if="resultAnswer && !resultAnswer.failed"
             class="ai-bubble-answer"
             v-html="renderMiniMarkdown(resultAnswer.content)"
           />
@@ -171,11 +277,48 @@
           >
             {{ t('ai.bubbleThinking') }}
           </div>
+          <!-- 中文选区：从英文译文里挑出可收藏的英文词，多选后一次批量查词。 -->
+          <div
+            v-if="previewIntent === 'translate' && candidateWords.length"
+            class="ai-bubble-wordpick"
+          >
+            <div class="ai-bubble-wordpick-tip">
+              {{ t('vocab.pickWords') }}
+            </div>
+            <div class="ai-bubble-chips">
+              <button
+                v-for="word in candidateWords"
+                :key="word"
+                type="button"
+                class="ai-bubble-chip"
+                :class="{ 'ai-bubble-chip--selected': selectedCandidates.includes(word) }"
+                @mousedown.stop
+                @click="toggleCandidate(word)"
+              >
+                {{ selectedCandidates.includes(word) ? '✓' : '+' }} {{ word }}
+              </button>
+            </div>
+            <button
+              type="button"
+              class="ai-bubble-lookup-btn"
+              :disabled="!selectedCandidates.length || lookupLoading"
+              @mousedown.stop
+              @click="startLookup(selectedCandidates)"
+            >
+              {{ t('vocab.lookupSelected', { n: selectedCandidates.length }) }}
+            </button>
+          </div>
         </div>
-        <p class="ai-bubble-context-tip">
+        <p
+          v-if="previewIntent !== 'lookup'"
+          class="ai-bubble-context-tip"
+        >
           {{ t('ai.bubbleContextTip') }}
         </p>
-        <div class="ai-bubble-followups">
+        <div
+          v-if="previewIntent !== 'lookup'"
+          class="ai-bubble-followups"
+        >
           <button
             v-for="(question, index) in followups"
             :key="`${question}-${index}`"
@@ -192,7 +335,10 @@
             {{ t('ai.bubbleSuggesting') }}
           </span>
         </div>
-        <div class="ai-bubble-continue">
+        <div
+          v-if="previewIntent !== 'lookup'"
+          class="ai-bubble-continue"
+        >
           <input
             v-model="followDraft"
             type="text"
@@ -225,9 +371,11 @@ import { computed, ref, watch, nextTick, onBeforeUnmount, toRaw } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import type { AiChatIntent, AiDocMeta, AiExecContext, AiTaskIntent } from '@shared/types/ai'
+import { CANDIDATE_LIMIT, WORD_LIMIT, type DictionaryDefinition } from '@shared/types/vocabulary'
 import { useProjectStore } from '@/store/project'
 import { usePreferencesStore } from '@/store/preferences'
 import { useAiChatStore, type AiChatSession } from '@/store/aiChat'
+import { useVocabularyStore } from '@/store/vocabulary'
 import { useLayoutStore } from '@/store/layout'
 import { renderMiniMarkdown } from '@/util/miniMarkdown'
 import { computeAiResultPanelPosition, clampBubblePanelPosition, clampBubblePanelSize } from '@/util/aiBubblePosition'
@@ -264,6 +412,7 @@ const busy = ref(false)
 const projectStore = useProjectStore()
 const preferencesStore = usePreferencesStore()
 const aiChat = useAiChatStore()
+const vocabulary = useVocabularyStore()
 const layoutStore = useLayoutStore()
 
 const intents: Array<{ id: AiTaskIntent; labelKey: string }> = [
@@ -271,6 +420,7 @@ const intents: Array<{ id: AiTaskIntent; labelKey: string }> = [
   { id: 'rewrite', labelKey: 'ai.rewrite' },
   { id: 'explain', labelKey: 'ai.explain' },
   { id: 'translate', labelKey: 'ai.translate' },
+  { id: 'lookup', labelKey: 'vocab.lookup' },
   { id: 'custom', labelKey: 'ai.custom' }
 ]
 
@@ -280,7 +430,7 @@ const PANEL_MARGIN = 12
 /** 窄屏只保留翻译/解释；结果卡片占满视口宽度，仍保留标题栏拖动。 */
 const isNarrow = computed<boolean>(() => layoutStore.windowWidth < 768)
 const visibleIntents = computed(() => isNarrow.value
-  ? intents.filter(item => item.id === 'explain' || item.id === 'translate')
+  ? intents.filter(item => item.id === 'explain' || item.id === 'translate' || item.id === 'lookup')
   : intents)
 
 /** 操作态保持选区；结果态和输入控件要能聚焦，不能全局 prevent。 */
@@ -323,7 +473,7 @@ let unmounted = false
  */
 const chatEnabled = computed(() => Boolean(preferencesStore.aiProvider?.enabled))
 
-type PreviewIntent = Extract<AiChatIntent, 'explain' | 'translate'>
+type PreviewIntent = Extract<AiChatIntent, 'explain' | 'translate' | 'lookup'>
 
 const previewOpen = ref(false)
 const previewSessionId = ref('')
@@ -340,6 +490,16 @@ const resizing = ref(false)
 const panelPosition = ref<{ x: number; y: number } | null>(null)
 const panelSize = ref<{ width: number; height: number } | null>(null)
 
+// 查词态（与流式 ask 完全分开）：一次请求、严格 JSON、不落会话。
+const lookupWords = ref<string[]>([])
+const lookupEntries = ref<DictionaryDefinition[]>([])
+const lookupMissing = ref<string[]>([])
+const lookupLoading = ref(false)
+const lookupError = ref('')
+const selectedCandidates = ref<string[]>([])
+/** 英文选区含多个词时，先停在「点选词条」态，不把整句当成一个词。 */
+const selectionPick = ref(false)
+
 let followupUnsubscribe: (() => void) | null = null
 let dragCleanup: (() => void) | null = null
 let resizeCleanup: (() => void) | null = null
@@ -351,7 +511,126 @@ const resultAnswer = computed(() => {
   const messages = previewSession.value?.messages ?? []
   return messages.slice(previewStartIndex.value).find(message => message.role === 'assistant')
 })
-const resultTitle = computed(() => t(previewIntent.value === 'translate' ? 'ai.translate' : 'ai.explain'))
+const resultTitle = computed(() => {
+  if (previewIntent.value === 'lookup') return t('vocab.lookup')
+  return t(previewIntent.value === 'translate' ? 'ai.translate' : 'ai.explain')
+})
+
+const sourceTitle = computed(() =>
+  props.source ? props.source.split(/[\\/]/).pop() || undefined : undefined)
+
+/** 中文选区：译文里的英文单词是收藏候选，由用户点选，不做自动收藏。 */
+const isChineseSelection = computed(() => {
+  const text = props.selection
+  const cjk = (text.match(/[\u4e00-\u9fff]/g) || []).length
+  const latin = (text.match(/[A-Za-z]/g) || []).length
+  return cjk > latin
+})
+
+const ENGLISH_CANDIDATE_RE = /\b[A-Za-z][A-Za-z'-]{2,}\b/g
+const CANDIDATE_STOPWORDS = new Set([
+  'the', 'and', 'for', 'with', 'that', 'this', 'from', 'are', 'was', 'were', 'has',
+  'have', 'had', 'its', 'their', 'they', 'them', 'which', 'what', 'when', 'where',
+  'who', 'will', 'would', 'can', 'could', 'should', 'may', 'might', 'must', 'been',
+  'being', 'into', 'onto', 'about', 'used', 'uses', 'use', 'also', 'more', 'most',
+  'other', 'some', 'such', 'than', 'then', 'there', 'these', 'those', 'through',
+  'between', 'during', 'each', 'every', 'both', 'many', 'much', 'only', 'over',
+  'under', 'after', 'before', 'not', 'but', 'all', 'any', 'one', 'two'
+])
+
+const extractEnglishCandidates = (text: string): string[] => {
+  const found = new Map<string, string>()
+  for (const raw of String(text).match(ENGLISH_CANDIDATE_RE) || []) {
+    const word = raw.replace(/^[^A-Za-z]+|[^A-Za-z]+$/g, '').slice(0, WORD_LIMIT)
+    const key = word.toLowerCase()
+    if (key.length < 3 || CANDIDATE_STOPWORDS.has(key) || found.has(key)) continue
+    found.set(key, word)
+    if (found.size >= CANDIDATE_LIMIT) break
+  }
+  return Array.from(found.values())
+}
+
+const candidateWords = computed<string[]>(() => {
+  if (previewIntent.value !== 'translate' || !isChineseSelection.value) return []
+  const answer = resultAnswer.value
+  if (!answer || answer.failed || !answer.content.trim()) return []
+  return extractEnglishCandidates(answer.content)
+})
+
+/** 英文选区本身的多词候选：整句/短语不能当一个词查。 */
+const selectionCandidates = computed<string[]>(() =>
+  extractEnglishCandidates(props.selection))
+
+const toggleCandidate = (word: string): void => {
+  const index = selectedCandidates.value.indexOf(word)
+  if (index >= 0) selectedCandidates.value.splice(index, 1)
+  else selectedCandidates.value.push(word)
+}
+
+/** 查词：一次请求批量词条，结果与 ask 会话隔离；中文选区的词来自译文多选。 */
+const startLookup = async(words: string[]): Promise<void> => {
+  if (!chatEnabled.value) {
+    ElMessage.warning(t('ai.chatNeedEnable'))
+    return
+  }
+  const cleaned: string[] = []
+  const seen = new Set<string>()
+  for (const word of words) {
+    const value = String(word ?? '').trim().slice(0, WORD_LIMIT)
+    const key = value.toLowerCase()
+    if (!key || seen.has(key)) continue
+    seen.add(key)
+    cleaned.push(value)
+    if (cleaned.length >= CANDIDATE_LIMIT) break
+  }
+  if (!cleaned.length) return
+  resetPreview()
+  lookupWords.value = cleaned
+  lookupLoading.value = true
+  lookupError.value = ''
+  lookupEntries.value = []
+  lookupMissing.value = []
+  previewIntent.value = 'lookup'
+  previewLabel.value = t('vocab.lookup')
+  previewOpen.value = true
+  void syncPanelPosition()
+  try {
+    const result = await window.electron.ai.lookup({
+      words: cleaned,
+      docMeta: props.docMeta
+    })
+    if (!result.ok) {
+      lookupError.value = result.message || t('vocab.lookupFailed')
+      return
+    }
+    lookupEntries.value = result.entries
+    lookupMissing.value = result.missing || []
+    if (result.missing?.length && result.message) ElMessage.warning(result.message)
+  } catch (err) {
+    lookupError.value = err instanceof Error ? err.message : String(err)
+  } finally {
+    lookupLoading.value = false
+  }
+}
+
+const onSaveDefinition = (entry: DictionaryDefinition): void => {
+  const saved = vocabulary.add({
+    ...entry,
+    source: props.source || undefined,
+    sourceTitle: sourceTitle.value
+  })
+  if (saved) ElMessage.success(t('vocab.saveDone'))
+}
+
+const onSaveAll = (): void => {
+  if (!lookupEntries.value.length) return
+  const result = vocabulary.addMany(lookupEntries.value.map(entry => ({
+    ...entry,
+    source: props.source || undefined,
+    sourceTitle: sourceTitle.value
+  })))
+  ElMessage.success(t('vocab.saveAllDone', { added: result.added, updated: result.updated }))
+}
 
 /** 顶栏是 fixed z-index:2 的 OS 拖动热区；卡片必须永远从它下方开始。 */
 const getTopInset = (): number => {
@@ -513,6 +792,13 @@ const resetPreview = (): void => {
   stopSpeaking()
   previewOpen.value = false
   previewSessionId.value = ''
+  lookupWords.value = []
+  lookupEntries.value = []
+  lookupMissing.value = []
+  lookupError.value = ''
+  lookupLoading.value = false
+  selectedCandidates.value = []
+  selectionPick.value = false
   followDraft.value = ''
   followups.value = []
   followupRaw.value = ''
@@ -649,10 +935,15 @@ const startPreview = (intent: PreviewIntent): void => {
 }
 
 const onCopyAnswer = async (): Promise<void> => {
-  const answer = resultAnswer.value
-  if (!answer) return
+  const text = previewIntent.value === 'lookup'
+    ? lookupEntries.value.map(entry => [
+      `${entry.word} ${entry.phonetic} ${entry.pos}`.trim(),
+      ...entry.senses.map(sense => `${sense.def}\n  ${sense.example}`.trim())
+    ].join('\n')).join('\n\n')
+    : resultAnswer.value?.content || ''
+  if (!text) return
   try {
-    await window.electron.clipboard.writeText(answer.content)
+    await window.electron.clipboard.writeText(text)
     ElMessage.success(t('ai.copiedAnswer'))
   } catch {
     ElMessage.warning(t('ai.copyFailed'))
@@ -660,6 +951,10 @@ const onCopyAnswer = async (): Promise<void> => {
 }
 
 const onRegenerate = (): void => {
+  if (previewIntent.value === 'lookup') {
+    void startLookup(lookupWords.value)
+    return
+  }
   const session = previewSession.value
   if (!session) return
   if (session.streamingRequestId) aiChat.cancel(session)
@@ -668,15 +963,17 @@ const onRegenerate = (): void => {
 }
 
 const onSpeak = (): void => {
-  if (previewIntent.value !== 'translate') return
+  if (previewIntent.value !== 'translate' && previewIntent.value !== 'lookup') return
   if (speaking.value) {
     stopSpeaking()
     return
   }
-  const answer = resultAnswer.value
+  const text = previewIntent.value === 'lookup'
+    ? lookupEntries.value.map(entry => entry.word).join(', ')
+    : resultAnswer.value?.content || ''
   const synth = window.speechSynthesis
-  if (!answer || !synth) return
-  const utterance = new SpeechSynthesisUtterance(answer.content.replace(/[`*_#>]/g, ''))
+  if (!text || !synth) return
+  const utterance = new SpeechSynthesisUtterance(text.replace(/[`*_#>]/g, ''))
   utterance.onend = () => { speaking.value = false }
   utterance.onerror = () => { speaking.value = false }
   synth.speak(utterance)
@@ -772,6 +1069,30 @@ const onIntent = (id: AiTaskIntent) => {
     void nextTick(() => {
       bubbleRef.value?.querySelector<HTMLInputElement>('.ai-bubble-custom input')?.focus()
     })
+    return
+  }
+  // 查词：中文选区先翻译再挑英文词；英文选区只有单个词才直接查，
+  // 短语/整句先进入点选态，绝不把一句话当成「一个词」送去查词典。
+  if (id === 'lookup') {
+    if (isChineseSelection.value) {
+      startPreview('translate')
+      return
+    }
+    const words = selectionCandidates.value
+    if (words.length === 1) {
+      void startLookup(words)
+      return
+    }
+    if (words.length > 1) {
+      resetPreview()
+      selectionPick.value = true
+      previewIntent.value = 'lookup'
+      previewLabel.value = t('vocab.lookup')
+      previewOpen.value = true
+      void syncPanelPosition()
+      return
+    }
+    ElMessage.warning(t('vocab.lookupFailed'))
     return
   }
   // 翻译/解释先在浮窗出结果；其余意图保持原样直接进右栏。
@@ -976,6 +1297,20 @@ const onCustomConfirm = () => {
   font-size: 12px;
 }
 
+.ai-bubble-icon--vocab {
+  color: var(--themeColor, #409eff);
+  font-size: 14px;
+}
+
+.ai-bubble-icon--saved {
+  color: var(--el-color-warning, #e6a23c);
+}
+
+.ai-bubble-icon:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .ai-bubble-result-body {
   flex: 1 1 auto;
   min-height: 80px;
@@ -991,6 +1326,132 @@ const onCustomConfirm = () => {
 
 .ai-bubble-answer--failed {
   color: var(--el-color-danger, #f56c6c);
+}
+
+/* 查词结果：一条词条一块，释义与例句按传统词典的层级排。 */
+.ai-bubble-dict-entry {
+  margin-bottom: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--itemBgColor, var(--el-border-color-lighter, #ebeef5));
+}
+
+.ai-bubble-dict-entry:last-of-type {
+  margin-bottom: 0;
+  border-bottom: 0;
+}
+
+.ai-bubble-dict-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ai-bubble-dict-word {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.ai-bubble-dict-phonetic {
+  color: var(--editorColor50, var(--el-text-color-secondary, #909399));
+  font-size: 12px;
+}
+
+.ai-bubble-dict-pos {
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--itemBgColor, var(--el-fill-color-light, #f5f7fa));
+  color: var(--editorColor50, var(--el-text-color-secondary, #909399));
+  font-size: 11px;
+  font-style: italic;
+}
+
+.ai-bubble-dict-save {
+  margin-left: auto;
+  border: 0;
+  background: transparent;
+  color: var(--themeColor, #409eff);
+  cursor: pointer;
+  font-size: 15px;
+}
+
+.ai-bubble-dict-sense {
+  display: grid;
+  grid-template-columns: 16px 1fr;
+  gap: 2px 4px;
+  margin-top: 6px;
+  line-height: 1.55;
+}
+
+.ai-bubble-dict-index {
+  color: var(--editorColor50, var(--el-text-color-secondary, #909399));
+  font-size: 11px;
+}
+
+.ai-bubble-dict-def { font-size: 13px; }
+
+.ai-bubble-dict-example {
+  grid-column: 2;
+  color: var(--editorColor50, var(--el-text-color-secondary, #909399));
+  font-size: 12px;
+  font-style: italic;
+}
+
+.ai-bubble-dict-missing {
+  margin: 8px 0 0;
+  color: var(--el-color-warning, #e6a23c);
+  font-size: 11px;
+}
+
+/* 中文选区译文里的英文词候选：用户点选，一次批量查词。 */
+.ai-bubble-wordpick {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--itemBgColor, var(--el-border-color-lighter, #ebeef5));
+}
+
+.ai-bubble-wordpick-tip {
+  margin-bottom: 6px;
+  color: var(--editorColor50, var(--el-text-color-secondary, #909399));
+  font-size: 11px;
+}
+
+.ai-bubble-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.ai-bubble-chip {
+  border: 1px solid var(--el-border-color-light, #e4e7ed);
+  border-radius: 12px;
+  background: var(--el-fill-color-blank, #fff);
+  color: var(--editorColor, var(--el-text-color-primary, #303133));
+  cursor: pointer;
+  font-size: 11px;
+  padding: 3px 8px;
+}
+
+.ai-bubble-chip--selected {
+  border-color: var(--themeColor, #409eff);
+  background: var(--themeColor, #409eff);
+  color: #fff;
+}
+
+.ai-bubble-lookup-btn {
+  margin-top: 8px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--themeColor, #409eff);
+  color: #fff;
+  cursor: pointer;
+  font-size: 11px;
+  padding: 4px 10px;
+}
+
+.ai-bubble-lookup-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .ai-bubble-thinking,

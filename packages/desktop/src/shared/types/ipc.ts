@@ -38,6 +38,8 @@ import type {
   AiAskResult,
   AiCapabilities,
   AiLaunchResult,
+  AiLookupPayload,
+  AiLookupResult,
   AiProviderConfig,
   AiProviderResult,
   AiQuotaInfo,
@@ -225,6 +227,8 @@ export interface IpcInvokeChannels {
   'mt::ai::capabilities': { args: []; ret: AiCapabilities }
   'mt::ai::ask': { args: [payload: AiAskPayload]; ret: AiAskResult }
   'mt::ai::ask-cancel': { args: [requestId: string]; ret: AiAskResult }
+  // 查词（v2 词典版）：非流式严格 JSON，一次可批量查多个英文词。
+  'mt::ai::lookup': { args: [payload: AiLookupPayload]; ret: AiLookupResult }
   'mt::ai::get-provider': { args: []; ret: AiProviderConfig }
   'mt::ai::set-api-key': { args: [key: string]; ret: AiProviderResult }
   'mt::ai::has-api-key': { args: []; ret: AiProviderResult }

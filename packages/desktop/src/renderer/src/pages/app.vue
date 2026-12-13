@@ -78,6 +78,11 @@
         v-if="init"
         :hidden="presentImmersive"
       />
+      <!-- 生词本（v1 本地）：与 AI 问答共用右栏宽度，rightPanel 决定显隐，两者互斥。 -->
+      <vocabulary-panel
+        v-if="init"
+        :hidden="presentImmersive"
+      />
     </div>
   </div>
 </template>
@@ -93,6 +98,7 @@ import EditorWithTabs from '@/components/editorWithTabs/index.vue'
 import TitleBar from '@/components/titleBar/index.vue'
 import SideBar from '@/components/sideBar/index.vue'
 import AiChatBar from '@/components/aiChatBar/index.vue'
+import VocabularyPanel from '@/components/vocabularyPanel/index.vue'
 import StatusBar from '@/components/statusBar/index.vue'
 import ExecPanel from '@/components/editorWithTabs/execPanel.vue'
 import AboutDialog from '@/components/about/index.vue'

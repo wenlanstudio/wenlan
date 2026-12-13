@@ -22,6 +22,8 @@ import type {
   AiAskResult,
   AiCapabilities,
   AiLaunchResult,
+  AiLookupPayload,
+  AiLookupResult,
   AiProviderConfig,
   AiProviderResult,
   AiQuotaInfo,
@@ -156,6 +158,7 @@ declare global {
     capabilities(): Promise<AiCapabilities>
     ask(payload: AiAskPayload): Promise<AiAskResult>
     askCancel(requestId: string): Promise<AiAskResult>
+    lookup(payload: AiLookupPayload): Promise<AiLookupResult>
     getProvider(): Promise<AiProviderConfig>
     setApiKey(key: string): Promise<AiProviderResult>
     hasApiKey(): Promise<AiProviderResult>

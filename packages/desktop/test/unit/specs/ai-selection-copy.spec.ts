@@ -43,6 +43,13 @@ const makeDeps = () => ({
     cancel: vi.fn()
   }),
   useLayoutStore: () => ({ windowWidth: 1280 }),
+  useVocabularyStore: () => ({
+    hasWord: () => false,
+    add: () => null,
+    addMany: () => ({ added: 0, updated: 0 })
+  }),
+  CANDIDATE_LIMIT: 12,
+  WORD_LIMIT: 120,
   renderMiniMarkdown: (value: string) => value,
   computeAiResultPanelPosition: () => ({ x: 0, y: 0 }),
   clampBubblePanelPosition: (position: { x: number; y: number }) => position,
@@ -71,7 +78,8 @@ const loadBubble = (
     'module',
     `const { _defineComponent, ref, computed, toRaw, watch, nextTick, onBeforeUnmount,
       useI18n, ElMessage, useProjectStore, usePreferencesStore, useAiChatStore,
-      useLayoutStore, renderMiniMarkdown, computeAiResultPanelPosition,
+      useLayoutStore, useVocabularyStore, CANDIDATE_LIMIT, WORD_LIMIT,
+      renderMiniMarkdown, computeAiResultPanelPosition,
       clampBubblePanelPosition, clampBubblePanelSize } = __deps
     ${js}
     return module.exports`

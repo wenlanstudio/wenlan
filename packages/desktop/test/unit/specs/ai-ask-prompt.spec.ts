@@ -55,6 +55,21 @@ describe('chat ask stance contract', () => {
     expect(translate[0].content).toContain('明显是文览语法标记')
   })
 
+  it('translate is symmetric: English→Chinese and Chinese→English, no Chinese-first bias', async() => {
+    const en = await build({ intent: 'translate', selection: 'distributed coordination service', text: '' })
+    const zh = await build({ intent: 'translate', selection: '分布式协调服务', text: '' })
+    // 两条轨拿到同一条 system 指令，且同时写明两个方向。
+    expect(en[0].content).toBe(zh[0].content)
+    expect(en[0].content).toContain('以英文为主则译成中文')
+    expect(en[0].content).toContain('以中文为主则译成英文')
+    // 旧指令「把所选内容翻译成中文（若原文已是中文则译成英文）」已移除：
+    // 主从句结构让模型对中文选区仍偏向译成中文。
+    expect(en[0].content).not.toContain('把所选内容翻译成中文')
+    // 仍是读者立场：不附规范、标记只说明作用。
+    expect(en[0].content).not.toContain('SPEC-SENTINEL')
+    expect(en[0].content).toContain('明显是文览语法标记')
+  })
+
   it('explain carries the content-first instruction with fallback hint', async() => {
     const messages = await build({ intent: 'explain', selection: 'Follower / Leader', text: '' })
     expect(messages[0].content).toContain('先给结论，再分步说明')

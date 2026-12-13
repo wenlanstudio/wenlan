@@ -41,7 +41,7 @@ import type {
   AuthState,
   TenantInfo
 } from '@shared/types/auth'
-import type { AiAskPayload, AiWriteTaskPayload } from '@shared/types/ai'
+import type { AiAskPayload, AiLookupPayload, AiWriteTaskPayload } from '@shared/types/ai'
 import type { InitCourseOptions } from '@shared/types/project'
 
 type RendererEventListener<K extends keyof IpcMainEventChannels> = (
@@ -111,6 +111,8 @@ const aiAPI = {
   capabilities: () => invoke('mt::ai::capabilities'),
   ask: (payload: AiAskPayload) => invoke('mt::ai::ask', payload),
   askCancel: (requestId: string) => invoke('mt::ai::ask-cancel', requestId),
+  // 查词（词典版）：非流式严格 JSON，支持一次批量查多个英文词。
+  lookup: (payload: AiLookupPayload) => invoke('mt::ai::lookup', payload),
   getProvider: () => invoke('mt::ai::get-provider'),
   setApiKey: (key: string) => invoke('mt::ai::set-api-key', key),
   hasApiKey: () => invoke('mt::ai::has-api-key'),

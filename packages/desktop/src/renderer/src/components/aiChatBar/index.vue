@@ -1,6 +1,6 @@
 <template>
   <div
-    v-show="layoutStore.aiChatAvailable && layoutStore.showAiChat && !hidden"
+    v-show="layoutStore.aiChatAvailable && layoutStore.showAiChat && layoutStore.rightPanel === 'chat' && !hidden"
     ref="chatBarEl"
     class="ai-chat-bar"
     :style="{ width: `${finalWidth}px`, paddingTop: topInset }"
@@ -14,6 +14,16 @@
         @click="refreshQuota"
       >{{ quotaText }}</span>
       <span class="ai-chat-actions">
+        <!-- 右栏互斥切换：AI 问答 ⇄ 生词本，共用标题栏显隐开关。 -->
+        <button
+          type="button"
+          class="ai-chat-icon"
+          :title="t('vocab.openPanel')"
+          :aria-label="t('vocab.openPanel')"
+          @click="layoutStore.OPEN_RIGHT_PANEL('vocab')"
+        >
+          ☆
+        </button>
         <!-- 显隐由标题栏开关管（与左栏同范式），面板内不放关闭钮。 -->
         <button
           type="button"

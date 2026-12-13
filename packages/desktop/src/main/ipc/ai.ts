@@ -43,7 +43,10 @@ import {
   type AiAskResult,
   type AiCapabilities,
   type AiChatIntent,
+  type AiDocMeta,
   type AiLaunchResult,
+  type AiLookupPayload,
+  type AiLookupResult,
   type AiProviderConfig,
   type AiProviderResult,
   type AiQuotaInfo,
@@ -53,6 +56,11 @@ import {
   type AiTaskIntent
 } from '@shared/types/ai'
 import { SPEC_TEMPLATE_VERSION } from '@shared/types/project'
+import {
+  CANDIDATE_LIMIT, DEF_LIMIT, EXAMPLE_LIMIT, PHONETIC_LIMIT, POS_LIMIT,
+  SENSES_LIMIT, WORD_LIMIT,
+  type DictionaryDefinition, type DictionarySense
+} from '@shared/types/vocabulary'
 
 // 兼容既有单测/调用方从 IPC 模块取默认列表；唯一真源在 @shared/types/ai。
 export { DEFAULT_AGENTS }
@@ -259,7 +267,8 @@ const INTENT_INSTRUCTIONS: Record<AiTaskIntent, string> = {
   ask: '解释并回答所选内容；若涉及文览语法，按 AGENTS.md 的规范说明。',
   rewrite: '按 AGENTS.md 的文览写作规范改写所选段落，保持原意，输出可直接替换的 markdown。',
   explain: '面向学生的口径解释所选内容：先给结论，再分步说明，术语首次出现给出定义。',
-  translate: '把所选内容翻译成中文（若原文已是中文则译成英文），保留 markdown 结构与代码块，只输出译文。',
+  translate: '根据选区语言决定翻译方向：以英文为主则译成中文，以中文为主则译成英文；保留 markdown 结构与代码块，只输出译文，不要解释。',
+  lookup: '把选区中的英文词查成标准词典词条：英文词、音标、词性、中文释义与英文例句；只输出结构化词条，不写作文、不解释语法。',
   custom: ''
 }
 
@@ -281,6 +290,7 @@ const CHAT_INTENT_INSTRUCTIONS: Record<AiChatIntent, string> = {
   explain: `面向学生的口径解释所选内容：先给结论，再分步说明，术语首次出现给出定义。${CHAT_STANCE_READER}` +
     '若按内容和按语法两种理解都成立且无法判定，先按内容解释，末尾补一句「若你想问的是文览语法，告诉我」。',
   translate: `${INTENT_INSTRUCTIONS.translate}选区默认是文档正文内容；仅当选区明显是文览语法标记（注释指令、quiz 标记行等）时，说明其作用而不是硬翻标记文本。`,
+  lookup: INTENT_INSTRUCTIONS.lookup,
   custom: '按用户最后一句提问作答。',
   followups: '根据选区和最近一轮回答，生成 3 个用户最可能继续追问的问题。' +
     '严格只输出 JSON 数组：["问题一","问题二","问题三"]，不要 markdown 围栏、编号、解释或额外文字。' +
@@ -628,6 +638,166 @@ export const buildAskMessages = (payload: AiAskPayload, spec: string): Array<{ r
     ...history,
     { role: 'user', content: parts.join('\n').slice(0, 20000) }
   ]
+}
+
+/* ------------------------------------------------------------------ *
+ * 查词（v2 词典版）：严格 JSON 结构化输出，与流式问答完全分开
+ * ------------------------------------------------------------------ */
+
+/** 查词 system 指令：字段少、约束硬，让「一条输入 → 一条词条」可校验。 */
+export const LOOKUP_JSON_HINT = [
+  '你是英汉词典编纂助手。为输入的每个英文词生成一条标准词典词条。',
+  '严格只输出 JSON 数组，不要 markdown 围栏、编号、解释或额外文字。',
+  '数组每项固定为 {"word":"...","phonetic":"/.../","pos":"n. / v.","senses":[{"def":"中文释义","example":"English example sentence"}]}',
+  `word 必须是输入词的标准英文形式（小写、保留短语中的空格）；phonetic 是国际音标并带斜杠，不确定时填空串；pos 是词性缩写，多个用 " / " 分隔。`,
+  `senses 最多 ${SENSES_LIMIT} 项：def 为中文释义，example 为体现该义项的完整英文例句，不要把例句翻译成中文。`,
+  '按输入顺序输出，一项不多一项不少；不要添加未输入的词。',
+  '输出必须是合法 JSON，双引号转义正确。'
+].join('\n')
+
+export const buildLookupMessages = (
+  words: string[],
+  docMeta?: AiDocMeta
+): Array<{ role: 'system' | 'user'; content: string }> => {
+  const parts: string[] = []
+  if (docMeta && typeof docMeta === 'object') {
+    const metaLines: string[] = []
+    if (docMeta.book) metaLines.push(`- 书名：${docMeta.book}`)
+    if (docMeta.title) metaLines.push(`- 标题：${docMeta.title}`)
+    if (docMeta.keywords) metaLines.push(`- 关键词：${docMeta.keywords}`)
+    if (metaLines.length) {
+      parts.push('## 文档信息（多义词取义时优先参考）', '', ...metaLines, '')
+    }
+  }
+  parts.push('## 待查英文词', JSON.stringify(words.slice(0, CANDIDATE_LIMIT)))
+  return [
+    { role: 'system', content: LOOKUP_JSON_HINT },
+    { role: 'user', content: parts.join('\n') }
+  ]
+}
+
+const asLookupText = (value: unknown, limit: number): string =>
+  typeof value === 'string' ? value.trim().slice(0, limit) : ''
+
+/** 把模型常见的围栏、前后缀、尾逗号修掉后再 JSON.parse。 */
+const parseLooseJson = (raw: string): unknown => {
+  const text = String(raw ?? '').trim()
+    .replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '')
+    .replace(/^[^{[]+/, '').replace(/[}\]][^{}[\]]+$/, '')
+  try {
+    return JSON.parse(text)
+  } catch { /* 落到尾逗号修复 */ }
+  try {
+    return JSON.parse(text.replace(/,\s*([}\]])/g, '$1'))
+  } catch {
+    return null
+  }
+}
+
+/**
+ * 校验并对齐输入顺序：模型漏词时记入 missing，多个结果只认第一次命中，
+ * 避免同义词反复出现把生词本灌满。任一条没有有效中文义项即视为未生成。
+ */
+export const parseLookupResponse = (
+  raw: string,
+  requestedWords: string[]
+): { entries: DictionaryDefinition[]; missing: string[] } => {
+  const parsed = parseLooseJson(raw)
+  const rows: unknown[] = Array.isArray(parsed)
+    ? parsed
+    : parsed && typeof parsed === 'object'
+      ? (() => {
+        const obj = parsed as Record<string, unknown>
+        for (const key of ['entries', 'results', 'words']) {
+          if (Array.isArray(obj[key])) return obj[key]
+        }
+        return Object.values(obj).filter(item => item && typeof item === 'object')
+      })()
+      : []
+  const keyOf = (word: string): string => word.trim().toLowerCase()
+  const used = new Set<number>()
+  const seen = new Set<string>()
+  const entries: DictionaryDefinition[] = []
+  const missing: string[] = []
+  for (const requested of requestedWords) {
+    const key = keyOf(requested)
+    if (!key || seen.has(key)) continue
+    seen.add(key)
+    let index = rows.findIndex((row, i) =>
+      !used.has(i) && row && typeof row === 'object' &&
+      keyOf(asLookupText((row as Record<string, unknown>).word, WORD_LIMIT)) === key)
+    if (index < 0) {
+      // 模型偶尔把词格式化为大写/带序号，退一步做包含匹配。
+      index = rows.findIndex((row, i) => {
+        if (used.has(i) || !row || typeof row !== 'object') return false
+        const candidate = keyOf(asLookupText((row as Record<string, unknown>).word, WORD_LIMIT))
+        return Boolean(candidate) && (candidate.includes(key) || key.includes(candidate))
+      })
+    }
+    if (index < 0) { missing.push(requested); continue }
+    used.add(index)
+    const row = rows[index] as Record<string, unknown>
+    const senses: DictionarySense[] = Array.isArray(row.senses)
+      ? row.senses.slice(0, SENSES_LIMIT).map(item => {
+        const sense = item && typeof item === 'object' ? item as Record<string, unknown> : {}
+        return {
+          def: asLookupText(sense.def, DEF_LIMIT),
+          example: asLookupText(sense.example, EXAMPLE_LIMIT)
+        }
+      }).filter(sense => Boolean(sense.def))
+      : []
+    if (!senses.length) { missing.push(requested); continue }
+    entries.push({
+      word: requested.trim().slice(0, WORD_LIMIT),
+      phonetic: asLookupText(row.phonetic, PHONETIC_LIMIT),
+      pos: asLookupText(row.pos, POS_LIMIT),
+      senses
+    })
+  }
+  return { entries, missing }
+}
+
+/** 非流式补全（查词专用）：byok 走 OpenAI-compatible，文枢轨复用 SSE 累加。 */
+const completeLookupText = async(
+  provider: AiProviderConfig,
+  apiKey: string,
+  messages: ReturnType<typeof buildLookupMessages>
+): Promise<string> => {
+  const mode = provider.mode || 'byok'
+  if (mode === 'wenshu') {
+    if (!isLoggedIn()) throw new Error('未登录文枢，请先登录后再使用。')
+    let raw = ''
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), 90_000)
+    try {
+      await streamWenshuChat(messages, controller.signal, text => { raw += text }, () => {})
+    } finally {
+      clearTimeout(timer)
+    }
+    if (!raw.trim()) throw new Error('文枢未返回词条内容。')
+    return raw
+  }
+  const res = await fetch(chatCompletionsUrl(provider.baseURL), {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {})
+    },
+    body: JSON.stringify({
+      model: provider.model, messages, stream: false, max_tokens: 3000
+    }),
+    signal: AbortSignal.timeout(90_000)
+  })
+  if (!res.ok) {
+    const detail = await res.text().catch(() => '')
+    throw new Error(`HTTP ${res.status}: ${detail.slice(0, 500)}`)
+  }
+  const payload = await res.json() as {
+    choices?: Array<{ message?: { content?: string } }>
+  }
+  const text = payload.choices?.[0]?.message?.content
+  if (!text) throw new Error('AI 返回内容为空。')
+  return text
 }
 
 /** OpenAI-compatible SSE 逐帧读：按行取 `data:`，忽略非 JSON 的心跳帧。 */
@@ -991,5 +1161,37 @@ export const registerAiHandlers = (): void => {
     controller.abort()
     askControllers.delete(String(requestId))
     return { ok: true }
+  })
+
+  /** 查词：一次批量查多个英文词，严格 JSON 输出；不落会话、不推流。 */
+  ipcMain.handle('mt::ai::lookup', async(e, payload: AiLookupPayload): Promise<AiLookupResult> => {
+    const empty = (message: string, missing?: string[]): AiLookupResult =>
+      ({ ok: false, entries: [], missing, message })
+    if (isTeachingWindow(e)) return empty('Not available in teaching window.')
+    const words = (Array.isArray(payload?.words) ? payload.words : [])
+      .map(word => asLookupText(word, WORD_LIMIT))
+      .filter(Boolean)
+      .slice(0, CANDIDATE_LIMIT)
+    if (!words.length) return empty('No English words to look up.')
+    const provider = readProvider()
+    if (!provider.enabled) return empty('In-app AI chat is disabled.')
+    const mode = provider.mode || 'byok'
+    const apiKey = mode === 'wenshu' ? '' : await getApiKey()
+    if (mode === 'byok' && !apiKey) return empty('API key is not configured.')
+    try {
+      const messages = buildLookupMessages(words, payload.docMeta)
+      const raw = await completeLookupText(provider, apiKey, messages)
+      const { entries, missing } = parseLookupResponse(raw, words)
+      if (!entries.length) return empty('AI 未返回可解析的词典词条。', missing)
+      return {
+        ok: true,
+        entries,
+        missing,
+        message: missing.length ? `以下词未生成词条：${missing.join('、')}` : undefined
+      }
+    } catch (err) {
+      log.error('ai.lookup failed:', err)
+      return empty(err instanceof Error ? err.message : String(err))
+    }
   })
 }
