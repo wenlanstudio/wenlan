@@ -105,3 +105,32 @@ export function buildMuyaViewOptions(): Partial<IMuyaOptions> {
     renderExternalDiagram
   }
 }
+
+/**
+ * AI 聊天消息的只读 muya 渲染配置（复用正文的字体/主题/渲染旗标，
+ * 但把编辑器能力做减法——消息内容是 AI 输出，不可信）。
+ *
+ * 相对 buildMuyaViewOptions 砍掉三处，逐一对应一个真实攻击面：
+ *   - disableHtml：AI 输出里的原始 HTML 不解析（默认 false，必须显式开）。
+ *   - codeBlockLineNumbers: false：关掉代码块行号。
+ *   - renderExternalDiagram: undefined：不注入外部图渲染回调。缺省时
+ *     matplotlib 这类图退化为围栏源码，绝不在主进程跑 AI 写的 Python。
+ * mermaid 等仍走 muya 内置 securityLevel:'strict' 渲染，安全。
+ * 注：▶ 运行按钮由 state.name==='code-block' 控制（code.ts），不受行号
+ * option 影响，在消息组件里用 CSS 隐藏（见 AiChatMessage.vue）。
+ */
+export function buildAiChatMuyaOptions(): Partial<IMuyaOptions> {
+  const options = buildMuyaViewOptions()
+  return {
+    ...options,
+    readOnly: true,
+    disableHtml: true,
+    codeBlockLineNumbers: false,
+    renderExternalDiagram: undefined,
+    // 气泡比正文窄，字号收敛到聊天档位（引擎据此写行内 CSS 变量）。
+    fontSize: 12.5,
+    lineHeight: 1.7,
+    // 代码块单独收小：继承正文偏好字号时会大到撑破气泡。
+    codeFontSize: 12
+  }
+}

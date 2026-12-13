@@ -107,10 +107,11 @@
             class="ai-chat-bubble"
             :class="{ 'ai-chat-bubble--failed': msg.failed }"
           >
-            <!-- AI 输出不可信：miniMarkdown 先全量转义再渲染，DOMPurify 兜底 -->
-            <div
-              class="ai-chat-md"
-              v-html="renderMiniMarkdown(msg.content)"
+            <AiChatMessageView
+              :role="msg.role"
+              :content="msg.content"
+              :streaming="isStreaming(msg, index, session.messages.length)"
+              :failed="msg.failed"
             />
           </div>
         </div>
@@ -247,9 +248,9 @@ import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import { useLayoutStore } from '@/store/layout'
 import { usePreferencesStore } from '@/store/preferences'
-import { useAiChatStore, type AiChatSession } from '@/store/aiChat'
+import { useAiChatStore, type AiChatSession, type AiChatMessage } from '@/store/aiChat'
 import { useProjectStore } from '@/store/project'
-import { renderMiniMarkdown } from '@/util/miniMarkdown'
+import AiChatMessageView from './AiChatMessage.vue'
 import type { AiQuotaInfo } from '@shared/types/ai'
 // 官网页头同款篆书「文」印章（wenlan-site/wen-seal.png，红底象形篆书）。
 import logoUrl from '../../assets/images/wen-seal.png'
@@ -278,6 +279,14 @@ const finalWidth = computed<number>(() => {
   if (live != null) return Math.min(Math.max(live, 320), 620)
   return Number(layoutStore.aiChatWidth)
 })
+
+/**
+ * 该消息是否正在流式追加：仅会话有在途请求时的最后一条 assistant 消息
+ * 处于 streaming。流式期间用轻量渲染、done 后由消息组件挂只读 muya。
+ */
+const isStreaming = (msg: AiChatMessage, index: number, count: number): boolean =>
+  Boolean(session.value.streamingRequestId) &&
+  msg.role === 'assistant' && index === count - 1
 
 const ctxExcerpt = computed<string>(() => {
   const text = session.value.contextSelection.replace(/\s+/g, ' ').trim()
@@ -799,6 +808,12 @@ const onDragStart = (event: MouseEvent): void => {
   background: var(--itemBgColor);
 }
 
+/* 挂了只读 muya 的气泡：正文写作列需要稳定宽度，不能被 flex 挤成竖排。 */
+.ai-chat-bubble:has(.ai-chat-muya) {
+  width: 100%;
+  max-width: 100%;
+}
+
 .ai-chat-bubble--failed {
   color: var(--deleteColor, #f56c6c);
 }
@@ -980,96 +995,5 @@ const onDragStart = (event: MouseEvent): void => {
 .ai-chat-drag:hover::after,
 .ai-chat-drag.dragging::after {
   background: var(--themeColor, #409eff);
-}
-
-/* miniMarkdown 渲染的气泡内元素（scoped 下用 :deep 穿透）。 */
-/* 块级元素间的 join('\n') 文本节点在 pre-wrap 下会变成多余空隙，恢复 normal：
-   miniMarkdown 段内换行已转 <br>，<pre> 自带 pre-wrap 不受影响。 */
-.ai-chat-md {
-  white-space: normal;
-}
-
-.ai-chat-md :deep(h1),
-.ai-chat-md :deep(h2),
-.ai-chat-md :deep(h3),
-.ai-chat-md :deep(h4),
-.ai-chat-md :deep(h5),
-.ai-chat-md :deep(h6) {
-  margin: 8px 0 4px;
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-.ai-chat-md :deep(h1) {
-  font-size: 15px;
-}
-
-.ai-chat-md :deep(p) {
-  margin: 0 0 6px;
-}
-
-.ai-chat-md :deep(p:last-child) {
-  margin-bottom: 0;
-}
-
-.ai-chat-md :deep(pre) {
-  margin: 6px 0;
-  padding: 8px 10px;
-  overflow-x: auto;
-  border-radius: 4px;
-  background: var(--editorBgColor, rgba(0, 0, 0, 0.06));
-  font-size: 12px;
-  line-height: 1.6;
-}
-
-.ai-chat-md :deep(code) {
-  font-family: var(--codeFontFamily, monospace);
-  font-size: 12px;
-}
-
-.ai-chat-md :deep(:not(pre) > code) {
-  padding: 1px 4px;
-  border-radius: 3px;
-  background: var(--itemBgColor);
-}
-
-.ai-chat-md :deep(ul),
-.ai-chat-md :deep(ol) {
-  margin: 4px 0 6px;
-  padding-left: 20px;
-}
-
-.ai-chat-md :deep(li) {
-  margin: 2px 0;
-}
-
-.ai-chat-md :deep(blockquote) {
-  margin: 6px 0;
-  padding: 4px 10px;
-  border-left: 3px solid var(--itemBgColor);
-  color: var(--editorColor50);
-}
-
-.ai-chat-md :deep(table) {
-  border-collapse: collapse;
-  margin: 6px 0;
-  font-size: 12px;
-}
-
-.ai-chat-md :deep(th),
-.ai-chat-md :deep(td) {
-  border: 1px solid var(--itemBgColor);
-  padding: 3px 8px;
-  text-align: left;
-}
-
-.ai-chat-md :deep(a) {
-  color: var(--themeColor, #409eff);
-}
-
-.ai-chat-md :deep(hr) {
-  border: 0;
-  border-top: 1px solid var(--itemBgColor);
-  margin: 8px 0;
 }
 </style>
