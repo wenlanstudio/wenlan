@@ -978,9 +978,10 @@ const onDragStart = (event: MouseEvent): void => {
   font-size: 11px;
 }
 
-/* 拖拽手柄贴在左边缘，与左栏 drag-bar 对称；8px 命中区 + 一条渐显的细线。
-   原来用的是整块半透明色块，与左栏的 border 细线手感不一致——现在两侧
-   统一走 ::after 细线 + 0.15s 过渡 + hover/dragging 同款高亮。 */
+/* 拖拽手柄贴在左边缘，与左栏 drag-bar 对称；8px 命中区 + 纺锤形高亮线。
+   高亮视觉与左栏 sideBar / 生词本 vocabularyPanel 完全一致：2px 薄荷绿
+   （#6ed2bc），中段最粗最浓、两端沿椭圆曲线收细淡出，默认隐藏，
+   hover/dragging 浮现。 */
 .ai-chat-drag {
   position: absolute;
   top: 0;
@@ -994,16 +995,24 @@ const onDragStart = (event: MouseEvent): void => {
 .ai-chat-drag::after {
   content: '';
   position: absolute;
-  left: 4px;
+  left: 3px;
   top: 0;
   bottom: 0;
   width: 2px;
-  background: transparent;
-  transition: background 0.15s ease;
+  background: linear-gradient(
+    to bottom,
+    rgba(110, 210, 188, 0.18) 0%,
+    rgba(110, 210, 188, 1) 32%,
+    rgba(110, 210, 188, 1) 68%,
+    rgba(110, 210, 188, 0.18) 100%
+  );
+  clip-path: ellipse(50% 50% at 50% 50%);
+  opacity: 0;
+  transition: opacity 0.15s ease;
 }
 
 .ai-chat-drag:hover::after,
 .ai-chat-drag.dragging::after {
-  background: var(--themeColor, #409eff);
+  opacity: 1;
 }
 </style>

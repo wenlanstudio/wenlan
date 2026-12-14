@@ -317,8 +317,10 @@ const handleTabClick = (id: SidebarTab): void => {
   cursor: col-resize;
 }
 
-/* 与右栏拖拽手柄同一套视觉：一条渐显的细线，hover / dragging 都高亮。
-   原来用的是 border-right + 无过渡，与右栏的半透明色块手感不一致。 */
+/* 三栏拖拽高亮统一为「薄荷绿纺锤线」：中段 2px 最粗最浓，沿椭圆曲线
+   向两端平滑收细淡出（设计稿采样 #92e5d4，按用户反馈加深为 #6ed2bc）。
+   默认隐藏，hover / dragging 才浮现，避免常驻绿线干扰阅读。右栏
+   aiChatBar / vocabularyPanel 用同一套视觉，改这里时记得同步那两处。 */
 .drag-bar::after {
   content: '';
   position: absolute;
@@ -326,12 +328,20 @@ const handleTabClick = (id: SidebarTab): void => {
   top: 0;
   bottom: 0;
   width: 2px;
-  background: transparent;
-  transition: background 0.15s ease;
+  background: linear-gradient(
+    to bottom,
+    rgba(110, 210, 188, 0.18) 0%,
+    rgba(110, 210, 188, 1) 32%,
+    rgba(110, 210, 188, 1) 68%,
+    rgba(110, 210, 188, 0.18) 100%
+  );
+  clip-path: ellipse(50% 50% at 50% 50%);
+  opacity: 0;
+  transition: opacity 0.15s ease;
 }
 
 .drag-bar:hover::after,
 .drag-bar.dragging::after {
-  background: var(--themeColor, #409eff);
+  opacity: 1;
 }
 </style>

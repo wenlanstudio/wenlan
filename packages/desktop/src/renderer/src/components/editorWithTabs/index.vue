@@ -275,7 +275,6 @@ const startDrag = (ev: PointerEvent): void => {
   flex: 0 0 calc(var(--split-ratio, 0.45) * 100%);
   min-width: 260px;
   max-width: 80%;
-  border-left: 1px solid var(--editorColor10);
   background: var(--editorBgColor);
 }
 
@@ -289,22 +288,31 @@ const startDrag = (ev: PointerEvent): void => {
   position: relative;
 }
 
+/* 与三栏拖拽手柄同一套纺锤高亮：2px 薄荷绿，中段最粗最浓、两端沿椭圆
+   曲线收细淡出；默认隐藏，hover / dragging 才浮现。留意同步 sideBar /
+   aiChatBar / vocabularyPanel 那三处。 */
 .divider::after {
   content: '';
   position: absolute;
-  left: 2px;
+  left: 1.5px;
   top: 0;
   bottom: 0;
-  width: 1px;
-  background: var(--editorColor10);
-  transition: background 0.15s ease;
+  width: 2px;
+  background: linear-gradient(
+    to bottom,
+    rgba(110, 210, 188, 0.18) 0%,
+    rgba(110, 210, 188, 1) 32%,
+    rgba(110, 210, 188, 1) 68%,
+    rgba(110, 210, 188, 0.18) 100%
+  );
+  clip-path: ellipse(50% 50% at 50% 50%);
+  opacity: 0;
+  transition: opacity 0.15s ease;
 }
 
 .divider:hover::after,
 .divider.dragging::after {
-  background: var(--editorColor50);
-  width: 3px;
-  left: 1px;
+  opacity: 1;
 }
 
 /* Pure CSS hook: `data-lens` is what the lens rules in editor.vue key off.

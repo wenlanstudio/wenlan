@@ -909,9 +909,29 @@ onBeforeUnmount(() => {
   cursor: col-resize;
 }
 
-.vocab-resize:hover,
-.vocab-resize.dragging {
-  background: var(--themeColor, #409eff);
-  opacity: 0.5;
+/* 与左栏 sideBar / 右栏 aiChatBar 同款纺锤高亮：原来用整块半透明色块，
+   现改为 2px 薄荷绿（#6ed2bc）渐变线，中段最粗最浓、两端沿椭圆曲线收细淡出。 */
+.vocab-resize::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: linear-gradient(
+    to bottom,
+    rgba(110, 210, 188, 0.18) 0%,
+    rgba(110, 210, 188, 1) 32%,
+    rgba(110, 210, 188, 1) 68%,
+    rgba(110, 210, 188, 0.18) 100%
+  );
+  clip-path: ellipse(50% 50% at 50% 50%);
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.vocab-resize:hover::after,
+.vocab-resize.dragging::after {
+  opacity: 1;
 }
 </style>
