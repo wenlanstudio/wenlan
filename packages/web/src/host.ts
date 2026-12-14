@@ -16,7 +16,7 @@ const HOST_SOURCE = 'wenshu-web'
 
 export type HostOp =
   | 'list' | 'open' | 'create' | 'save' | 'delete' | 'export' | 'auth' | 'logout'
-  | 'create-folder' | 'move'
+  | 'create-folder' | 'move' | 'list-tenants'
 
 interface Pending {
   resolve: (value: unknown) => void
@@ -34,6 +34,7 @@ const TIMEOUT_MS: Record<HostOp, number> = {
   export: 180000,
   auth: 15000,
   logout: 15000,
+  'list-tenants': 15000,
   'create-folder': 30000,
   move: 30000,
 }

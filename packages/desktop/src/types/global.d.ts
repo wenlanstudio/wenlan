@@ -60,6 +60,8 @@ import type {
   AuthActionAck,
   AuthActionResult,
   AuthLoginParams,
+  CaptchaVerifyParams,
+  CaptchaVerifyResult,
   AuthRequestOptions,
   AuthRequestResult,
   AuthProfileView,
@@ -279,10 +281,12 @@ declare global {
     request<T = unknown>(opts: AuthRequestOptions): Promise<AuthRequestResult<T>>
     login(params: AuthLoginParams): Promise<AuthActionResult>
     sendSmsCode(params: AuthSmsSendParams): Promise<AuthActionAck>
+    verifyCaptcha(params: CaptchaVerifyParams): Promise<CaptchaVerifyResult>
     smsLogin(params: AuthSmsLoginParams): Promise<AuthActionResult>
     smsRegister(params: AuthSmsRegisterParams): Promise<AuthActionResult>
     resetPassword(params: AuthResetPasswordParams): Promise<AuthActionAck>
     logout(): Promise<void>
+    refreshProfile(): Promise<AuthActionResult>
     getState(): Promise<AuthState>
     listTenants(): Promise<TenantInfo[]>
     listProfiles(): Promise<AuthProfileView[]>
@@ -376,7 +380,8 @@ declare global {
       content: string
       releaseId: number
       force?: boolean
-    }): Promise<{ docPath: string; kept: boolean }>
+      confirmOverwrite?: boolean
+    }): Promise<{ docPath: string; kept: boolean; conflict: boolean }>
     labDocWrite(opts: { docPath: string; content: string }): Promise<boolean>
   }
 

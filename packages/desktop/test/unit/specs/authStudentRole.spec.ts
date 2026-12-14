@@ -66,3 +66,62 @@ describe('auth store · isStudent 纯角色化（B 方案）', () => {
     expect(store.isStudent).toBe(false)
   })
 })
+
+/**
+ * 2026-12-13 租户终态：1=超管/管理, 2=常规用户, 3=学校师生。
+ * 常规用户自助注册落 tenant=2、无角色；旧口径 loggedIn && !isStudent 会把他
+ * 误判成教育用户，导致教学 tab/课程工程/发布入口全对他可见。修为按 tenantId 判定。
+ */
+describe('auth store · 教育账号按 tenantId 判定', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+  })
+
+  it('常规用户（tenant=2，无角色）不是教育账号', () => {
+    const store = useAuthStore()
+    store.apply({ ...stateWith([]), tenantId: 2 })
+    expect(store.isEducationAccount).toBe(false)
+    expect(store.isEducationUser).toBe(false)
+  })
+
+  it('认证教师（tenant=3，wenshu-teacher 角色）是教育账号且是教育用户', () => {
+    const store = useAuthStore()
+    store.apply({ ...stateWith(['wenshu-teacher']), tenantId: 3 })
+    expect(store.isEducationAccount).toBe(true)
+    expect(store.isEducationUser).toBe(true)
+  })
+
+  it('历史教师（tenant=3，super_admin 角色）仍是教育用户', () => {
+    const store = useAuthStore()
+    store.apply({ ...stateWith(['super_admin']), tenantId: 3 })
+    expect(store.isEducationUser).toBe(true)
+  })
+
+  it('tenant=3 非学生但无教师角色 → 不算教师侧（防误入账号获得教师入口）', () => {
+    const store = useAuthStore()
+    store.apply({ ...stateWith(['common']), tenantId: 3 })
+    expect(store.isEducationAccount).toBe(true)
+    expect(store.isEducationUser).toBe(false)
+  })
+
+  it('学校学生（tenant=3，带学生角色）是教育账号但不是教育用户（教师侧）', () => {
+    const store = useAuthStore()
+    store.apply({ ...stateWith(['wenshu-student']), tenantId: 3 })
+    expect(store.isEducationAccount).toBe(true) // 学生能看到「我的课程」tab
+    expect(store.isEducationUser).toBe(false)   // 但不开放课程工程/发布入口
+  })
+
+  it('超管（tenant=1）算教育账号，拥有教师侧入口', () => {
+    const store = useAuthStore()
+    store.apply({ ...stateWith(['super_admin']), tenantId: 1 })
+    expect(store.isEducationAccount).toBe(true)
+    expect(store.isEducationUser).toBe(true)
+  })
+
+  it('未登录时两者皆 false', () => {
+    const store = useAuthStore()
+    store.apply({ loggedIn: false, tenantId: 3, user: null, roles: [] })
+    expect(store.isEducationAccount).toBe(false)
+    expect(store.isEducationUser).toBe(false)
+  })
+})

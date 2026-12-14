@@ -3,6 +3,12 @@ import { defineStore } from 'pinia'
 import type { AuthState } from '@shared/types/auth'
 
 /**
+ * 常规租户编号（2026-12-13 终态：1=超管/管理, 2=常规用户, 3=学校师生）。
+ * 常规用户自助注册落此租户、无角色；与师生/超管按租户彻底分离。
+ */
+export const REGULAR_TENANT_ID = 2
+
+/**
  * 教学客户端登录态（renderer 侧，Pinia）。
  *
  * 数据源是 main 进程单例：getState 拿初始快照，onStateChanged 订阅后续变化
@@ -26,8 +32,30 @@ export const useAuthStore = defineStore('auth', () => {
     return roles.some((role) => role.toLowerCase().includes('student'))
   })
 
-  /** 教育用户 = 已登录文枢且非学生；角色来自缓存，断网可判定。 */
-  const isEducationUser = computed(() => state.value.loggedIn && !isStudent.value)
+  /**
+   * 教育账号 = 已登录且不属于常规租户。师生（tenant=3）与超管（tenant=1）都算，
+   * 能看到教学入口；常规用户（tenant=2）不可见。与 main 侧 AuthManager#inferKind 同口径。
+   */
+  const isEducationAccount = computed(() =>
+    state.value.loggedIn && state.value.tenantId != null && state.value.tenantId !== REGULAR_TENANT_ID
+  )
+
+  /**
+   * 显式教师角色（D14）：认证教师持 wenshu-teacher；历史 teacher2 用 super_admin。
+   * 两者都算教师侧，避免把误入学校租户的非学生账号当教师。
+   */
+  const hasTeacherRole = computed(() => {
+    const roles = state.value.roles ?? []
+    return roles.some((role) => {
+      const r = role.toLowerCase()
+      return r === 'wenshu-teacher' || r === 'super_admin'
+    })
+  })
+
+  /** 教育用户（教师侧）= 教育账号 && 非学生 && 有显式教师角色；课程工程/发布/课堂入口用。 */
+  const isEducationUser = computed(
+    () => isEducationAccount.value && !isStudent.value && hasTeacherRole.value
+  )
 
   async function init(): Promise<void> {
     state.value = await window.auth.getState()
@@ -50,5 +78,5 @@ export const useAuthStore = defineStore('auth', () => {
     })
   }
 
-  return { state, ready, isStudent, isEducationUser, init, apply, listen }
+  return { state, ready, isStudent, isEducationAccount, isEducationUser, init, apply, listen }
 })

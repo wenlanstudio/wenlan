@@ -56,6 +56,12 @@ export interface AuthRequestOptions {
    * 默认 false（带 token）。
    */
   anonymous?: boolean
+  /**
+   * 直接返回服务端原始 JSON，不按 yudao CommonResult{code,data,msg} 解包。
+   * 用于 AJ-Captcha 的 /system/captcha/get、/system/captcha/check：它们返回
+   * ResponseModel{repCode,repData,repMsg,success}，没有 data 字段。默认 false。
+   */
+  rawPayload?: boolean
 }
 
 /** main 进程请求代理的返回（已解包 yudao CommonResult{code,data,msg}） */
@@ -74,14 +80,38 @@ export interface AuthLoginParams {
   password: string
 }
 
-/** 短信验证码场景：21 登录、22 注册、23 找回密码（对齐文枢 SmsSceneEnum） */
-export type AuthSmsScene = 21 | 22 | 23
+/**
+ * 短信验证码场景（对齐文枢 SmsSceneEnum）：
+ * 21 登录、22 注册/首次绑定、23 验证码改密、24 换绑旧号、25 换绑新号。
+ */
+export type AuthSmsScene = 21 | 22 | 23 | 24 | 25
+
+/** 滑块验证码：captchaType=blockPuzzle（滑块拼图），滑动结果加密串由 main 侧生成。 */
+export interface CaptchaVerifyParams {
+  captchaType: string
+  /** 滑动终点 x（相对图片宽度归一化前的原始像素坐标） */
+  x: number
+  /** /system/captcha/get 返回的 token */
+  token: string
+  /** /system/captcha/get 返回的 AES 密钥；为空时明文提交 */
+  secretKey: string
+}
+
+/** 发码前必过的滑块校验结果 */
+export interface CaptchaVerifyResult {
+  ok: boolean
+  /** 成功后给业务接口的 captchaVerification（AES(token---pointJson)） */
+  captchaVerification?: string
+  error?: string
+}
 
 /** 发送短信验证码入参：tenantId 决定手机号在哪个租户下校验 */
 export interface AuthSmsSendParams {
   mobile: string
   scene: AuthSmsScene
   tenantId: number
+  /** 滑块通过的校验串；生产必填（yudao.captcha.enable=true 时后端强制校验） */
+  captchaVerification?: string
 }
 
 /** 短信登录入参（常规用户 tenant=1；教育用户在绑定手机号后带学校 tenant） */

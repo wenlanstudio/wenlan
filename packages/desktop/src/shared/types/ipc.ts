@@ -82,6 +82,8 @@ import type {
   AuthRequestResult,
   AuthActionResult,
   AuthProfileView,
+  CaptchaVerifyParams,
+  CaptchaVerifyResult,
   AuthResetPasswordParams,
   AuthSmsLoginParams,
   AuthSmsRegisterParams,
@@ -144,10 +146,12 @@ export interface IpcInvokeChannels {
   'auth::login': { args: [params: AuthLoginParams]; ret: AuthActionResult }
   // 文览双身份：短信发码 / 短信登录 / 手机号注册 / 短信找回密码
   'auth::send-sms-code': { args: [params: AuthSmsSendParams]; ret: AuthActionAck }
+  'auth::verify-captcha': { args: [params: CaptchaVerifyParams]; ret: CaptchaVerifyResult }
   'auth::sms-login': { args: [params: AuthSmsLoginParams]; ret: AuthActionResult }
   'auth::sms-register': { args: [params: AuthSmsRegisterParams]; ret: AuthActionResult }
   'auth::reset-password': { args: [params: AuthResetPasswordParams]; ret: AuthActionAck }
   'auth::logout': { args: []; ret: void }
+  'auth::refresh-profile': { args: []; ret: AuthActionResult }
   'auth::get-state': { args: []; ret: AuthState }
   'auth::list-tenants': { args: []; ret: TenantInfo[] }
   // 双身份 profile 管理
@@ -170,9 +174,10 @@ export interface IpcInvokeChannels {
         content: string
         releaseId: number
         force?: boolean
+        confirmOverwrite?: boolean
       }
     ]
-    ret: { docPath: string; kept: boolean }
+    ret: { docPath: string; kept: boolean; conflict: boolean }
   }
   'teaching::lab-doc-write': { args: [opts: { docPath: string; content: string }]; ret: boolean }
   // 课堂 ws：连接只存在于 main 进程，renderer 只能拿到脱敏后的事件帧。

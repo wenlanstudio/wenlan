@@ -156,6 +156,7 @@
       "ayuMirage": "Ayu Mirage",
       "cadmiumDark": "Cadmium Dark",
       "cadmiumLight": "Cadmium Light",
+      "wenlan": "WenLan",
       "catppuccinLatte": "Catppuccin Latte",
       "catppuccinMocha": "Catppuccin Mocha",
       "cyberdream": "cyberdream",
@@ -1212,7 +1213,7 @@
     "forgotPassword": "Забыли пароль",
     "resetPassword": "Сбросить пароль",
     "nickname": "Никнейм",
-    "studentId": "Студенческий билет",
+    "studentId": "Студенческий билет / Табельный номер",
     "smsLogin": "Вход по телефону",
     "schoolLogin": "Школа / Студбилет",
     "bindMobileTip": "Привяжите телефон для входа и сброса пароля",
@@ -1224,7 +1225,23 @@
     "regularIdentity": "Обычный",
     "educationIdentity": "Образование",
     "removeIdentity": "Удалить личность",
-    "bindMobile": "Привязать телефон"
+    "bindMobile": "Привязать телефон",
+    "captchaTitle": "Проверка безопасности",
+    "captchaTip": "Перетащите ползунок перед запросом кода",
+    "captchaSlide": "Потяните вправо",
+    "captchaPassed": "Проверено",
+    "captchaFail": "Ошибка, попробуйте снова",
+    "captchaReload": "Обновить",
+    "captchaLoadFailed": "Не удалось загрузить капчу",
+    "changeMobile": "Изменить номер телефона",
+    "newMobile": "Новый номер телефона",
+    "oldMobile": "Текущий номер телефона",
+    "mobileNotBound": "Номер телефона не привязан",
+    "changeMobileTip": "После изменения новый номер станет учётной записью. Подтвердите текущий и новый номер.",
+    "mobileChanged": "Номер телефона обновлён",
+    "setInitialPassword": "Установить начальный пароль",
+    "passwordByOld": "Старый пароль",
+    "passwordBySms": "Код SMS"
   },
   "teaching": {
     "title": "Учебный клиент",
@@ -1380,7 +1397,8 @@
     "reportSubmit": "Создать и отправить отчёт по лабораторной",
     "reportDone": "Отчёт по лабораторной отправлен",
     "needRun": "Перед отправкой шага выполните задание целиком (проверки пройдены)",
-    "evidenceMissing": "Нет кода студента для отправки в качестве доказательства"
+    "evidenceMissing": "Нет кода студента для отправки в качестве доказательства",
+    "overwriteConfirm": "Локальная копия уже существует. Повторная загрузка перезапишет её (включая ваши изменения). Продолжить?"
   },
   "codeExec": {
     "groups": {
@@ -1507,6 +1525,7 @@
     "chatWelcomeUpgrade": "Сложные задачи можно передать внешнему ИИ-агенту",
     "chatDisclaimer": "Контент создан ИИ, только для справки",
     "chatModelTip": "Текущая модель · нажмите, чтобы открыть настройки ИИ",
+    "chatModelSwitchTip": "Текущая модель · нажмите, чтобы сменить",
     "chatOpenSettings": "Открыть настройки ИИ",
     "chatWenshuChip": "Поставщик Wenshu",
     "chatWenshuTip": "ИИ Wenshu · бесплатная квота, ключ не нужен",
@@ -1583,7 +1602,7 @@
     "add": "Добавить агента",
     "remove": "Удалить",
     "newAgent": "Новый ИИ",
-    "dshHint": "Известное ограничение: DeepSeek Harness Desktop не позволяет задать рабочую папку.",
+    "dshHint": "Доступен только ZCode, поскольку другое ПО Agent не может открыть указанную рабочую папку.",
     "source": {
       "configured": "вручную",
       "install-dir": "папка установки",

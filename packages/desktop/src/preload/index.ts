@@ -31,7 +31,10 @@ import type {
   Md2rTraceStateOpts
 } from '@shared/types/mdcode2run'
 import type {
+  AuthActionResult,
   AuthLoginParams,
+  CaptchaVerifyParams,
+  CaptchaVerifyResult,
   AuthRequestOptions,
   AuthProfileView,
   AuthResetPasswordParams,
@@ -431,10 +434,13 @@ const authAPI = {
   request: (opts: AuthRequestOptions) => invoke('auth::request', opts),
   login: (params: AuthLoginParams) => invoke('auth::login', params),
   sendSmsCode: (params: AuthSmsSendParams) => invoke('auth::send-sms-code', params),
+  verifyCaptcha: (params: CaptchaVerifyParams): Promise<CaptchaVerifyResult> =>
+    invoke('auth::verify-captcha', params),
   smsLogin: (params: AuthSmsLoginParams) => invoke('auth::sms-login', params),
   smsRegister: (params: AuthSmsRegisterParams) => invoke('auth::sms-register', params),
   resetPassword: (params: AuthResetPasswordParams) => invoke('auth::reset-password', params),
   logout: () => invoke('auth::logout'),
+  refreshProfile: (): Promise<AuthActionResult> => invoke('auth::refresh-profile'),
   getState: () => invoke('auth::get-state'),
   listTenants: (): Promise<TenantInfo[]> => invoke('auth::list-tenants'),
   listProfiles: (): Promise<AuthProfileView[]> => invoke('auth::list-profiles'),
@@ -494,7 +500,9 @@ const teachingWorkspaceAPI = {
     content: string
     releaseId: number
     force?: boolean
-  }): Promise<{ docPath: string; kept: boolean }> => invoke('teaching::lab-copy-put', opts),
+    confirmOverwrite?: boolean
+  }): Promise<{ docPath: string; kept: boolean; conflict: boolean }> =>
+    invoke('teaching::lab-copy-put', opts),
   labDocWrite: (opts: { docPath: string; content: string }): Promise<boolean> =>
     invoke('teaching::lab-doc-write', opts)
 }

@@ -151,7 +151,7 @@ const timer = ref<ReturnType<typeof setTimeout> | null>(null)
  * （违背 N1）。现在按「登录 + 教学 tab」触发，与窗口类型/路由彻底解耦。
  */
 const openTeachingWorkspace = async (force = false): Promise<void> => {
-  if (!authStore.state.loggedIn || layoutStore.sidebarTab !== 'teaching') return
+  if (!authStore.isEducationAccount || layoutStore.sidebarTab !== 'teaching') return
   if (!force && projectStore.projectTree) return
   await window.teachingWorkspace.openProjectsRoot({ activateTab: false })
 }
@@ -160,9 +160,9 @@ const openTeachingWorkspace = async (force = false): Promise<void> => {
 // 否则从一个身份切到另一个身份时布尔值不变，文件树会残留上一个身份的课程。
 let lastWorkspaceIdentity: string | null | undefined
 watch(
-  () => [authStore.state.loggedIn, authStore.state.profileKey, layoutStore.sidebarTab] as const,
-  ([loggedIn, profileKey, tab]) => {
-    if (!loggedIn || tab !== 'teaching') return
+  () => [authStore.isEducationAccount, authStore.state.profileKey, layoutStore.sidebarTab] as const,
+  ([eduAccount, profileKey, tab]) => {
+    if (!eduAccount || tab !== 'teaching') return
     const previous = lastWorkspaceIdentity
     const current = profileKey ?? null
     lastWorkspaceIdentity = current

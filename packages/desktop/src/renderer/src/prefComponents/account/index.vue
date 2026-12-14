@@ -36,58 +36,227 @@
             {{ displayName }}
           </div>
           <div class="detail">
-            {{ state.user?.username }} · {{ schoolName }}
+            {{ identityLabel }} · {{ state.user?.username }} · {{ schoolName }}
           </div>
         </div>
       </div>
 
       <el-divider />
 
-      <h6>{{ t('account.changePassword') }}</h6>
-      <el-form
-        label-position="top"
-        class="password-form"
+      <!-- 手机号：教育未绑定→绑定；教育已绑定/常规→旧号+新号双验证换绑 -->
+      <h6>{{ t('account.mobile') }}</h6>
+      <p class="notes">
+        {{ mobile ? maskedMobile : t('account.mobileNotBound') }}
+      </p>
+      <el-button
+        :loading="loadingProfile"
+        @click="openMobileDialog"
       >
-        <el-form-item :label="t('account.oldPassword')">
-          <el-input
-            v-model="oldPassword"
-            type="password"
-            show-password
-          />
-        </el-form-item>
-        <el-form-item :label="t('account.newPassword')">
-          <el-input
-            v-model="newPassword"
-            type="password"
-            show-password
-          />
-        </el-form-item>
-        <el-form-item :label="t('account.confirmPassword')">
-          <el-input
-            v-model="confirmPassword"
-            type="password"
-            show-password
-          />
-        </el-form-item>
-        <div
-          v-if="passwordError"
-          class="auth-error"
-        >
-          {{ passwordError }}
+        {{ canBindMobile ? t('account.bindMobile') : t('account.changeMobile') }}
+      </el-button>
+
+      <el-dialog
+        v-model="showMobileDialog"
+        width="420px"
+        append-to-body
+        :title="canBindMobile ? t('account.bindMobile') : t('account.changeMobile')"
+        class="wenlan-account-dialog"
+      >
+        <div class="dialog-body">
+          <template v-if="!canBindMobile">
+            <p class="notes">
+              {{ t('account.changeMobileTip') }}
+            </p>
+            <el-form label-position="top">
+              <el-form-item :label="t('account.oldMobile')">
+                <el-input
+                  :model-value="mobile"
+                  readonly
+                />
+              </el-form-item>
+              <el-form-item :label="t('account.code')">
+                <div class="code-row">
+                  <el-input
+                    v-model="oldCode"
+                    inputmode="numeric"
+                    maxlength="6"
+                  />
+                  <el-button
+                    :disabled="countdown > 0 || sendingTarget !== ''"
+                    :loading="sendingTarget === 'changeOld'"
+                    @click="sendCode('changeOld')"
+                  >
+                    {{ countdown > 0 && sendingTarget === 'changeOld' ? `${countdown}s` : t('account.sendCode') }}
+                  </el-button>
+                </div>
+              </el-form-item>
+            </el-form>
+          </template>
+
+          <el-form label-position="top">
+            <el-form-item :label="t('account.newMobile')">
+              <el-input
+                v-model="newMobile"
+                inputmode="numeric"
+                maxlength="11"
+              />
+            </el-form-item>
+            <el-form-item :label="t('account.code')">
+              <div class="code-row">
+                <el-input
+                  v-model="newCode"
+                  inputmode="numeric"
+                  maxlength="6"
+                />
+                <el-button
+                  :disabled="countdown > 0 || sendingTarget !== ''"
+                  :loading="sendingTarget === 'changeNew'"
+                  @click="sendCode(canBindMobile ? 'bind' : 'changeNew')"
+                >
+                  {{ countdown > 0 && (sendingTarget === 'bind' || sendingTarget === 'changeNew') ? `${countdown}s` : t('account.sendCode') }}
+                </el-button>
+              </div>
+            </el-form-item>
+          </el-form>
+
+          <div
+            v-if="mobileError"
+            class="auth-error"
+          >
+            {{ mobileError }}
+          </div>
         </div>
-        <div
-          v-if="passwordOk"
-          class="auth-ok"
+        <template #footer>
+          <el-button @click="showMobileDialog = false">
+            {{ t('common.cancel') }}
+          </el-button>
+          <el-button
+            type="primary"
+            :loading="mobileSaving"
+            @click="submitMobile"
+          >
+            {{ t('common.ok') }}
+          </el-button>
+        </template>
+      </el-dialog>
+
+      <div
+        v-if="mobileOk"
+        class="auth-ok"
+      >
+        {{ t('account.mobileChanged') }}
+      </div>
+
+      <el-divider />
+
+      <!-- 密码：常规用户手机号即账号，初始密码/换密码都走验证码；旧密码方式两种身份都可用 -->
+      <h6>{{ isRegular ? t('account.setInitialPassword') : t('account.changePassword') }}</h6>
+      <el-tabs v-model="passwordMethod">
+        <el-tab-pane
+          :label="t('account.passwordByOld')"
+          name="old"
         >
-          {{ t('account.passwordChanged') }}
-        </div>
-        <el-button
-          :loading="changing"
-          @click="changePassword"
+          <el-form
+            label-position="top"
+            class="password-form"
+          >
+            <el-form-item :label="t('account.oldPassword')">
+              <el-input
+                v-model="oldPassword"
+                type="password"
+                show-password
+              />
+            </el-form-item>
+            <el-form-item :label="t('account.newPassword')">
+              <el-input
+                v-model="newPassword"
+                type="password"
+                show-password
+              />
+            </el-form-item>
+            <el-form-item :label="t('account.confirmPassword')">
+              <el-input
+                v-model="confirmPassword"
+                type="password"
+                show-password
+              />
+            </el-form-item>
+            <el-button
+              :loading="changing"
+              @click="changePassword"
+            >
+              {{ t('account.changePassword') }}
+            </el-button>
+          </el-form>
+        </el-tab-pane>
+
+        <el-tab-pane
+          :label="t('account.passwordBySms')"
+          name="sms"
+          :disabled="!mobile"
         >
-          {{ t('account.changePassword') }}
-        </el-button>
-      </el-form>
+          <el-form
+            label-position="top"
+            class="password-form"
+          >
+            <el-form-item :label="t('account.mobile')">
+              <el-input
+                :model-value="mobile"
+                readonly
+              />
+            </el-form-item>
+            <el-form-item :label="t('account.code')">
+              <div class="code-row">
+                <el-input
+                  v-model="smsCode"
+                  inputmode="numeric"
+                  maxlength="6"
+                />
+                <el-button
+                  :disabled="countdown > 0 || sendingTarget !== ''"
+                  :loading="sendingTarget === 'password'"
+                  @click="sendCode('password')"
+                >
+                  {{ countdown > 0 && sendingTarget === 'password' ? `${countdown}s` : t('account.sendCode') }}
+                </el-button>
+              </div>
+            </el-form-item>
+            <el-form-item :label="t('account.newPassword')">
+              <el-input
+                v-model="smsNewPassword"
+                type="password"
+                show-password
+              />
+            </el-form-item>
+            <el-form-item :label="t('account.confirmPassword')">
+              <el-input
+                v-model="smsConfirmPassword"
+                type="password"
+                show-password
+              />
+            </el-form-item>
+            <el-button
+              :loading="changingSms"
+              @click="changePasswordBySms"
+            >
+              {{ isRegular ? t('account.setInitialPassword') : t('account.changePassword') }}
+            </el-button>
+          </el-form>
+        </el-tab-pane>
+      </el-tabs>
+
+      <div
+        v-if="passwordError"
+        class="auth-error"
+      >
+        {{ passwordError }}
+      </div>
+      <div
+        v-if="passwordOk"
+        class="auth-ok"
+      >
+        {{ t('account.passwordChanged') }}
+      </div>
 
       <el-divider />
 
@@ -97,26 +266,69 @@
     </section>
 
     <login-dialog v-model="showLogin" />
+    <slide-captcha
+      v-model="showCaptcha"
+      @success="onCaptchaSuccess"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { t } from '@/i18n'
-import { useAuthStore } from '@/store/auth'
-import type { TenantInfo } from '@shared/types/auth'
+import type { AuthSmsScene, TenantInfo } from '@shared/types/auth'
+import { REGULAR_TENANT_ID, useAuthStore } from '@/store/auth'
 import LoginDialog from '@/components/accountBar/loginDialog.vue'
+import SlideCaptcha from '@/components/captcha/SlideCaptcha.vue'
 
 const auth = useAuthStore()
 const { state } = storeToRefs(auth)
 
 const showLogin = ref(false)
 const tenants = ref<TenantInfo[]>([])
+const loadingProfile = ref(false)
+/** 当前登录用户手机号（个人资料接口读；常规用户回退到 username，注册时二者相同）。 */
+const mobile = ref('')
+const maskedMobile = computed(() =>
+  mobile.value.length === 11
+    ? `${mobile.value.slice(0, 3)}****${mobile.value.slice(7)}`
+    : mobile.value
+)
+const isRegular = computed(() => state.value.tenantId === REGULAR_TENANT_ID)
+const identityLabel = computed(() =>
+  isRegular.value ? t('account.regularIdentity') : t('account.educationIdentity')
+)
+/** 教育用户未绑定手机号时才出现「绑定」；已绑定与常规用户都只能走双验证「更换」。 */
+const canBindMobile = computed(() => !isRegular.value && !mobile.value)
+
+// 手机号绑定 / 更换
+const showMobileDialog = ref(false)
+const newMobile = ref('')
+const oldCode = ref('')
+const newCode = ref('')
+const mobileError = ref('')
+const mobileOk = ref(false)
+const mobileSaving = ref(false)
+
+// 验证码发送：四个入口共用一组倒计时，避免多个 60s 计时器互相踩踏。
+type CodeTarget = 'bind' | 'changeOld' | 'changeNew' | 'password'
+const sendingTarget = ref<CodeTarget | ''>('')
+const countdown = ref(0)
+let timer: ReturnType<typeof setInterval> | null = null
+// 关闭对话框/切换目标会让在途发码请求作废，避免旧请求回来后启动错目标的倒计时。
+let codeRequestSeq = 0
+
+// 密码
+const passwordMethod = ref<'old' | 'sms'>('old')
 const oldPassword = ref('')
 const newPassword = ref('')
 const confirmPassword = ref('')
+const smsCode = ref('')
+const smsNewPassword = ref('')
+const smsConfirmPassword = ref('')
 const changing = ref(false)
+const changingSms = ref(false)
 const passwordError = ref('')
 const passwordOk = ref(false)
 
@@ -124,7 +336,27 @@ onMounted(() => {
   void auth.init()
   auth.listen()
   void loadTenants()
+  void loadProfile()
 })
+
+// 登录态就绪后按身份选默认改密方式：常规用户没有初始密码，默认走验证码。
+watch(isRegular, (regular) => {
+  passwordMethod.value = regular ? 'sms' : 'old'
+}, { immediate: true })
+
+// 设置窗可以在未登录时打开。此时 onMounted 拉资料必然失败；登录成功后必须重新拉，
+// 否则 mobile 一直是空：换绑旧号发不出码、验证码改密 tab 也被 disabled。
+watch(
+  () => [state.value.loggedIn, state.value.profileKey] as const,
+  ([loggedIn]) => {
+    if (!loggedIn) {
+      mobile.value = ''
+      return
+    }
+    void loadTenants()
+    void loadProfile()
+  }
+)
 
 async function loadTenants(): Promise<void> {
   try {
@@ -134,20 +366,161 @@ async function loadTenants(): Promise<void> {
   }
 }
 
+async function loadProfile(): Promise<void> {
+  loadingProfile.value = true
+  try {
+    const res = await window.auth.request<{ mobile?: string }>({
+      url: '/system/user/profile/get'
+    })
+    mobile.value = res.ok ? (res.data?.mobile ?? '') : ''
+  } finally {
+    loadingProfile.value = false
+  }
+  // 常规用户账号即手机号，接口读不到时至少仍有可用的当前号码。
+  if (!mobile.value && isRegular.value) mobile.value = state.value.user?.username ?? ''
+}
+
 const displayName = computed(() => state.value.user?.nickname || state.value.user?.username || '')
-
 const avatarUrl = computed(() => state.value.user?.avatar || '')
-
 const avatarText = computed(() => {
   const name = state.value.user?.nickname || state.value.user?.username || '?'
   return name.slice(0, 1).toUpperCase()
 })
-
 const schoolName = computed(() => {
   const tid = state.value.tenantId
   const hit = tenants.value.find((x) => x.id === tid)
   return hit ? hit.name : (tid != null ? String(tid) : '')
 })
+
+function stopTimer(): void {
+  if (timer) {
+    clearInterval(timer)
+    timer = null
+  }
+  countdown.value = 0
+  sendingTarget.value = ''
+}
+
+function startTimer(target: CodeTarget): void {
+  stopTimer()
+  sendingTarget.value = target
+  countdown.value = 60
+  timer = setInterval(() => {
+    countdown.value -= 1
+    if (countdown.value <= 0) stopTimer()
+  }, 1000)
+}
+
+const showCaptcha = ref(false)
+/** 待发码参数：滑块通过后带着 verification 真正发码。 */
+let pendingSend: { target: CodeTarget; mobile: string; scene: AuthSmsScene; tenantId: number } | null = null
+
+/** 24=换绑旧号（已注册），25=换绑新号（未注册），22=首次绑定，23=验证码改密。先过滑块。 */
+function sendCode(target: CodeTarget): void {
+  if (sendingTarget.value) return
+  mobileError.value = ''
+  passwordError.value = ''
+  const targetMobile = target === 'changeOld' || target === 'password'
+    ? mobile.value
+    : newMobile.value.trim()
+  if (!/^1\d{10}$/.test(targetMobile)) {
+    const message = t('account.fillRequired')
+    if (target === 'password') passwordError.value = message
+    else mobileError.value = message
+    return
+  }
+  const scene: AuthSmsScene = target === 'changeOld' ? 24
+    : target === 'changeNew' ? 25
+      : target === 'bind' ? 22 : 23
+  pendingSend = { target, mobile: targetMobile, scene, tenantId: state.value.tenantId ?? REGULAR_TENANT_ID }
+  showCaptcha.value = true
+}
+
+async function onCaptchaSuccess(captchaVerification: string): Promise<void> {
+  if (!pendingSend) return
+  const { target, mobile: targetMobile, scene, tenantId } = pendingSend
+  pendingSend = null
+  const seq = ++codeRequestSeq
+  sendingTarget.value = target
+  try {
+    const res = await window.auth.sendSmsCode({ mobile: targetMobile, scene, tenantId, captchaVerification })
+    if (seq !== codeRequestSeq) return // 对话框已关闭或被新请求取代，丢弃过期结果
+    if (res.ok) startTimer(target)
+    else {
+      const message = res.error ?? t('account.loginFailed')
+      if (target === 'password') passwordError.value = message
+      else mobileError.value = message
+      sendingTarget.value = ''
+    }
+  } catch {
+    if (seq === codeRequestSeq) sendingTarget.value = ''
+  }
+}
+
+function openMobileDialog(): void {
+  codeRequestSeq++ // 作废上一轮对话框的在途发码
+  mobileError.value = ''
+  mobileOk.value = false
+  newMobile.value = ''
+  oldCode.value = ''
+  newCode.value = ''
+  stopTimer()
+  showMobileDialog.value = true
+}
+
+const validMobile = (value: string): boolean => /^1\d{10}$/.test(value.trim())
+
+async function submitMobile(): Promise<void> {
+  mobileError.value = ''
+  if (!validMobile(newMobile.value) || !newCode.value.trim()
+    || (!canBindMobile.value && !oldCode.value.trim())) {
+    mobileError.value = t('account.fillRequired')
+    return
+  }
+  mobileSaving.value = true
+  try {
+    const res = canBindMobile.value
+      ? await window.auth.request({
+        url: '/system/auth/bind-mobile',
+        method: 'POST',
+        data: { mobile: newMobile.value.trim(), code: newCode.value.trim() }
+      })
+      : await window.auth.request({
+        url: '/system/auth/change-mobile',
+        method: 'POST',
+        data: {
+          oldMobile: mobile.value,
+          oldCode: oldCode.value.trim(),
+          newMobile: newMobile.value.trim(),
+          newCode: newCode.value.trim()
+        }
+      })
+    if (!res.ok) {
+      mobileError.value = res.error ?? t('account.loginFailed')
+      return
+    }
+    const updated = newMobile.value.trim()
+    mobile.value = updated
+    showMobileDialog.value = false
+    mobileOk.value = true
+    oldCode.value = ''
+    newCode.value = ''
+    newMobile.value = ''
+    // 常规用户账号名/昵称随手机号改，刷新 main 侧登录态镜像，头像栏不再显示旧号。
+    void window.auth.refreshProfile()
+  } finally {
+    mobileSaving.value = false
+  }
+}
+
+function clearPasswordFields(): void {
+  oldPassword.value = ''
+  newPassword.value = ''
+  confirmPassword.value = ''
+  smsCode.value = ''
+  smsNewPassword.value = ''
+  smsConfirmPassword.value = ''
+}
 
 async function changePassword(): Promise<void> {
   passwordError.value = ''
@@ -168,9 +541,7 @@ async function changePassword(): Promise<void> {
       data: { oldPassword: oldPassword.value, newPassword: newPassword.value }
     })
     if (res.ok) {
-      oldPassword.value = ''
-      newPassword.value = ''
-      confirmPassword.value = ''
+      clearPasswordFields()
       passwordOk.value = true
     } else {
       passwordError.value = res.error ?? t('account.loginFailed')
@@ -180,9 +551,47 @@ async function changePassword(): Promise<void> {
   }
 }
 
+/** 常规用户设置初始密码 / 两种身份都可验证码改密：复用文枢 reset-password（scene=23）。 */
+async function changePasswordBySms(): Promise<void> {
+  passwordError.value = ''
+  passwordOk.value = false
+  if (!mobile.value || !smsCode.value.trim() || !smsNewPassword.value) {
+    passwordError.value = t('account.fillRequired')
+    return
+  }
+  if (smsNewPassword.value !== smsConfirmPassword.value) {
+    passwordError.value = t('account.passwordMismatch')
+    return
+  }
+  changingSms.value = true
+  try {
+    const res = await window.auth.request<boolean>({
+      url: '/system/auth/reset-password',
+      method: 'POST',
+      // request 代理自动带当前身份的 tenant-id 头；body 里塞 tenantId 后端 VO 不认，反而误导。
+      data: {
+        mobile: mobile.value,
+        code: smsCode.value.trim(),
+        password: smsNewPassword.value
+      }
+    })
+    if (res.ok) {
+      clearPasswordFields()
+      stopTimer()
+      passwordOk.value = true
+    } else {
+      passwordError.value = res.error ?? t('account.loginFailed')
+    }
+  } finally {
+    changingSms.value = false
+  }
+}
+
 function logout(): void {
   void window.auth.logout()
 }
+
+onBeforeUnmount(stopTimer)
 </script>
 
 <style scoped>
@@ -237,6 +646,17 @@ function logout(): void {
 
 .password-form {
   max-width: 360px;
+}
+
+.dialog-body .code-row,
+.code-row {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}
+
+.code-row :deep(.el-input) {
+  flex: 1;
 }
 
 .auth-error {

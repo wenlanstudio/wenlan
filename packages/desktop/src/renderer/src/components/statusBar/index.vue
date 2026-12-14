@@ -47,7 +47,7 @@
          未登录不显示（N1）：本地元数据还在，但登出的实例表面不留教学概念。
          窄窗收进右侧「⋯」溢出菜单。 -->
     <button
-      v-if="lastPublish && authState.loggedIn && !isStudent && !browserHost && !isWindowFullScreen && !presentExclusive && !narrow"
+      v-if="lastPublish && canTeach && !isWindowFullScreen && !presentExclusive && !narrow"
       class="status-teaching"
       :title="t('teaching.publish')"
       @click="teachingStore.openPublish()"
@@ -175,7 +175,7 @@
               {{ cursorPositionText }}
             </el-dropdown-item>
             <el-dropdown-item
-              v-if="lastPublish && authState.loggedIn && !isStudent"
+              v-if="lastPublish && canTeach"
               command="republish"
               divided
             >
@@ -333,9 +333,16 @@ const releases = computed(() => {
 const classroomActive = computed(
   () => classroom.value.role === 'host' && classroom.value.sessionId != null
 )
-// 未登录或学生态不出现课堂入口（N1：通用实例表面零教学概念）。
+// 未登录、常规身份（tenant=2）或学生态不出现课堂入口（N1：通用实例表面零教学概念）。
 // 浏览器版同样不出现：课堂与发布都在本地版，云文档面板不承载教学概念。
-const canTeach = computed(() => authState.value.loggedIn && !isStudent.value && !browserHost)
+const canTeach = computed(
+  () =>
+    authState.value.loggedIn &&
+    authState.value.tenantId != null &&
+    authState.value.tenantId !== 2 &&
+    !isStudent.value &&
+    !browserHost
+)
 // 学生端课堂题入口：发题中可作答，揭晓/作废后可看结果。
 const studentQuizAvailable = computed(
   () =>

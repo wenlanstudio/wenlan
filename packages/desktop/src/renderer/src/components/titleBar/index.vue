@@ -55,8 +55,9 @@
         >
           <div>
             <svg
-              width="10"
-              height="10"
+              width="12"
+              height="12"
+              viewBox="0 0 10 10"
             >
               <path :d="windowIconClose" />
             </svg>
@@ -68,8 +69,9 @@
         >
           <div>
             <svg
-              width="10"
-              height="10"
+              width="12"
+              height="12"
+              viewBox="0 0 10 10"
             >
               <path
                 v-show="!isMaximized"
@@ -88,8 +90,9 @@
         >
           <div>
             <svg
-              width="10"
-              height="10"
+              width="12"
+              height="12"
+              viewBox="0 0 10 10"
             >
               <path :d="windowIconMinimize" />
             </svg>
@@ -107,8 +110,8 @@
         >
           <div>
             <svg
-              width="10"
-              height="10"
+              width="12"
+              height="12"
               viewBox="0 0 10 10"
             >
               <rect
@@ -494,8 +497,9 @@ div.title > .save-dot {
 .title-no-drag {
   -webkit-app-region: no-drag;
 }
-/* frameless window controls — macOS/鸿蒙式小圆按钮：小尺寸、圆角、
-   hover 才显浅色圆底，关闭按钮 hover 转红。 */
+/* frameless window controls — macOS/鸿蒙式小圆按钮：26×26 圆形热区 +
+   12×12 图标；hover 才显主题化浅底，关闭按钮 hover 转红。四个 SVG 都带
+   viewBox="0 0 10 10"，保证从 10px 放大到 12px 时仍居中同比例缩放。 */
 .frameless-titlebar-button {
   position: relative;
   display: flex;
@@ -514,8 +518,11 @@ div.title > .save-dot {
   background-color: rgb(228, 79, 79);
 }
 .frameless-titlebar-minimize:hover,
-.frameless-titlebar-toggle:hover {
-  background-color: rgba(0, 0, 0, 0.08);
+.frameless-titlebar-toggle:hover,
+.frameless-titlebar-sidebar:hover {
+  /* 主题 CSS 注入在本组件 scoped 样式之后，且带 .title-bar 前缀的旧规则优先级
+     更高；用 !important 才能让所有主题统一走主题化 hover 底色。 */
+  background-color: var(--editorColor10, rgba(0, 0, 0, 0.08)) !important;
 }
 .frameless-titlebar-button svg {
   fill: var(--editorColor50, #888);
@@ -523,19 +530,22 @@ div.title > .save-dot {
 .frameless-titlebar-close:hover svg {
   fill: #ffffff;
 }
-/* AI 右栏开关：描边图标（fill 会填满方框，必须清掉），active 转主题色。 */
-.frameless-titlebar-sidebar:hover {
-  background-color: rgba(0, 0, 0, 0.08);
-}
+/* AI 右栏开关：描边图标（fill 会填满方框，必须清掉），active 转主题色。
+   注意：各主题 CSS 里有旧规则
+   `.title-bar .frameless-titlebar-button > div > svg { fill: ... }`，
+   specificity 高于本 scoped 样式，且主题样式注入更晚；不用 !important 会把
+   rect 重新填成实心块，这就是某些浅色主题里开关变成色块的原因。
+   hover/active 底色同样统一走主题变量：--editorColor10 是前景 10%，
+   --themeColor10 是主题色 10%，避免写死黑色底在各主题下发脏/成块。 */
 .frameless-titlebar-sidebar svg {
-  fill: none;
+  fill: none !important;
   stroke: var(--editorColor50, #888);
   stroke-width: 1;
 }
 .frameless-titlebar-sidebar--active {
-  background-color: rgba(0, 0, 0, 0.06);
+  background-color: var(--themeColor10, rgba(0, 0, 0, 0.06)) !important;
 }
 .frameless-titlebar-sidebar--active svg {
-  stroke: var(--themeColor, #409eff);
+  stroke: var(--themeColor, #409eff) !important;
 }
 </style>

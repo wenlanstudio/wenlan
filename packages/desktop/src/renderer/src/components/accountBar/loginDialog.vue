@@ -9,6 +9,12 @@
     @update:model-value="emit('update:modelValue', $event)"
     @open="onOpen"
   >
+    <slide-captcha
+      v-model="showCaptcha"
+      @success="onCaptchaSuccess"
+      @cancel="onCaptchaCancel"
+    />
+
     <div class="login-card">
       <header class="login-hero">
         <button
@@ -132,6 +138,7 @@
               <el-select
                 v-model="tenantId"
                 :placeholder="t('account.tenantRequired')"
+                empty-text="学校目录暂不可用，请稍后重试或联系管理员"
                 filterable
                 popper-class="wenlan-login-popper"
                 style="width: 100%"
@@ -258,7 +265,9 @@
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { Close, Lock, User } from '@element-plus/icons-vue'
 import { t } from '@/i18n'
+import { REGULAR_TENANT_ID } from '@/store/auth'
 import type { TenantInfo } from '@shared/types/auth'
+import SlideCaptcha from '@/components/captcha/SlideCaptcha.vue'
 
 defineProps<{ modelValue: boolean }>()
 const emit = defineEmits<{ (e: 'update:modelValue', v: boolean): void }>()
@@ -266,8 +275,8 @@ const emit = defineEmits<{ (e: 'update:modelValue', v: boolean): void }>()
 type Mode = 'regular' | 'education'
 type RegularAction = 'login' | 'register'
 
-/** 常规用户账号归属 tenant=1（文枢默认租户，个人文档） */
-const REGULAR_TENANT = 1
+/** 常规用户账号归属租户（终态：1=超管, 2=常规, 3=师生）；与 auth store 同源常量，避免两处漂移 */
+const REGULAR_TENANT = REGULAR_TENANT_ID
 
 const mode = ref<Mode>('regular')
 const regularAction = ref<RegularAction>('login')
@@ -353,8 +362,12 @@ function stopTimer(): void {
 
 onBeforeUnmount(stopTimer)
 
-/** scene：23 找回 / 22 注册 / 21 登录（对齐文枢 SmsSceneEnum） */
-async function sendCode(overrideScene?: 21 | 22 | 23): Promise<void> {
+const showCaptcha = ref(false)
+/** 待发码参数：滑块通过后带着 verification 真正发码。 */
+let pendingSend: { scene: 21 | 22 | 23; tenant: number } | null = null
+
+/** scene：23 找回 / 22 注册 / 21 登录（对齐文枢 SmsSceneEnum）。先过滑块再发码。 */
+function sendCode(overrideScene?: 21 | 22 | 23): void {
   error.value = ''
   notice.value = ''
   if (!mobileValid.value) {
@@ -369,9 +382,24 @@ async function sendCode(overrideScene?: 21 | 22 | 23): Promise<void> {
     error.value = t('account.tenantRequired')
     return
   }
+  pendingSend = { scene, tenant }
+  showCaptcha.value = true
+}
+
+/** 用户取消滑块：丢弃待发码参数，避免残留串到下一次发码。 */
+function onCaptchaCancel(): void {
+  pendingSend = null
+}
+
+async function onCaptchaSuccess(captchaVerification: string): Promise<void> {
+  if (!pendingSend) return
+  const { scene, tenant } = pendingSend
+  pendingSend = null
   sending.value = true
   try {
-    const res = await window.auth.sendSmsCode({ mobile: mobile.value.trim(), scene, tenantId: tenant })
+    const res = await window.auth.sendSmsCode({
+      mobile: mobile.value.trim(), scene, tenantId: tenant, captchaVerification
+    })
     if (res.ok) {
       codeSent.value = true
       startTimer()

@@ -184,14 +184,54 @@
         @keydown="onKeydown"
       />
       <div class="ai-chat-controls">
-        <button
-          type="button"
-          class="ai-chat-chip"
-          :title="isWenshu ? t('ai.chatWenshuTip') : t('ai.chatModelTip')"
-          @click="openAiSettings(isWenshu ? 'ai-mode' : 'ai-model')"
+        <!-- 模型芯片：BYOK 轨就地弹出候选列表（CodeBuddy composer 同款交互），
+             文枢轨模型由服务端定，仍回供给设置。 -->
+        <div
+          ref="modelPickerEl"
+          class="ai-chat-model-picker"
         >
-          <span class="ai-chat-chip-dot" />{{ isWenshu ? t('ai.chatWenshuChip') : (modelName || t('ai.chatOpenSettings')) }}
-        </button>
+          <button
+            type="button"
+            class="ai-chat-chip"
+            :title="isWenshu ? t('ai.chatWenshuTip') : t('ai.chatModelSwitchTip')"
+            :aria-expanded="modelMenuOpen"
+            @click="toggleModelMenu"
+          >
+            <span class="ai-chat-chip-dot" />{{ isWenshu ? t('ai.chatWenshuChip') : (modelName || t('ai.chatOpenSettings')) }}
+            <span
+              v-if="!isWenshu"
+              class="ai-chat-chip-caret"
+              aria-hidden="true"
+            >⌄</span>
+          </button>
+          <div
+            v-if="modelMenuOpen && !isWenshu"
+            class="ai-chat-model-menu"
+          >
+            <div class="ai-chat-model-menu-head">
+              {{ t('aiPref.model') }}
+            </div>
+            <button
+              v-for="option in modelOptions"
+              :key="option"
+              type="button"
+              class="ai-chat-model-menu-item"
+              :class="{ 'ai-chat-model-menu-item--active': option === modelName }"
+              @click="onPickModel(option)"
+            >
+              <span class="ai-chat-model-menu-check">{{ option === modelName ? '✓' : '' }}</span>
+              <span class="ai-chat-model-menu-label">{{ option }}</span>
+            </button>
+            <button
+              type="button"
+              class="ai-chat-model-menu-item ai-chat-model-menu-item--custom"
+              @click="onCustomModel"
+            >
+              <span class="ai-chat-model-menu-check">+</span>
+              <span class="ai-chat-model-menu-label">{{ t('ai.custom') }}</span>
+            </button>
+          </div>
+        </div>
         <span class="ai-chat-controls-spring" />
         <!-- 流式期间发送=排队下一问（store 单槽），停止随时可点。 -->
         <button
@@ -253,7 +293,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import { useLayoutStore } from '@/store/layout'
@@ -261,7 +301,10 @@ import { usePreferencesStore } from '@/store/preferences'
 import { useAiChatStore, type AiChatSession, type AiChatMessage } from '@/store/aiChat'
 import { useProjectStore } from '@/store/project'
 import AiChatMessageView from './AiChatMessage.vue'
-import type { AiQuotaInfo } from '@shared/types/ai'
+import {
+  AI_MODEL_PRESETS, DEFAULT_AI_PROVIDER, VISIBLE_EXTERNAL_AGENT_IDS,
+  isExternalAgentVisible, type AiQuotaInfo
+} from '@shared/types/ai'
 // 官网页头同款篆书「文」印章（wenlan-site/wen-seal.png，红底象形篆书）。
 import logoUrl from '../../assets/images/wen-seal.png'
 
@@ -304,6 +347,58 @@ const ctxExcerpt = computed<string>(() => {
 })
 
 const modelName = computed<string>(() => preferencesStore.aiProvider?.model || '')
+
+// ---------------------------------------------------------------------------
+// 模型芯片下拉（CodeBuddy composer 同款交互）：就地列出可切换的 model。
+// 只改 model 字段——baseURL / key 属用户自配，换别家模型却沿用旧 key + 旧地址
+// 必然请求失败；任意其它模型仍在设置页手填，并置顶显示避免看不到已生效项。
+const modelPickerEl = ref<HTMLElement | null>(null)
+const modelMenuOpen = ref(false)
+const modelOptions = computed<string[]>(() => {
+  const current = modelName.value
+  const extras = current && !AI_MODEL_PRESETS.includes(current) ? [current] : []
+  return [...extras, ...AI_MODEL_PRESETS]
+})
+
+const toggleModelMenu = (): void => {
+  if (isWenshu.value) {
+    openAiSettings('ai-mode')
+    return
+  }
+  modelMenuOpen.value = !modelMenuOpen.value
+}
+
+const onPickModel = (model: string): void => {
+  modelMenuOpen.value = false
+  if (!model || model === modelName.value) return
+  preferencesStore.SET_SINGLE_PREFERENCE({
+    type: 'aiProvider',
+    value: { ...(preferencesStore.aiProvider ?? DEFAULT_AI_PROVIDER), model }
+  })
+  ElMessage.success(`${t('aiPref.model')}: ${model}`)
+}
+
+const onCustomModel = (): void => {
+  modelMenuOpen.value = false
+  openAiSettings('ai-model')
+}
+
+const onModelMenuOutside = (event: MouseEvent): void => {
+  if (!modelMenuOpen.value) return
+  if (modelPickerEl.value?.contains(event.target as Node)) return
+  modelMenuOpen.value = false
+}
+const onModelMenuKeydown = (event: KeyboardEvent): void => {
+  if (event.key === 'Escape') modelMenuOpen.value = false
+}
+onMounted(() => {
+  document.addEventListener('mousedown', onModelMenuOutside, true)
+  document.addEventListener('keydown', onModelMenuKeydown, true)
+})
+onBeforeUnmount(() => {
+  document.removeEventListener('mousedown', onModelMenuOutside, true)
+  document.removeEventListener('keydown', onModelMenuKeydown, true)
+})
 
 // 文枢纽额度展示（P1）：仅 wenshu 模式显示，进入时拉一次；点击可刷新。
 const isWenshu = computed<boolean>(() => preferencesStore.aiProvider?.mode === 'wenshu')
@@ -446,7 +541,11 @@ watch(() => layoutStore.showAiChat, async visible => {
 
 const onUpgrade = async (): Promise<void> => {
   const dir = projectStore.GET_ROOT_DIRECTORY()
-  const result = await aiChat.upgradeToExternal(dir, preferencesStore.defaultAgentId)
+  // 存量 defaultAgentId 可能指向已隐藏的 agent：回落到第一个可见项。
+  const agentId = isExternalAgentVisible(preferencesStore.defaultAgentId)
+    ? preferencesStore.defaultAgentId
+    : (VISIBLE_EXTERNAL_AGENT_IDS[0] || '')
+  const result = await aiChat.upgradeToExternal(dir, agentId)
   if (!result.ok) {
     ElMessage.warning(result.message || t('ai.launchFailed'))
   }
@@ -880,7 +979,7 @@ const onDragStart = (event: MouseEvent): void => {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  max-width: 60%;
+  max-width: 100%;
   border: 0;
   border-radius: 999px;
   background: var(--itemBgColor);
@@ -903,6 +1002,91 @@ const onDragStart = (event: MouseEvent): void => {
   height: 6px;
   border-radius: 50%;
   background: var(--themeColor, #409eff);
+}
+
+.ai-chat-chip-caret {
+  flex-shrink: 0;
+  margin-left: 1px;
+  font-size: 10px;
+  line-height: 1;
+  opacity: 0.65;
+}
+
+/* 模型选择器：浮层锚在芯片上方（与 `/` 菜单同侧），只占控件行左侧。 */
+.ai-chat-model-picker {
+  position: relative;
+  display: inline-flex;
+  max-width: 60%;
+  min-width: 0;
+}
+
+.ai-chat-model-menu {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 8px);
+  width: max-content;
+  min-width: 190px;
+  max-width: 260px;
+  max-height: 280px;
+  overflow-y: auto;
+  border: 1px solid var(--itemBgColor);
+  border-radius: 10px;
+  background: var(--floatBgColor, var(--sideBarBgColor));
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+  padding: 5px;
+  z-index: 40;
+}
+
+.ai-chat-model-menu-head {
+  padding: 4px 9px 6px;
+  color: var(--editorColor50);
+  font-size: 11px;
+  border-bottom: 1px solid var(--itemBgColor);
+  margin-bottom: 3px;
+}
+
+.ai-chat-model-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--editorColor);
+  font-size: 12px;
+  padding: 6px 9px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ai-chat-model-menu-item:hover {
+  background: var(--itemBgColor);
+}
+
+.ai-chat-model-menu-item--active {
+  color: var(--themeColor, #409eff);
+}
+
+.ai-chat-model-menu-check {
+  flex-shrink: 0;
+  width: 12px;
+  color: var(--themeColor, #409eff);
+  font-size: 11px;
+}
+
+.ai-chat-model-menu-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ai-chat-model-menu-item--custom {
+  margin-top: 3px;
+  border-top: 1px solid var(--itemBgColor);
+  border-radius: 0 0 6px 6px;
+  color: var(--editorColor50);
 }
 
 .ai-chat-stop {

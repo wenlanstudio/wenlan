@@ -43,7 +43,7 @@
         :project-tree="projectTree"
       />
       <toc v-else-if="activeTab === 'toc'" />
-      <teaching-tree v-else-if="activeTab === 'teaching' && authState.loggedIn" />
+      <teaching-tree v-else-if="activeTab === 'teaching' && isEducationAccount" />
     </div>
     <account-bar />
     <div
@@ -126,8 +126,10 @@ const TAB_ICONS: Record<SidebarTab, string> = {
   teaching: 'M8 2.6 1.6 5.8 8 9l6.4-3.2zM4 7.4v3.3c0 .8 1.8 1.6 4 1.6s4-.8 4-1.6V7.4'
 }
 
-// 未登录的实例表面零教学概念（N1）：「教学」tab 只在登录后出现。
-const { state: authState, ready: authReady } = storeToRefs(useAuthStore())
+// 「教学」tab 只给教育账号（tenant≠1 的师生）：常规用户自助注册也在登录态，
+// 但他没有课程/教学数据，看到 tab 只会点进空面板。2026-12-13 修复（原仅判 loggedIn）。
+const authStore = useAuthStore()
+const { state: authState, ready: authReady, isEducationAccount } = storeToRefs(authStore)
 
 /** 浏览器版（桥接提供 window.cloudDocs）：只有「云文档 / 大纲」，没有本地文件树与教学 tab。 */
 const cloudAvailable = typeof window !== 'undefined' && !!window.cloudDocs
@@ -136,8 +138,23 @@ const visibleTabs = computed(() => {
   if (cloudAvailable) {
     return sideBarTabs.filter((entry) => entry.id === 'cloud' || entry.id === 'toc')
   }
-  return sideBarTabs.filter((entry) => entry.id !== 'teaching' || authState.value.loggedIn)
+  return sideBarTabs.filter((entry) => entry.id !== 'teaching' || isEducationAccount.value)
 })
+
+/**
+ * teaching tab 消失（登出或切到常规身份）时，选中态落回「文件」，
+ * 避免 tab 已隐藏却仍停在 teaching 导致内容区空白。恢复完成前不动，
+ * 免得重启时持久化的 teaching 被抢先改掉。
+ */
+watch(
+  () => [authReady.value, isEducationAccount.value, sidebarTab.value] as const,
+  ([ready, eduAccount, tab]) => {
+    if (ready && !eduAccount && tab === 'teaching') {
+      layoutStore.SET_LAYOUT({ sidebarTab: 'files' })
+    }
+  },
+  { immediate: true }
+)
 
 /**
  * 「大纲」永远推到侧栏最右（两种宿主一致）：它是对当前文档的透视，
@@ -150,18 +167,6 @@ const activeTab = computed<SidebarTab>(() => {
   if (!cloudAvailable) return sidebarTab.value
   return sidebarTab.value === 'toc' ? 'toc' : 'cloud'
 })
-
-// 确知未登录（登录态已恢复完）时，把停在「教学」上的选中态落回「文件」。
-// 恢复完成前不动，免得重启时持久化的「教学」被抢先改掉。
-watch(
-  () => [authReady.value, authState.value.loggedIn, sidebarTab.value] as const,
-  ([ready, loggedIn, tab]) => {
-    if (ready && !loggedIn && tab === 'teaching') {
-      layoutStore.SET_LAYOUT({ sidebarTab: 'files' })
-    }
-  },
-  { immediate: true }
-)
 
 const finalSideBarWidth = computed<number>(() => {
   if (!showSideBar.value || props.hidden) return 0

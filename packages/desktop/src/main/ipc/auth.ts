@@ -2,6 +2,7 @@ import { ipcMain } from 'electron'
 import { getAuthManager, openTeachingWindow } from '../auth'
 import type {
   AuthLoginParams,
+  CaptchaVerifyParams,
   AuthRequestOptions,
   AuthResetPasswordParams,
   AuthSmsLoginParams,
@@ -24,11 +25,16 @@ export const registerAuthHandlers = (): void => {
 
   // 文览双身份：短信发码 / 短信登录 / 手机号注册 / 短信找回密码
   ipcMain.handle('auth::send-sms-code', (_event, params: AuthSmsSendParams) => auth().sendSmsCode(params))
+  // 滑块校验（AES 在 main 侧做，renderer 不引入加密依赖）
+  ipcMain.handle('auth::verify-captcha', (_event, params: CaptchaVerifyParams) => auth().verifyCaptcha(params))
   ipcMain.handle('auth::sms-login', (_event, params: AuthSmsLoginParams) => auth().smsLogin(params))
   ipcMain.handle('auth::sms-register', (_event, params: AuthSmsRegisterParams) => auth().smsRegister(params))
   ipcMain.handle('auth::reset-password', (_event, params: AuthResetPasswordParams) => auth().resetPassword(params))
 
   ipcMain.handle('auth::logout', () => auth().logout())
+
+  // 换绑手机号后同步服务端用户资料到 main 的登录态镜像（含 profiles 列表）
+  ipcMain.handle('auth::refresh-profile', () => auth().refreshProfile())
 
   // 初始快照要等启动恢复（init）结束，否则重启后 renderer 先拿到「未登录」。
   ipcMain.handle('auth::get-state', async() => {

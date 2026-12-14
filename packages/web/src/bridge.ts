@@ -114,6 +114,10 @@ interface WebAuthState {
 const loggedOutState = (): WebAuthState => ({ loggedIn: false, tenantId: null, user: null, roles: [] })
 let authState: WebAuthState = loggedOutState()
 const authListeners = new Set<(state: WebAuthState) => void>()
+interface WebTenantInfo {
+  id: number
+  name: string
+}
 const setAuthState = (next: WebAuthState): void => {
   authState = next
   for (const listener of authListeners) listener(next)
@@ -555,11 +559,21 @@ const electron = fallback({
       return () => authListeners.delete(listener)
     },
     request: async () => ({ code: 0, data: undefined }),
-    listTenants: async () => [],
+    // 浏览器版不持有文枢凭证：学校目录由父页面代查（host op），不再返回空数组。
+    listTenants: async (): Promise<WebTenantInfo[]> => {
+      if (!isEmbedded()) return []
+      try {
+        return await hostRequest<WebTenantInfo[]>('list-tenants')
+      } catch {
+        return []
+      }
+    },
     login: async () => ({ code: 1 }),
     // 短信登录/注册/找回在网页版由文枢网页承载，文览 iframe 不直接调用。
     // fallback 代理已补同形空实现，这里显式给出，返回「不可用」而不是 undefined。
     sendSmsCode: async () => ({ ok: false, error: '请在文枢网页完成登录' }),
+    // 滑块校验同属登录流程，由文枢网页承载；给明确的不可用结果而非 undefined。
+    verifyCaptcha: async () => ({ ok: false, error: '请在文枢网页完成登录' }),
     smsLogin: async () => ({ ok: false, error: '请在文枢网页完成登录' }),
     smsRegister: async () => ({ ok: false, error: '请在文枢网页完成注册' }),
     resetPassword: async () => ({ ok: false, error: '请在文枢网页找回密码' }),

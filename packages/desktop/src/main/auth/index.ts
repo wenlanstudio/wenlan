@@ -11,6 +11,7 @@
  * 401 时自动用 refresh_token 换新并重试一次，多窗口共享同一登录态（单例）。
  */
 import { app, BrowserWindow, safeStorage } from 'electron'
+import crypto from 'crypto'
 import fs from 'fs'
 import path from 'path'
 import log from 'electron-log'
@@ -18,6 +19,8 @@ import type {
   AuthActionAck,
   AuthActionResult,
   AuthIdentity,
+  CaptchaVerifyParams,
+  CaptchaVerifyResult,
   AuthLoginParams,
   AuthPersisted,
   AuthRequestOptions,
@@ -49,6 +52,8 @@ const AUTH_FILE = 'auth.json'
 /** 双身份：多身份持久化文件。auth.json 仍是「当前身份」镜像，本文件是身份列表真源。 */
 const PROFILES_FILE = 'auth-profiles.json'
 const AUTH_API_PREFIX = '/admin-api'
+/** 终态租户布局：1=超管，2=常规用户，id>=3 才是学校。 */
+const SCHOOL_TENANT_ID_MIN = 3
 
 /** 登录 / 刷新 / 权限接口里 user 的最小面（yudao AuthPermissionInfoRespVO.UserVO） */
 interface PermissionUser {
@@ -69,6 +74,28 @@ interface RawRequestExtra {
   params?: Record<string, string | number>
   anonymous?: boolean
   tenantId?: number
+  /** AJ-Captcha 等非 CommonResult 接口：返回整个 payload，按 repCode 判成败。 */
+  rawPayload?: boolean
+}
+
+/**
+ * AJ-Captcha 的 ResponseModel{repCode,repMsg,repData,success} 与文枢
+ * CommonResult{code,data,msg} 协议不同：前者没有 data 包装。识别到 repCode
+ * 时按 AJ-Captcha 口径判定，success 字段作兜底。
+ */
+function captchaFailed(payload: Record<string, unknown>): string | null {
+  const repCode = payload.repCode
+  if (typeof repCode === 'string') {
+    return repCode === '0000' ? null : ((payload.repMsg as string) || '滑块验证码校验失败')
+  }
+  if (typeof repCode === 'number') {
+    return repCode === 0 ? null : ((payload.repMsg as string) || '滑块验证码校验失败')
+  }
+  if (typeof payload.success === 'boolean') {
+    return payload.success ? null : ((payload.repMsg as string) || '滑块验证码校验失败')
+  }
+  // 既没有 repCode 也没有 success：视为协议异常，交给调用方走 error 兜底
+  return null
 }
 
 class AuthManager {
@@ -181,9 +208,9 @@ class AuthManager {
     return `${tenantId}:${userId ?? 0}`
   }
 
-  /** tenant=1 视为常规身份；教育身份由学校 tenant 决定。UI 展示用，不改权限。 */
+  /** tenant=2 视为常规身份（2026-12-13 终态：1=超管, 2=常规, 3=学校师生）。UI 展示用，不改权限。 */
   private inferKind(tenantId: number): 'regular' | 'education' {
-    return tenantId === 1 ? 'regular' : 'education'
+    return tenantId === 2 ? 'regular' : 'education'
   }
 
   private applyProfile(profile: AuthProfile): void {
@@ -308,6 +335,10 @@ class AuthManager {
     return this.baseUrl
   }
 
+  /**
+   * 拉服务端最新用户资料与角色：角色只用于 UI 裁剪，用户资料用于换绑手机号后
+   * 同步头像栏的账号名/昵称（常规用户账号即手机号，服务端会一并改 username）。
+   */
   private async refreshRoles(): Promise<void> {
     try {
       const resp = await this.rawRequest(
@@ -317,17 +348,39 @@ class AuthManager {
         {}
       )
       if (!resp.ok) return
-      const info = resp.data as { roles?: string[] } | null
-      const next = Array.isArray(info?.roles) ? info.roles : []
-      const changed = next.length !== this.roles.length || next.some((r, i) => r !== this.roles[i])
-      this.roles = next
+      const info = resp.data as { user?: PermissionUser; roles?: string[] } | null
+      const nextRoles = Array.isArray(info?.roles) ? info.roles : []
+      const u = info?.user
+      const nextUser = u ? {
+        id: u.id,
+        username: u.username,
+        nickname: u.nickname || u.username,
+        avatar: u.avatar
+      } : this.user
+      const userChanged = !!nextUser && (
+        nextUser.username !== this.user?.username
+        || nextUser.nickname !== this.user?.nickname
+        || nextUser.avatar !== this.user?.avatar
+      )
+      const changed = userChanged
+        || nextRoles.length !== this.roles.length
+        || nextRoles.some((r, i) => r !== this.roles[i])
+      this.roles = nextRoles
+      if (nextUser) this.user = nextUser
       if (changed) {
         await this.persist()
       }
       this.broadcast()
     } catch {
-      // 刷新失败保留本地缓存：角色只用于 UI 裁剪，不阻塞登录态。
+      // 刷新失败保留本地缓存：角色与用户资料只用于 UI，不阻塞登录态。
     }
+  }
+
+  /** renderer 改完账号资料后主动刷新（换绑手机号等），同步 auth.json 与 profiles 镜像。 */
+  async refreshProfile(): Promise<AuthActionResult> {
+    await this.init()
+    await this.refreshRoles()
+    return { ok: true, state: this.getState() }
   }
 
   async login(params: AuthLoginParams): Promise<AuthActionResult> {
@@ -340,15 +393,47 @@ class AuthManager {
     if (!resp.ok) {
       return { ok: false, error: resp.error ?? '登录失败' }
     }
-    return await this.acceptLogin(resp.data as LoginData, params.tenantId)
+    return await this.acceptLogin(resp.data as LoginData, params.tenantId, params.username)
   }
 
-  /** 发送短信验证码（scene 21 登录 / 22 注册 / 23 找回）。匿名请求，tenant 决定校验范围。 */
+  /**
+   * 滑块校验：main 侧用 Node crypto 做 AES-ECB/Pkcs7（等价前端 crypto-js），
+   * 避免 renderer 引入加密依赖。产出 captchaVerification 交给业务发码接口。
+   *
+   * AJ-Captcha 协议：pointJson = AES(JSON{x,y}, secretKey)；
+   * check 通过后 captchaVerification = AES(token + '---' + pointJson 原文, secretKey)。
+   */
+  async verifyCaptcha(params: CaptchaVerifyParams): Promise<CaptchaVerifyResult> {
+    await this.init()
+    const pointRaw = JSON.stringify({ x: params.x, y: 5 })
+    const encrypt = (text: string): string => {
+      if (!params.secretKey) return text
+      const cipher = crypto.createCipheriv('aes-128-ecb', Buffer.from(params.secretKey, 'utf8'), null)
+      return Buffer.concat([cipher.update(text, 'utf8'), cipher.final()]).toString('base64')
+    }
+    const pointJson = encrypt(pointRaw)
+    // check 接口同样返回 AJ-Captcha ResponseModel（无 data 包装），必须 rawPayload，
+    // 否则 payload.data 为 undefined，repCode 永远读不到，校验会被误判为失败。
+    const resp = await this.rawRequest('/system/captcha/check', 'POST', {
+      captchaType: params.captchaType,
+      pointJson,
+      token: params.token
+    }, { anonymous: true, rawPayload: true })
+    if (!resp.ok) {
+      return { ok: false, error: (resp.data as { repMsg?: string })?.repMsg ?? resp.error ?? '滑块校验失败' }
+    }
+    // 与 admin VerifySlide.vue 一致：captchaVerification = AES(token + '---' + point 明文, secretKey)。
+    // pointRaw 与上面的 pointJson 明文同源，不能改用密文 pointJson。
+    return { ok: true, captchaVerification: encrypt(`${params.token}---${pointRaw}`) }
+  }
+
+  /** 发送短信验证码（scene 21 登录 / 22 注册 / 23 找回 / 24 换绑旧号 / 25 换绑新号）。 */
   async sendSmsCode(params: AuthSmsSendParams): Promise<AuthActionAck> {
     await this.init()
     const resp = await this.rawRequest('/system/auth/send-sms-code', 'POST', {
       mobile: params.mobile,
-      scene: params.scene
+      scene: params.scene,
+      captchaVerification: params.captchaVerification
     }, { tenantId: params.tenantId, anonymous: true })
     return resp.ok ? { ok: true } : { ok: false, error: resp.error ?? '验证码发送失败' }
   }
@@ -363,7 +448,7 @@ class AuthManager {
     if (!resp.ok) {
       return { ok: false, error: resp.error ?? '登录失败' }
     }
-    return await this.acceptLogin(resp.data as LoginData, params.tenantId)
+    return await this.acceptLogin(resp.data as LoginData, params.tenantId, params.mobile)
   }
 
   /** 手机号注册（常规用户 tenant=1）：注册后直接登录。 */
@@ -377,7 +462,7 @@ class AuthManager {
     if (!resp.ok) {
       return { ok: false, error: resp.error ?? '注册失败' }
     }
-    return await this.acceptLogin(resp.data as LoginData, params.tenantId)
+    return await this.acceptLogin(resp.data as LoginData, params.tenantId, params.mobile)
   }
 
   /** 短信找回密码：校验验证码后重置密码，成功即可用新密码登录。 */
@@ -391,8 +476,11 @@ class AuthManager {
     return resp.ok ? { ok: true } : { ok: false, error: resp.error ?? '重置失败' }
   }
 
-  /** 拿到令牌后的统一收尾：写入凭据、拉用户资料、持久化、广播登录态。 */
-  private async acceptLogin(data: LoginData, tenantId: number): Promise<AuthActionResult> {
+  /**
+   * 拿到令牌后的统一收尾：写入凭据、拉用户资料、持久化、广播登录态。
+   * hint = 登录输入（账号/手机号）：权限接口临时不可用时兜底展示，避免头像变问号。
+   */
+  private async acceptLogin(data: LoginData, tenantId: number, hint: string): Promise<AuthActionResult> {
     this.accessToken = data.accessToken
     this.refreshToken = data.refreshToken
     this.expiresAt = data.expiresTime
@@ -413,6 +501,13 @@ class AuthManager {
         }
       }
       this.roles = Array.isArray(info?.roles) ? info.roles : []
+    }
+    // 权限接口失败/未返回 user 时，用登录响应的 userId + 输入账号构造最小快照。
+    // 只补展示面（头像/身份名），不伪造 roles；后端恢复后 refreshRoles 会覆盖回真实资料。
+    if (!this.user) {
+      const fallback = hint.trim() || '用户'
+      this.user = { id: data.userId, username: fallback, nickname: fallback, avatar: '' }
+      log.warn('[auth] get-permission-info 无 user，登录账号兜底 userId=%s tenant=%s', data.userId, tenantId)
     }
     this.kind = this.inferKind(tenantId)
     await this.persist()
@@ -461,20 +556,35 @@ class AuthManager {
   }
 
   async listTenants(): Promise<TenantInfo[]> {
-    const resp = await this.rawRequest('/system/tenant/simple-list', 'GET', undefined, {
+    // D13 学校目录：只返 id>=3 启用未过期学校（simple-list 会混入超管/常规/过期租户）
+    const schoolResp = await this.rawRequest('/system/tenant/school-list', 'GET', undefined, {
       anonymous: true
     })
-    if (!resp.ok) {
-      return []
+    if (schoolResp.ok) {
+      return (schoolResp.data as TenantInfo[]) ?? []
     }
-    return (resp.data as TenantInfo[]) ?? []
+    // 线上后端尚未发布 school-list 时兼容旧接口：simple-list 已启用且为 @PermitAll，
+    // 本地按终态布局过滤掉 tenant=1/2，避免把超管/常规用户当学校。
+    if (schoolResp.status === 401 || schoolResp.status === 404) {
+      const fallback = await this.rawRequest('/system/tenant/simple-list', 'GET', undefined, {
+        anonymous: true
+      })
+      if (!fallback.ok) return []
+      const all = (fallback.data as TenantInfo[]) ?? []
+      return all.filter(item => item && Number(item.id) >= SCHOOL_TENANT_ID_MIN)
+    }
+    return []
   }
 
   /** renderer 请求代理：带 token 发请求，401 自动刷新重试一次。 */
   async request<T = unknown>(opts: AuthRequestOptions): Promise<AuthRequestResult<T>> {
     await this.init()
     const method = opts.method ?? 'GET'
-    const extra: RawRequestExtra = { params: opts.params, anonymous: opts.anonymous }
+    const extra: RawRequestExtra = {
+      params: opts.params,
+      anonymous: opts.anonymous,
+      rawPayload: opts.rawPayload
+    }
     const result = await this.rawRequest(opts.url, method, opts.data, extra)
     if (result.status === 401 && !opts.anonymous && this.refreshToken) {
       if (await this.tryRefresh()) {
@@ -563,6 +673,21 @@ class AuthManager {
         payload = {}
       }
       const status = res.status
+      // AJ-Captcha 等非 CommonResult 接口：不按 payload.data 解包，直接回传整个 JSON。
+      // /system/captcha/get 返回 {repCode,repData,success}，没有 data 字段，
+      // 旧逻辑取 payload.data 得到 undefined，渲染层因此报「验证码加载失败」。
+      if (extra.rawPayload) {
+        const captchaError = captchaFailed(payload)
+        if (!res.ok || captchaError) {
+          return {
+            ok: false,
+            status,
+            data: payload,
+            error: captchaError || (payload.msg as string) || `HTTP ${status}`
+          }
+        }
+        return { ok: true, status, data: payload }
+      }
       if (!res.ok) {
         return { ok: false, status, data: payload.data, error: (payload.msg as string) || `HTTP ${status}` }
       }
@@ -630,13 +755,19 @@ export function onAuthStateChange(listener: (state: AuthState) => void): () => v
 }
 
 /**
- * 教育用户 = 已登录文枢且不是学生角色（与 renderer 的 canTeach 同口径）。
- * 角色已落盘，断网启动也能从缓存判定；只用于本地 UI 门控，不进判分链。
+ * 教育用户（教师侧）= 已登录、非常规租户（tenant≠2）、非学生、且有显式教师角色。
+ * 显式角色（D14）：wenshu-teacher（认证教师）或 super_admin（历史 teacher2/超管）。
+ * 与 renderer 的 isEducationUser 同口径。租户终态 2026-12-13：1=超管, 2=常规用户, 3=学校师生。
+ * 角色与 tenant 都已落盘，断网启动可从缓存判定；只用于本地 UI 门控，不进判分链。
  */
 export function isEducationUser(): boolean {
   const state = instance?.getState()
-  if (!state?.loggedIn) return false
-  return !state.roles.some(role => role.toLowerCase().includes('student'))
+  if (!state?.loggedIn || state.tenantId == null || state.tenantId === 2) return false
+  if (state.roles.some(role => role.toLowerCase().includes('student'))) return false
+  return state.roles.some(role => {
+    const r = role.toLowerCase()
+    return r === 'wenshu-teacher' || r === 'super_admin'
+  })
 }
 
 // 教学启动壳的回调由 App 注入（IPC handler 注册早于 App 构造）。B 方案
