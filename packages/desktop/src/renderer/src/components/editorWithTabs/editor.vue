@@ -125,6 +125,7 @@ import { useTeachingStore } from '@/store/teaching'
 import { getMuyaLocale } from '@/util/muyaLocale'
 import { parseDocMeta } from '@/util/docMeta'
 import { DEFAULT_PLANTUML_SERVER } from '@shared/types/preferences'
+import { isExternalAgentVisible } from '@shared/types/ai'
 import { buildMuyaViewOptions, resolveCodeFont, resolveEditorFont } from '@/util/muyaViewOptions'
 import { exportStyledHTML, type HeaderFooterPart } from '@/util/exportHtml'
 import { applyCursor, isIndexCursor, serializeCursor } from '@/util/cursor'
@@ -363,10 +364,12 @@ const updateAiBubble = () => {
     aiAgentsDetecting = true
     window.electron.ai.detectAgents().then(detections => {
       const configured = preferencesStore.externalAgents
-      aiBubbleAgents.value = detections.map(d => ({
-        ...d,
-        label: configured.find(a => a.id === d.id)?.label || d.id
-      }))
+      aiBubbleAgents.value = detections
+        .filter(d => isExternalAgentVisible(d.id))
+        .map(d => ({
+          ...d,
+          label: configured.find(a => a.id === d.id)?.label || d.id
+        }))
       applyDefaultAgent()
     }).catch(() => { /* 探测失败不阻断浮层显示 */ }).finally(() => {
       aiAgentsDetecting = false
@@ -2156,6 +2159,39 @@ const handleLanguageChanged = (newLocale?: unknown) => {
 }
 const resizeObserverForEditor = new ResizeObserver(handleResetPaddingBottom)
 
+/** WenLan 代码块复制按钮：core 的 a.mu-code-copy 点击走 execCommand('copy')，
+ *  无对外回调，复制成功后 UI 毫无反馈。这里在 document 捕获阶段抢先拦下，
+ *  自己从代码块 DOM 取纯文本写剪贴板，再给按钮加 .wenlan-copied 就地变勾
+ *  （CSS 在 wenlan.theme.css，1.2s 后自动移除）。仅在 WenLan 主题下接管，
+ *  其他主题一律放行 core 原生行为，保持原封不动。
+ *  监听挂 document 而非 editorRef：视图重建会换掉编辑器 DOM。 */
+const WENLAN_COPIED_CLASS = 'wenlan-copied'
+const WENLAN_COPIED_MS = 1200
+const wenlanCopyTimers = new WeakMap<HTMLElement, number>()
+
+const handleWenlanCodeCopy = (event: MouseEvent): void => {
+  if (theme.value !== 'wenlan') return
+  const target = event.target as HTMLElement | null
+  const button = target?.closest?.('a.mu-code-copy') as HTMLElement | null
+  if (!button) return
+  // pre.mu-code-block > code.mu-code > span.mu-codeblock-content
+  const block = button.closest('pre.mu-code-block, pre.mu-frontmatter')
+  const content = block?.querySelector('.mu-codeblock-content')
+  if (!content) return
+  event.preventDefault()
+  event.stopPropagation() // 拦掉 core 绑在按钮上的 click handler
+  void window.electron.clipboard.writeText(content.textContent ?? '')
+  // 就地变勾：同一按钮重复点击时重置计时器，避免提前复原
+  button.classList.add(WENLAN_COPIED_CLASS)
+  const prev = wenlanCopyTimers.get(button)
+  if (prev) window.clearTimeout(prev)
+  const timer = window.setTimeout(() => {
+    button.classList.remove(WENLAN_COPIED_CLASS)
+    wenlanCopyTimers.delete(button)
+  }, WENLAN_COPIED_MS)
+  wenlanCopyTimers.set(button, timer)
+}
+
 /** 围栏 ▶ 只发一个 DOM 事件；行号换算 / 展开面板由 execPanel 接手（issue #4）。
  *  空围栏也要把事件送出去：execPanel 至少会展开面板给出提示，静默 return
  *  会让用户以为按钮是坏的。 */
@@ -2391,6 +2427,8 @@ onMounted(() => {
   // 监听器留在已脱离文档的旧 .editor-component 上，点 ▶ 完全没反应）。
   // 事件本身 bubbles+composed，归属由 handleCodeRunRequest 校验。
   document.addEventListener(CODE_RUN_EVENT, handleCodeRunRequest)
+  // WenLan 复制按钮：捕获阶段抢在 core 的 click handler 之前（第三参 true）
+  document.addEventListener('click', handleWenlanCodeCopy, true)
 
   // Listen for language changes and update the engine locale.
   bus.on('language-changed', handleLanguageChanged)
@@ -2725,6 +2763,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   document.removeEventListener(CODE_RUN_EVENT, handleCodeRunRequest)
+  document.removeEventListener('click', handleWenlanCodeCopy, true)
   // 切到 code/source 或占位视图时本组件经 `v-if` 销毁，下面的 destroy() 会连
   // muya 实例与 undo 栈一起丢掉（page ↔ columns 已共用同一实例，不再销毁）。
   // json-change handler 每次都

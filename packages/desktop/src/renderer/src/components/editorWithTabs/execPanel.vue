@@ -459,7 +459,7 @@ import { useExecPanelStore, PANEL_MIN_HEIGHT, PANEL_DEFAULT_HEIGHT } from '@/sto
 import { usePreferencesStore } from '@/store/preferences'
 import { useProjectStore } from '@/store/project'
 import { useTeachingStore } from '@/store/teaching'
-import type { AiExecContext } from '@shared/types/ai'
+import { isExternalAgentVisible, type AiExecContext } from '@shared/types/ai'
 import type {
   Md2rBlockInfo,
   Md2rEchartsPayload,
@@ -1291,10 +1291,12 @@ const updateExecAiBubble = (): void => {
   if (!aiBubbleAgents.value.length && !aiAgentsDetecting) {
     aiAgentsDetecting = true
     window.electron.ai.detectAgents().then(detections => {
-      aiBubbleAgents.value = detections.map(d => ({
-        ...d,
-        label: preferencesStore.externalAgents.find(a => a.id === d.id)?.label || d.id
-      }))
+      aiBubbleAgents.value = detections
+        .filter(d => isExternalAgentVisible(d.id))
+        .map(d => ({
+          ...d,
+          label: preferencesStore.externalAgents.find(a => a.id === d.id)?.label || d.id
+        }))
       applyAiDefaultAgent()
     }).catch(() => { /* 探测失败不阻断浮层显示 */ }).finally(() => {
       aiAgentsDetecting = false

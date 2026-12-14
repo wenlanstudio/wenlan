@@ -9,6 +9,7 @@ import { useTeachingStore } from '@/store/teaching'
 import { useAuthStore } from '@/store/auth'
 import { useEditorStore } from '@/store/editor'
 import { useProjectStore } from '@/store/project'
+import { isExternalAgentVisible } from '@shared/types/ai'
 
 export { default as FileEncodingCommand } from './fileEncoding'
 export { default as LineEndingCommand } from './lineEnding'
@@ -596,6 +597,11 @@ const commands: CommandDescriptor[] = [
         value: 'light'
       },
       {
+        id: 'window.change-theme-wenlan',
+        description: 'WenLan',
+        value: 'wenlan'
+      },
+      {
         id: 'window.change-theme-dark',
         description: 'Dark',
         value: 'dark'
@@ -891,7 +897,7 @@ const commands: CommandDescriptor[] = [
     id: 'ai.openExternal',
     async run() {
       const detections = await window.electron.ai.detectAgents()
-      const available = detections.filter(d => d.available)
+      const available = detections.filter(d => d.available && isExternalAgentVisible(d.id))
       ;(this as unknown as { subcommands: CommandSubcommand[] }).subcommands = available.map(d => ({
         id: `ai.openExternal.${d.id}`,
         description: d.id,
@@ -1047,6 +1053,8 @@ export const getCommandsWithDescriptions = async(): Promise<CommandDescriptor[]>
           const { value } = subcommand
           if (value === 'light') {
             subcommand.description = t('menu.theme.cadmiumLight')
+          } else if (value === 'wenlan') {
+            subcommand.description = t('menu.theme.wenlan')
           } else if (value === 'dark') {
             subcommand.description = t('menu.theme.dark')
           } else if (value === 'graphite') {

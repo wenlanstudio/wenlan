@@ -122,7 +122,7 @@
       </template>
       <template #children>
         <cur-select
-          :value="preferences.defaultAgentId"
+          :value="effectiveDefaultAgentId"
           :options="agentOptions"
           :notes="fallbackNote"
           :on-change="onDefaultChange"
@@ -145,7 +145,7 @@
       </template>
     </compound>
 
-    <compound :notes="t('aiPref.listHint')">
+    <compound :notes="agentListNotes">
       <template #head>
         <h6 class="title">
           {{ t('aiPref.list') }}
@@ -153,7 +153,7 @@
       </template>
       <template #children>
         <div
-          v-for="(agent, index) in preferences.externalAgents"
+          v-for="agent in visibleAgents"
           :key="agent.id"
           class="pref-ai-card"
         >
@@ -173,7 +173,7 @@
             </div>
             <div class="pref-ai-inline">
               <el-input
-                :model-value="agent.command"
+                :model-value="agent.command || detectionCommand(agent.id)"
                 class="input"
                 @change="(value: string) => onCommandChange(agent, value)"
               />
@@ -197,14 +197,17 @@
             <el-button
               link
               type="danger"
-              @click="removeAgent(index)"
+              @click="removeAgent(agent.id)"
             >
               {{ t('aiPref.remove') }}
             </el-button>
           </div>
         </div>
         <div class="pref-ai-actions">
-          <el-button @click="addAgent">
+          <el-button
+            v-if="canAddAgent"
+            @click="addAgent"
+          >
             {{ t('aiPref.add') }}
           </el-button>
           <el-button @click="resetAgents">
@@ -213,10 +216,6 @@
         </div>
       </template>
     </compound>
-
-    <p class="notes">
-      {{ t('aiPref.dshHint') }}
-    </p>
   </div>
 </template>
 
@@ -229,7 +228,11 @@ import Bool from '../common/bool/index.vue'
 import CurSelect from '../common/select/index.vue'
 import TextBox from '../common/textBox/index.vue'
 import { usePreferencesStore } from '@/store/preferences'
-import { DEFAULT_AGENTS, DEFAULT_AI_PROVIDER, type AiQuotaInfo, type ExternalAgent, type ExternalAgentDetection } from '@shared/types/ai'
+import {
+  DEFAULT_AGENTS, DEFAULT_AI_PROVIDER, VISIBLE_EXTERNAL_AGENT_IDS,
+  isExternalAgentVisible,
+  type AiQuotaInfo, type ExternalAgent, type ExternalAgentDetection
+} from '@shared/types/ai'
 
 const { t } = useI18n()
 const preferences = usePreferencesStore()
@@ -323,18 +326,43 @@ const detectionOf = (id: string): ExternalAgentDetection | undefined =>
 const isAvailable = (id: string): boolean =>
   Boolean(detectionOf(id)?.available)
 
+/** 探测到的可执行路径：仅作展示，agent.command 留空仍表示自动探测。 */
+const detectionCommand = (id: string): string =>
+  detectionOf(id)?.command || ''
+
+/**
+ * 「Agent 列表」分组说明：限制提示 + 手填说明。
+ * {dir} 传给 vue-i18n 作字面量，否则会被当插值变量吞掉（界面只剩「= 工作目录」）。
+ */
+const agentListNotes = computed(() =>
+  `${t('aiPref.dshHint')} ${t('aiPref.listHint', { dir: '{dir}' })}`
+)
+
+/** 只暴露白名单 agent；其余配置与探测结果原样保留，随时可恢复。 */
+const visibleAgents = computed(() =>
+  preferences.externalAgents.filter(a => isExternalAgentVisible(a.id))
+)
+/** 白名单放开多个 agent 时才需要「添加」按钮；当前只留一个，添加出来也看不到。 */
+const canAddAgent = computed(() => VISIBLE_EXTERNAL_AGENT_IDS.length > 1)
+/** 存量 defaultAgentId 可能指向被隐藏的 agent：展示时回落到可见项，不改偏好值。 */
+const effectiveDefaultAgentId = computed(() =>
+  visibleAgents.value.some(a => a.id === preferences.defaultAgentId)
+    ? preferences.defaultAgentId
+    : (visibleAgents.value[0]?.id ?? '')
+)
+
 const fallbackId = computed<string>(() => {
-  const current = preferences.externalAgents.find(
-    a => a.id === preferences.defaultAgentId && a.enabled && isAvailable(a.id)
+  const current = visibleAgents.value.find(
+    a => a.id === effectiveDefaultAgentId.value && a.enabled && isAvailable(a.id)
   )
   if (current) return ''
-  const first = preferences.externalAgents.find(a => a.enabled && isAvailable(a.id))
+  const first = visibleAgents.value.find(a => a.enabled && isAvailable(a.id))
   return first?.id || ''
 })
 
 /** 探测不到的 agent 在选项里直接标出来，省得选完才发现用不了。 */
 const agentOptions = computed(() =>
-  preferences.externalAgents.map(agent => ({
+  visibleAgents.value.map(agent => ({
     label: isAvailable(agent.id)
       ? (agent.label || agent.id)
       : `${agent.label || agent.id} · ${t('aiPref.source.none')}`,
@@ -411,7 +439,9 @@ const addAgent = (): void => {
   persistAgents()
 }
 
-const removeAgent = (index: number): void => {
+const removeAgent = (id: string): void => {
+  const index = preferences.externalAgents.findIndex(a => a.id === id)
+  if (index < 0) return
   preferences.externalAgents.splice(index, 1)
   persistAgents()
 }

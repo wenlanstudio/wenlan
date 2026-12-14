@@ -23,6 +23,19 @@ export const DEFAULT_AGENTS: ExternalAgent[] = [
   { id: 'codebuddy', label: 'CodeBuddy CN', command: '', args: ['{dir}'], enabled: true }
 ]
 
+/**
+ * UI 层对外暴露的外部 agent 白名单。
+ *
+ * 文览当前真正接通的只有 ZCode；其余 agent 的配置与探测逻辑保留不动，
+ * 仅在设置页、AI 选区浮窗、命令面板等入口隐藏。将来要放开某个 agent，
+ * 把它加回本数组即可，无需迁移偏好数据。
+ */
+export const VISIBLE_EXTERNAL_AGENT_IDS: string[] = ['zcode']
+
+/** 该 id 是否允许在 UI 入口暴露。 */
+export const isExternalAgentVisible = (id: string): boolean =>
+  VISIBLE_EXTERNAL_AGENT_IDS.includes(id)
+
 export interface ExternalAgentDetection {
   id: string
   command: string
@@ -117,6 +130,21 @@ export const DEFAULT_AI_PROVIDER: AiProviderConfig = {
   model: 'deepseek-flash',
   mode: 'byok'
 }
+
+/**
+ * 站内问答模型芯片的一键切换候选（BYOK 轨）。
+ *
+ * 只列「同一 OpenAI-compatible provider 下可直接换 model 字段」的项：
+ * baseURL 与 apiKey 属于用户自配（也可能来自环境变量），换模型时绝不擅自
+ * 改动，否则会出现「换了别家模型却还拿旧 key 打旧地址」的必失败请求。
+ * 任意其它模型仍在 设置 → AI → 模型名 里手工填写；若当前 model 不在下表，
+ * 芯片会把它置顶显示，避免列表里看不到已生效的选中项。
+ */
+export const AI_MODEL_PRESETS: string[] = [
+  'deepseek-chat',
+  'deepseek-reasoner',
+  'deepseek-flash'
+]
 
 /** 文枢供给的额度信息（个人 + 学校池；公共散客 tenant 为 null）。 */
 export interface AiQuotaInfo {
