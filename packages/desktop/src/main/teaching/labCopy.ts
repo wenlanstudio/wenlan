@@ -40,6 +40,8 @@ export interface LabCopyPutResult {
   docPath: string
   /** true = 命中同 releaseId 旧副本，本地文件原样保留（学生回填成果不丢）。 */
   kept: boolean
+  /** true = 本地已有旧副本、将被覆盖，但调用方尚未允许覆盖——本次未写入。 */
+  conflict: boolean
 }
 
 const sidecarPathOf = (docDir: string): string => path.join(docDir, SIDECAR_NAME)
@@ -90,7 +92,15 @@ export const isWritableDocPath = (
 /** 落盘或保留副本（渲染端只给清洗前的 courseKey/文件名，路径在此拼装）。 */
 export const putLabCopy = (
   root: string,
-  opts: { courseKey: string; fileName: string; content: string; releaseId: number; force?: boolean }
+  opts: {
+    courseKey: string
+    fileName: string
+    content: string
+    releaseId: number
+    force?: boolean
+    /** 资料类重下用：本地已有旧副本且将覆盖时，先返回 conflict 不写入，交渲染端提示确认。 */
+    confirmOverwrite?: boolean
+  }
 ): LabCopyPutResult => {
   const courseKey = sanitizeSegment(opts.courseKey)
   const fileName = sanitizeSegment(opts.fileName)
@@ -105,12 +115,18 @@ export const putLabCopy = (
   const docPath = path.join(docDir, fileName)
   const sidecar = readSidecar(docDir)
   const kept = !opts.force && shouldKeepCopy(sidecar, fileName, opts.releaseId, fs.existsSync(docPath))
+  const willOverwrite = !kept && fs.existsSync(docPath)
+  // 仅资料类（confirmOverwrite=true）走覆盖确认：换版本将覆盖时先返回 conflict，不写盘。
+  // 实验类不传此参数，保持「换 releaseId 整篇重写」的卷面权威语义不变。
+  if (willOverwrite && opts.confirmOverwrite) {
+    return { docPath, kept: false, conflict: true }
+  }
   if (!kept) {
     fs.writeFileSync(docPath, opts.content, 'utf8')
     sidecar[fileName] = { releaseId: opts.releaseId, savedAt: new Date().toISOString() }
     writeSidecar(docDir, sidecar)
   }
-  return { docPath, kept }
+  return { docPath, kept, conflict: false }
 }
 
 /** 回填/作答写回：只放行 sidecar 认识的、projectsRoot 内 doc/ 下的 .md。 */

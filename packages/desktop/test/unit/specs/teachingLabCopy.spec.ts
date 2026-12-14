@@ -144,6 +144,31 @@ describe('writeLabDoc / isWritableDocPath', () => {
     expect(put.docPath).toContain('abc')
     rmSync(put.docPath, { force: true })
   })
+
+  it('资料类重下确认：confirmOverwrite 遇覆盖先报 conflict 不写盘，force 后才重写', () => {
+    putLabCopy(root, { courseKey: 'BD101', fileName: '讲义.md', content: '本地版', releaseId: 7 })
+    // 换版本重下、要求确认：返回 conflict，本地内容不动
+    const probe = putLabCopy(root, {
+      courseKey: 'BD101', fileName: '讲义.md', content: '服务端新版', releaseId: 8,
+      confirmOverwrite: true
+    })
+    expect(probe.conflict).toBe(true)
+    expect(readFileSync(docFile('讲义.md'), 'utf8')).toBe('本地版')
+    // 用户取消场景：同一 releaseId 重开仍保留本地（kept）
+    const kept = putLabCopy(root, {
+      courseKey: 'BD101', fileName: '讲义.md', content: '服务端新版', releaseId: 7,
+      confirmOverwrite: true
+    })
+    expect(kept.kept).toBe(true)
+    expect(kept.conflict).toBe(false)
+    expect(readFileSync(docFile('讲义.md'), 'utf8')).toBe('本地版')
+    // 用户确认覆盖：force 重写
+    const forced = putLabCopy(root, {
+      courseKey: 'BD101', fileName: '讲义.md', content: '服务端新版', releaseId: 8, force: true
+    })
+    expect(forced.conflict).toBe(false)
+    expect(readFileSync(docFile('讲义.md'), 'utf8')).toBe('服务端新版')
+  })
 })
 
 const mkdir = (dir: string): void => {

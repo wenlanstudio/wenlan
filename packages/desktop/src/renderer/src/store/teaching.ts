@@ -1042,14 +1042,29 @@ export const useTeachingStore = defineStore('teaching', () => {
     }
     const courseKey = (release.courseCode || release.courseName || 'course').trim() || 'course'
     const fileName = `${(release.materialName || '讲义').trim()}.md`
-    let put: { docPath: string; kept: boolean }
+    let put: { docPath: string; kept: boolean; conflict: boolean }
     try {
       put = await window.teachingWorkspace.labCopyPut({
         courseKey,
         fileName,
         content: data.md,
-        releaseId: release.releaseId
+        releaseId: release.releaseId,
+        // 资料类重下：本地已有旧副本且将覆盖时，先返回 conflict，交用户确认。
+        confirmOverwrite: true
       })
+      if (put.conflict && !window.confirm(t('teachingLab.overwriteConfirm'))) {
+        // 用户取消：保留本地副本，但仍打开已有文件（不覆盖）。
+        put = { docPath: put.docPath, kept: true, conflict: false }
+      } else if (put.conflict) {
+        // 用户确认覆盖：带 force 重写。
+        put = await window.teachingWorkspace.labCopyPut({
+          courseKey,
+          fileName,
+          content: data.md,
+          releaseId: release.releaseId,
+          force: true
+        })
+      }
     } catch (err) {
       return err instanceof Error ? err.message : String(err)
     }

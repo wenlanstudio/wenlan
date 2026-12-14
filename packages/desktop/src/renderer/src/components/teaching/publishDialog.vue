@@ -44,14 +44,7 @@
       </div>
 
       <div
-        v-if="form.mode === 'new'"
-        class="form-row"
-      >
-        <span class="form-label">{{ t('teaching.materialName') }}</span>
-        <el-input v-model="form.name" />
-      </div>
-      <div
-        v-else
+        v-if="form.mode === 'existing'"
         class="form-row"
       >
         <span class="form-label">{{ t('teaching.material') }}</span>
@@ -83,41 +76,6 @@
             :value="item.id"
           />
         </el-select>
-      </div>
-
-      <div class="form-row">
-        <span class="form-label">{{ t('teaching.purposeLabel') }}</span>
-        <el-select v-model="form.purpose">
-          <el-option
-            v-for="purpose in purposes"
-            :key="purpose.value"
-            :label="t(purpose.key)"
-            :value="purpose.value"
-          />
-        </el-select>
-      </div>
-
-      <div class="form-row version-row">
-        <span class="form-label">{{ t('teaching.version') }}</span>
-        <div class="version-options">
-          <el-radio-group v-model="form.versionMode">
-            <el-radio label="auto">
-              {{ t('teaching.autoVersion') }}
-            </el-radio>
-            <el-radio label="new">
-              {{ t('teaching.forceNewVersion') }}
-            </el-radio>
-            <el-radio
-              label="reuse"
-              :disabled="!reusableMeta"
-            >
-              {{ t('teaching.reuseVersion') }}
-            </el-radio>
-          </el-radio-group>
-          <div class="version-hint">
-            {{ resolvedMode === 'reuse' ? t('teaching.reuseHint') : t('teaching.newVersionHint') }}
-          </div>
-        </div>
       </div>
 
       <div
@@ -158,13 +116,16 @@
 
 <script setup lang="ts">
 /**
- * 发布对话框（E5 步骤 1，纯文本最小闭环）。
+ * 发布对话框（2026-12-14 简化：第一步文枢只做师生资料中转）。
  *
- * 设计约束见 e5-implementation-checklist.md §3 步骤 1：
+ * 用户可见字段只剩讲义 / 课程 / 班级：
+ * - 讲义名取当前文档文件名（不手填）；用途固定「资料查阅」(1)；
+ *   版本不显示，沿用「内容未变复用、变了新建」的自动行为。
+ * - purpose=1 使后端走零引擎直发链（无 parse/derive），投影引擎不在发布链上。
+ *
+ * 保留的设计约束：
  * - 所有 admin-api 请求经 window.auth.request（token 只活 main）；
- * - 版本不是发布时生成的，发布只是挑一个已有 versionId 锚定；
- * - 服务端 update-content 不比对内容：客户端用内容指纹复用 versionId，
- *   避免每次点发布都制造新版本；
+ * - 服务端 update-content 不比对内容：客户端用内容指纹复用 versionId；
  * - 一次 release/create 一个班，多班循环但共用同一个 versionId。
  */
 import { computed, onMounted, reactive, ref, watch } from 'vue'
@@ -198,18 +159,9 @@ const { state } = storeToRefs(auth)
 const { currentFile } = storeToRefs(editorStore)
 const { publishVisible, prefill } = storeToRefs(teachingStore)
 
-const purposes = [
-  { value: 1, key: 'teaching.purpose1' },
-  { value: 2, key: 'teaching.purpose2' },
-  { value: 3, key: 'teaching.purpose3' },
-  { value: 4, key: 'teaching.purpose4' },
-  { value: 5, key: 'teaching.purpose5' }
-]
-
 const form = reactive({
   mode: 'existing' as 'existing' | 'new',
   materialId: null as number | null,
-  name: '',
   courseId: null as number | null,
   classIds: [] as number[],
   purpose: 1,
@@ -226,6 +178,10 @@ const success = ref('')
 
 const pathname = computed(() => currentFile.value?.pathname ?? '')
 const content = computed(() => currentFile.value?.markdown ?? '')
+// 讲义名称直接取当前文档文件名（去扩展名），不让用户填写。
+const fileName = computed(() =>
+  pathname.value ? window.path.basename(pathname.value).replace(/\.[^.]+$/, '') : ''
+)
 const contentHash = computed(() => hashContent(content.value))
 const meta = computed<SavedPublishMeta | null>(() =>
   pathname.value ? teachingStore.metaFor(pathname.value) : null
@@ -258,7 +214,7 @@ const blockReason = computed(() => {
 const canSubmit = computed(() => {
   if (blockReason.value || publishing.value) return false
   if (!form.courseId || form.classIds.length === 0) return false
-  if (form.mode === 'new') return !!form.name.trim()
+  if (form.mode === 'new') return !!fileName.value
   return !!form.materialId
 })
 
@@ -304,10 +260,11 @@ const onMaterialChange = (): void => {
 const resetForm = (): void => {
   form.mode = 'existing'
   form.materialId = prefill.value.materialId ?? meta.value?.materialId ?? null
-  form.name = prefill.value.materialName ?? ''
   form.courseId = prefill.value.courseId ?? meta.value?.courseId ?? null
   form.classIds = meta.value?.classIds ? [...meta.value.classIds] : []
-  form.purpose = meta.value?.purpose ?? 1
+  // 第一步文枢只做资料中转：用途固定「资料查阅」(1)，后端据此走零引擎直发链。
+  // 不沿用本地 meta 的旧 purpose，否则发过作业/考试的文档会带出考核用途又踩引擎。
+  form.purpose = 1
   form.versionMode = 'auto'
   step.value = ''
   error.value = ''
@@ -366,7 +323,7 @@ const publish = async (): Promise<void> => {
       step.value = t('teaching.stepSaving')
       materialId = await request<number>('/teaching/material/create', {
         method: 'POST',
-        data: { courseId: form.courseId, name: form.name.trim(), content: content.value }
+        data: { courseId: form.courseId, name: fileName.value, content: content.value }
       })
       // 讲义已在服务端落地：立刻切到「更新已有讲义」，后面任何一步失败，
       // 重试都落在这份讲义上，而不是再建一份同名讲义。
@@ -492,15 +449,6 @@ onMounted(() => {
   flex: 1;
 }
 
-.version-row {
-  align-items: flex-start;
-}
-
-.version-options {
-  flex: 1;
-}
-
-.version-hint,
 .publish-step,
 .publish-error,
 .publish-success {
