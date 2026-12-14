@@ -156,6 +156,7 @@
       "ayuMirage": "Ayu Mirage",
       "cadmiumDark": "Cadmium ダーク",
       "cadmiumLight": "Cadmium ライト",
+      "wenlan": "WenLan",
       "catppuccinLatte": "Catppuccin Latte",
       "catppuccinMocha": "Catppuccin Mocha",
       "cyberdream": "cyberdream",
@@ -1212,7 +1213,7 @@
     "forgotPassword": "パスワードをお忘れですか",
     "resetPassword": "パスワードを再設定",
     "nickname": "ニックネーム",
-    "studentId": "学籍番号",
+    "studentId": "学籍番号 / 教員番号",
     "smsLogin": "携帯番号でログイン",
     "schoolLogin": "学校 / 学籍番号",
     "bindMobileTip": "携帯番号を紐付けるとログインとパスワード再設定に使えます",
@@ -1224,7 +1225,23 @@
     "regularIdentity": "一般",
     "educationIdentity": "教育",
     "removeIdentity": "この身分を削除",
-    "bindMobile": "携帯番号を紐付ける"
+    "bindMobile": "携帯番号を紐付ける",
+    "captchaTitle": "セキュリティ確認",
+    "captchaTip": "コードを取得する前にスライダーで確認してください",
+    "captchaSlide": "右へスライドして確認",
+    "captchaPassed": "確認済み",
+    "captchaFail": "失敗しました。再試行してください",
+    "captchaReload": "再読み込み",
+    "captchaLoadFailed": "キャプチャを読み込めませんでした",
+    "changeMobile": "携帯番号を変更",
+    "newMobile": "新しい携帯番号",
+    "oldMobile": "現在の携帯番号",
+    "mobileNotBound": "携帯番号が未登録です",
+    "changeMobileTip": "変更後は新しい携帯番号がログインアカウントになります。現在と新しい番号を順に認証してください。",
+    "mobileChanged": "携帯番号を更新しました",
+    "setInitialPassword": "初期パスワードを設定",
+    "passwordByOld": "現在のパスワード",
+    "passwordBySms": "SMSコード"
   },
   "teaching": {
     "title": "教学クライアント",
@@ -1380,7 +1397,8 @@
     "reportSubmit": "実習レポートを生成して提出",
     "reportDone": "実習レポートを提出しました",
     "needRun": "ステップを提出する前にジョブ全体を実行してください（アサーション合格）",
-    "evidenceMissing": "証拠として提出できる学生コードがありません"
+    "evidenceMissing": "証拠として提出できる学生コードがありません",
+    "overwriteConfirm": "ローカルコピーが既にあります。再ダウンロードすると（あなたの変更を含む）内容が上書きされます。続けますか？"
   },
   "codeExec": {
     "groups": {
@@ -1507,6 +1525,7 @@
     "chatWelcomeUpgrade": "複雑なタスクは外部 AI エージェントへ",
     "chatDisclaimer": "内容は AI 生成です。参考としてご利用ください",
     "chatModelTip": "現在のモデル · クリックで AI 設定を開く",
+    "chatModelSwitchTip": "現在のモデル · クリックで切り替え",
     "chatOpenSettings": "AI 設定を開く",
     "chatWenshuChip": "文枢供給",
     "chatWenshuTip": "文枢 AI · 無料クォータ、API キー不要",
@@ -1583,7 +1602,7 @@
     "add": "エージェントを追加",
     "remove": "削除",
     "newAgent": "新しい AI",
-    "dshHint": "既知の制限：DeepSeek Harness デスクトップは作業フォルダーを指定できません。",
+    "dshHint": "他の Agent ソフトは指定した作業フォルダーを開けないため、現在は ZCode のみ利用できます。",
     "source": {
       "configured": "手入力パス",
       "install-dir": "インストール先",

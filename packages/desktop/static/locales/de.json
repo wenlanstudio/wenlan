@@ -156,6 +156,7 @@
       "ayuMirage": "Ayu Mirage",
       "cadmiumDark": "Cadmium Dunkel",
       "cadmiumLight": "Cadmium Hell",
+      "wenlan": "WenLan",
       "catppuccinLatte": "Catppuccin Latte",
       "catppuccinMocha": "Catppuccin Mocha",
       "cyberdream": "cyberdream",
@@ -1212,7 +1213,7 @@
     "forgotPassword": "Passwort vergessen",
     "resetPassword": "Passwort zurücksetzen",
     "nickname": "Spitzname",
-    "studentId": "Matrikelnummer",
+    "studentId": "Matrikelnummer / Personalnummer",
     "smsLogin": "Mobilanmeldung",
     "schoolLogin": "Schule / Matrikelnummer",
     "bindMobileTip": "Mobilnummer verknüpfen für Anmeldung und Passwort-Zurücksetzung",
@@ -1224,7 +1225,23 @@
     "regularIdentity": "Standard",
     "educationIdentity": "Bildung",
     "removeIdentity": "Identität entfernen",
-    "bindMobile": "Mobilnummer verknüpfen"
+    "bindMobile": "Mobilnummer verknüpfen",
+    "captchaTitle": "Sicherheitsprüfung",
+    "captchaTip": "Ziehen Sie den Regler, um die Prüfung abzuschließen",
+    "captchaSlide": "Nach rechts ziehen",
+    "captchaPassed": "Bestätigt",
+    "captchaFail": "Fehlgeschlagen, erneut versuchen",
+    "captchaReload": "Neu laden",
+    "captchaLoadFailed": "Captcha konnte nicht geladen werden",
+    "changeMobile": "Mobilnummer ändern",
+    "newMobile": "Neue Mobilnummer",
+    "oldMobile": "Aktuelle Mobilnummer",
+    "mobileNotBound": "Keine Mobilnummer verknüpft",
+    "changeMobileTip": "Nach der Änderung wird die neue Nummer zum Anmeldekonto. Bitte aktuelle und neue Nummer nacheinander bestätigen.",
+    "mobileChanged": "Mobilnummer aktualisiert",
+    "setInitialPassword": "Initiales Passwort festlegen",
+    "passwordByOld": "Altes Passwort",
+    "passwordBySms": "SMS-Code"
   },
   "teaching": {
     "title": "Unterricht",
@@ -1380,7 +1397,8 @@
     "reportSubmit": "Praktikumsbericht erstellen & einreichen",
     "reportDone": "Praktikumsbericht eingereicht",
     "needRun": "Vor dem Abgeben eines Schritts den gesamten Job ausführen (Assertionen bestehen)",
-    "evidenceMissing": "Kein Studentencode als Nachweis vorhanden"
+    "evidenceMissing": "Kein Studentencode als Nachweis vorhanden",
+    "overwriteConfirm": "Eine lokale Kopie ist bereits vorhanden. Der erneute Download überschreibt sie (einschließlich deiner Änderungen). Fortfahren?"
   },
   "codeExec": {
     "groups": {
@@ -1507,6 +1525,7 @@
     "chatWelcomeUpgrade": "Komplexe Aufgaben an einen externen KI-Agenten übergeben",
     "chatDisclaimer": "Inhalte sind KI-generiert und nur zur Referenz",
     "chatModelTip": "Aktuelles Modell · Klick öffnet die KI-Einstellungen",
+    "chatModelSwitchTip": "Aktuelles Modell · Klick zum Wechseln",
     "chatOpenSettings": "KI-Einstellungen öffnen",
     "chatWenshuChip": "Wenshu-Versorgung",
     "chatWenshuTip": "Wenshu-KI · kostenloses Kontingent, kein API-Schlüssel nötig",
@@ -1583,7 +1602,7 @@
     "add": "Agent hinzufügen",
     "remove": "Entfernen",
     "newAgent": "Neue KI",
-    "dshHint": "Bekannte Einschränkung: DeepSeek Harness Desktop kann keinen Arbeitsordner vorgeben.",
+    "dshHint": "Nur ZCode ist verfügbar, da andere Agent-Software keinen angegebenen Arbeitsordner öffnen kann.",
     "source": {
       "configured": "manueller Pfad",
       "install-dir": "Installationsordner",

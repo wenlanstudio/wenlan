@@ -156,6 +156,7 @@
       "ayuMirage": "Ayu Mirage",
       "cadmiumDark": "Cadmium Dark",
       "cadmiumLight": "Cadmium Light",
+      "wenlan": "WenLan",
       "catppuccinLatte": "Catppuccin Latte",
       "catppuccinMocha": "Catppuccin Mocha",
       "cyberdream": "cyberdream",
@@ -1212,7 +1213,7 @@
     "forgotPassword": "Şifremi unuttum",
     "resetPassword": "Şifreyi sıfırla",
     "nickname": "Takma ad",
-    "studentId": "Öğrenci no",
+    "studentId": "Öğrenci no / Personel no",
     "smsLogin": "Telefonla giriş",
     "schoolLogin": "Okul / Öğrenci no",
     "bindMobileTip": "Telefonu bağlayıp giriş ve şifre sıfırlama için kullanın",
@@ -1224,7 +1225,23 @@
     "regularIdentity": "Standart",
     "educationIdentity": "Eğitim",
     "removeIdentity": "Kimliği kaldır",
-    "bindMobile": "Telefonu bağla"
+    "bindMobile": "Telefonu bağla",
+    "captchaTitle": "Güvenlik doğrulaması",
+    "captchaTip": "Kod almadan önce kaydırıcıyı tamamlayın",
+    "captchaSlide": "Doğrulamak için sağa kaydırın",
+    "captchaPassed": "Doğrulandı",
+    "captchaFail": "Başarısız, tekrar deneyin",
+    "captchaReload": "Yeniden yükle",
+    "captchaLoadFailed": "Captcha yüklenemedi",
+    "changeMobile": "Mobil numarayı değiştir",
+    "newMobile": "Yeni mobil numara",
+    "oldMobile": "Mevcut mobil numara",
+    "mobileNotBound": "Bağlı mobil numara yok",
+    "changeMobileTip": "Değişiklikten sonra yeni numara giriş hesabı olur. Mevcut ve yeni numarayı sırayla doğrulayın.",
+    "mobileChanged": "Mobil numara güncellendi",
+    "setInitialPassword": "Başlangıç şifresini ayarla",
+    "passwordByOld": "Eski şifre",
+    "passwordBySms": "SMS kodu"
   },
   "teaching": {
     "title": "Öğretim istemcisi",
@@ -1380,7 +1397,8 @@
     "reportSubmit": "Laboratuvar raporu oluştur ve gönder",
     "reportDone": "Laboratuvar raporu gönderildi",
     "needRun": "Bir adım göndermeden önce tüm işi çalıştırın (doğrulamalar geçilmeli)",
-    "evidenceMissing": "Kanıt olarak gönderilecek öğrenci kodu yok"
+    "evidenceMissing": "Kanıt olarak gönderilecek öğrenci kodu yok",
+    "overwriteConfirm": "Yerel bir kopya zaten var. Yeniden indirmek (değişiklikleriniz dahil) üzerine yazacak. Devam edilsin mi?"
   },
   "codeExec": {
     "groups": {
@@ -1507,6 +1525,7 @@
     "chatWelcomeUpgrade": "Karmaşık işleri harici AI ajanına devret",
     "chatDisclaimer": "İçerik AI tarafından üretildi, sadece referans içindir",
     "chatModelTip": "Geçerli model · AI ayarlarını açmak için tıkla",
+    "chatModelSwitchTip": "Geçerli model · değiştirmek için tıkla",
     "chatOpenSettings": "AI ayarlarını aç",
     "chatWenshuChip": "Wenshu sağlayıcı",
     "chatWenshuTip": "Wenshu AI · ücretsiz kota, API anahtarı gerekmez",
@@ -1583,7 +1602,7 @@
     "add": "Ajan ekle",
     "remove": "Kaldır",
     "newAgent": "Yeni AI",
-    "dshHint": "Bilinen sınırlama: DeepSeek Harness Desktop çalışma klasörünü seçemez.",
+    "dshHint": "Diğer Agent yazılımları belirtilen çalışma klasörünü açamadığı için şu anda yalnızca ZCode kullanılabilir.",
     "source": {
       "configured": "elle girilen yol",
       "install-dir": "kurulum klasörü",

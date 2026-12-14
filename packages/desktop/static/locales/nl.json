@@ -156,6 +156,7 @@
       "ayuMirage": "Ayu Mirage",
       "cadmiumDark": "Cadmium Dark",
       "cadmiumLight": "Cadmium Light",
+      "wenlan": "WenLan",
       "catppuccinLatte": "Catppuccin Latte",
       "catppuccinMocha": "Catppuccin Mocha",
       "cyberdream": "cyberdream",
@@ -1212,7 +1213,7 @@
     "forgotPassword": "Wachtwoord vergeten",
     "resetPassword": "Wachtwoord herstellen",
     "nickname": "Bijnaam",
-    "studentId": "Studentnummer",
+    "studentId": "Studentnummer / Personeelsnummer",
     "smsLogin": "Mobiel inloggen",
     "schoolLogin": "School / Studentnummer",
     "bindMobileTip": "Koppel mobiel voor inloggen en wachtwoordherstel",
@@ -1224,7 +1225,23 @@
     "regularIdentity": "Standaard",
     "educationIdentity": "Onderwijs",
     "removeIdentity": "Identiteit verwijderen",
-    "bindMobile": "Mobiel koppelen"
+    "bindMobile": "Mobiel koppelen",
+    "captchaTitle": "Beveiligingscontrole",
+    "captchaTip": "Schuif de schuifregelaar voordat u een code aanvraagt",
+    "captchaSlide": "Naar rechts schuiven",
+    "captchaPassed": "Geverifieerd",
+    "captchaFail": "Mislukt, probeer opnieuw",
+    "captchaReload": "Opnieuw laden",
+    "captchaLoadFailed": "Captcha kon niet worden geladen",
+    "changeMobile": "Mobiel nummer wijzigen",
+    "newMobile": "Nieuw mobiel nummer",
+    "oldMobile": "Huidig mobiel nummer",
+    "mobileNotBound": "Geen mobiel nummer gekoppeld",
+    "changeMobileTip": "Na de wijziging wordt het nieuwe nummer het loginaccount. Verifieer het huidige en het nieuwe nummer.",
+    "mobileChanged": "Mobiel nummer bijgewerkt",
+    "setInitialPassword": "Initieel wachtwoord instellen",
+    "passwordByOld": "Oud wachtwoord",
+    "passwordBySms": "SMS-code"
   },
   "teaching": {
     "title": "Onderwijsclient",
@@ -1380,7 +1397,8 @@
     "reportSubmit": "Practicumverslag genereren en indienen",
     "reportDone": "Practicumverslag ingediend",
     "needRun": "Voer de hele job uit (asserties slagen) voordat u een stap indient",
-    "evidenceMissing": "Geen studentcode om als bewijs in te dienen"
+    "evidenceMissing": "Geen studentcode om als bewijs in te dienen",
+    "overwriteConfirm": "Er bestaat al een lokale kopie. Opnieuw downloaden overschrijft deze (inclusief je wijzigingen). Doorgaan?"
   },
   "codeExec": {
     "groups": {
@@ -1507,6 +1525,7 @@
     "chatWelcomeUpgrade": "Complexere taken overdragen aan een externe AI-agent",
     "chatDisclaimer": "Content is AI-gegenereerd, alleen ter referentie",
     "chatModelTip": "Huidig model · klik om de AI-instellingen te openen",
+    "chatModelSwitchTip": "Huidig model · klik om te wisselen",
     "chatOpenSettings": "AI-instellingen openen",
     "chatWenshuChip": "Wenshu-levering",
     "chatWenshuTip": "Wenshu-AI · gratis quotum, geen API-sleutel",
@@ -1583,7 +1602,7 @@
     "add": "Agent toevoegen",
     "remove": "Verwijderen",
     "newAgent": "Nieuwe AI",
-    "dshHint": "Bekende beperking: DeepSeek Harness Desktop kan geen werkmap kiezen.",
+    "dshHint": "Alleen ZCode is beschikbaar omdat andere Agent-software een opgegeven werkmap niet kan openen.",
     "source": {
       "configured": "handmatig pad",
       "install-dir": "installatiemap",

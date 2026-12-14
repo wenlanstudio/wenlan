@@ -156,6 +156,7 @@
       "ayuMirage": "Ayu Mirage",
       "cadmiumDark": "Cadmium Dark",
       "cadmiumLight": "Cadmium Light",
+      "wenlan": "WenLan",
       "catppuccinLatte": "Catppuccin Latte",
       "catppuccinMocha": "Catppuccin Mocha",
       "cyberdream": "cyberdream",
@@ -1212,7 +1213,7 @@
     "forgotPassword": "Forgot password",
     "resetPassword": "Reset password",
     "nickname": "Nickname",
-    "studentId": "Student ID",
+    "studentId": "Student / Staff ID",
     "smsLogin": "Mobile login",
     "schoolLogin": "School / Student ID",
     "bindMobileTip": "Bind mobile to login and reset password with it",
@@ -1224,7 +1225,23 @@
     "regularIdentity": "Regular",
     "educationIdentity": "Education",
     "removeIdentity": "Remove identity",
-    "bindMobile": "Bind mobile"
+    "bindMobile": "Bind mobile",
+    "captchaTitle": "Security check",
+    "captchaTip": "Slide to complete the security check before requesting a code",
+    "captchaSlide": "Slide right to verify",
+    "captchaPassed": "Verified",
+    "captchaFail": "Verification failed, try again",
+    "captchaReload": "Reload",
+    "captchaLoadFailed": "Failed to load captcha",
+    "changeMobile": "Change mobile number",
+    "newMobile": "New mobile number",
+    "oldMobile": "Current mobile number",
+    "mobileNotBound": "No mobile number bound",
+    "changeMobileTip": "After the change, the new number becomes your login account. Verify the current and new numbers in order.",
+    "mobileChanged": "Mobile number updated",
+    "setInitialPassword": "Set initial password",
+    "passwordByOld": "Old password",
+    "passwordBySms": "SMS code"
   },
   "teaching": {
     "title": "Teaching",
@@ -1380,7 +1397,8 @@
     "reportSubmit": "Generate & submit lab report",
     "reportDone": "Lab report submitted",
     "needRun": "Run the whole job (asserts pass) before submitting a step",
-    "evidenceMissing": "No student code to submit as evidence"
+    "evidenceMissing": "No student code to submit as evidence",
+    "overwriteConfirm": "A local copy already exists. Re-downloading will overwrite it (including your edits). Continue?"
   },
   "codeExec": {
     "groups": {
@@ -1507,6 +1525,7 @@
     "chatWelcomeUpgrade": "Escalate complex tasks to an external AI agent",
     "chatDisclaimer": "Content is AI-generated, for reference only",
     "chatModelTip": "Current model · click to open AI settings",
+    "chatModelSwitchTip": "Current model · click to switch",
     "chatOpenSettings": "Open AI settings",
     "chatWenshuChip": "Wenshu AI",
     "chatWenshuTip": "Wenshu AI · free quota, no API key needed",
@@ -1583,7 +1602,7 @@
     "add": "Add agent",
     "remove": "Remove",
     "newAgent": "New AI",
-    "dshHint": "Known limitation: DeepSeek Harness desktop cannot be told which workspace to open.",
+    "dshHint": "Only ZCode is available because other Agent software cannot open a specified workspace.",
     "source": {
       "configured": "manual path",
       "install-dir": "install folder",

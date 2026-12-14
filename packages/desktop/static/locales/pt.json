@@ -156,6 +156,7 @@
       "ayuMirage": "Ayu Mirage",
       "cadmiumDark": "Cadmium Escuro",
       "cadmiumLight": "Cadmium Claro",
+      "wenlan": "WenLan",
       "catppuccinLatte": "Catppuccin Latte",
       "catppuccinMocha": "Catppuccin Mocha",
       "cyberdream": "cyberdream",
@@ -1212,7 +1213,7 @@
     "forgotPassword": "Esqueci a senha",
     "resetPassword": "Redefinir senha",
     "nickname": "Apelido",
-    "studentId": "Número de estudante",
+    "studentId": "N.º de estudante / N.º de funcionário",
     "smsLogin": "Entrar com celular",
     "schoolLogin": "Escola / N.º de estudante",
     "bindMobileTip": "Vincule o celular para entrar e recuperar a senha",
@@ -1224,7 +1225,23 @@
     "regularIdentity": "Padrão",
     "educationIdentity": "Educação",
     "removeIdentity": "Remover identidade",
-    "bindMobile": "Vincular celular"
+    "bindMobile": "Vincular celular",
+    "captchaTitle": "Verificação de segurança",
+    "captchaTip": "Arraste o controle antes de solicitar o código",
+    "captchaSlide": "Arraste para a direita",
+    "captchaPassed": "Verificado",
+    "captchaFail": "Falhou, tente novamente",
+    "captchaReload": "Recarregar",
+    "captchaLoadFailed": "Falha ao carregar o captcha",
+    "changeMobile": "Alterar número de celular",
+    "newMobile": "Novo número de celular",
+    "oldMobile": "Número de celular atual",
+    "mobileNotBound": "Nenhum número de celular vinculado",
+    "changeMobileTip": "Após a alteração, o novo número será a conta de login. Verifique o número atual e o novo.",
+    "mobileChanged": "Número de celular atualizado",
+    "setInitialPassword": "Definir senha inicial",
+    "passwordByOld": "Senha antiga",
+    "passwordBySms": "Código SMS"
   },
   "teaching": {
     "title": "Cliente de ensino",
@@ -1380,7 +1397,8 @@
     "reportSubmit": "Gerar e enviar relatório de laboratório",
     "reportDone": "Relatório de laboratório enviado",
     "needRun": "Execute o trabalho completo (asserções aprovadas) antes de enviar uma etapa",
-    "evidenceMissing": "Sem código de estudante para enviar como evidência"
+    "evidenceMissing": "Sem código de estudante para enviar como evidência",
+    "overwriteConfirm": "Já existe uma cópia local. O novo download a substituirá (incluindo suas alterações). Continuar?"
   },
   "codeExec": {
     "groups": {
@@ -1507,6 +1525,7 @@
     "chatWelcomeUpgrade": "Delegue tarefas complexas a um agente de IA externo",
     "chatDisclaimer": "Conteúdo gerado por IA, apenas para referência",
     "chatModelTip": "Modelo atual · clique para abrir as configurações de IA",
+    "chatModelSwitchTip": "Modelo atual · clique para alternar",
     "chatOpenSettings": "Abrir configurações de IA",
     "chatWenshuChip": "Provedor Wenshu",
     "chatWenshuTip": "IA Wenshu · cota gratuita, sem chave API",
@@ -1583,7 +1602,7 @@
     "add": "Adicionar agente",
     "remove": "Remover",
     "newAgent": "Nova IA",
-    "dshHint": "Limitação conhecida: o desktop do DeepSeek Harness não permite escolher a pasta de trabalho.",
+    "dshHint": "Apenas o ZCode está disponível porque outro software Agent não consegue abrir uma pasta de trabalho especificada.",
     "source": {
       "configured": "caminho manual",
       "install-dir": "pasta de instalação",
