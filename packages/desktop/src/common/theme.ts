@@ -71,7 +71,8 @@ const themeBackgroundColors: ReadonlyMap<string, string> = new Map([
   ['tokyo-night-light', '#d5d6db'],
   ['tokyo-night-storm', '#24283b'],
   ['typora', '#ffffff'],
-  ['ulysses', '#f3f3f3']
+  ['ulysses', '#f3f3f3'],
+  ['wenlan', '#ffffff']
 ])
 
 const DARK_FALLBACK_BACKGROUND = '#282828'

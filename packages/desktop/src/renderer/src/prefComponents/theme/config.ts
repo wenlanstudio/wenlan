@@ -6,6 +6,7 @@ export const themes: ReadonlyArray<ThemeDescriptor> = [
   // Light Themes (alphabetical)
   { name: 'ayu-light' },
   { name: 'light' },
+  { name: 'wenlan' },
   { name: 'catppuccin-latte' },
   { name: 'everforest-light' },
   { name: 'graphite' },

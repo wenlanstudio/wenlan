@@ -198,6 +198,14 @@ const onSelectChange = (type: keyof PreferencesState, value: unknown): void => {
         color: rgba(33, 181, 111, 1);
       }
     }
+    /* WenLan: Cadmium Light 配色，编辑区背景纯白 */
+    &.wenlan {
+      color: rgba(0, 0, 0, 0.7);
+      background: #ffffff;
+      & a {
+        color: rgba(33, 181, 111, 1);
+      }
+    }
     &.graphite {
       color: rgba(43, 48, 50, 0.7);
       background: #f7f7f7;

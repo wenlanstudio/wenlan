@@ -1,4 +1,6 @@
 import darkTheme from '../assets/themes/dark.theme.css?inline'
+// WenLan: Cadmium Light 的纯白背景变体，其余继承默认浅色主题，无独立 Prism 主题
+import wenlanTheme from '../assets/themes/wenlan.theme.css?inline'
 import graphiteTheme from '../assets/themes/graphite.theme.css?inline'
 import materialDarkTheme from '../assets/themes/material-dark.theme.css?inline'
 import oneDarkTheme from '../assets/themes/one-dark.theme.css?inline'
@@ -71,6 +73,11 @@ import ulyssesPrismTheme from '../assets/themes/prismjs/ulysses.theme.css?inline
 import typoraPrismTheme from '../assets/themes/prismjs/typora.theme.css?inline'
 
 // Original themes
+// WenLan: 仅覆盖编辑区背景为纯白，沿用 Cadmium Light 默认高亮（无独立 Prism）
+export const wenlan = (): string => {
+  return wenlanTheme
+}
+
 export const dark = (): string => {
   return darkTheme + '\n' + darkPrismTheme
 }

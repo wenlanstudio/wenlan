@@ -1,0 +1,150 @@
+/*
+ * WenLan —— 文览自带浅色主题。
+ *
+ * 基于默认浅色主题 Cadmium Light（其配色定义在 assets/styles/index.css 的
+ * :root，无独立主题文件）。除编辑区背景改为纯白 #ffffff 外，其余颜色变量
+ * 全部继承 Cadmium Light，保持原封不动。
+ *
+ * 本文件只做增量覆盖：注入的 :root 晚于 index.css，故 --editorBgColor 会覆盖
+ * Cadmium Light 的 rgba(255, 255, 255, 1)；其他变量不在此声明，自动沿用
+ * index.css 的默认浅色值。切换到其他主题时本段被整体替换，不会残留。
+ */
+:root {
+  /* @muyajs/core 编辑器变量别名，与 light 主题保持一致 */
+  --link-color: var(--linkColor);
+  --blockquote-border-color: var(--blockquoteBorderColor);
+
+  /* WenLan 唯一差异：编辑区背景纯白 */
+  --editorBgColor: #ffffff;
+  --editor-bg-color: #ffffff;
+
+  /* 统一的「细腻」设计 token：淡绿细边 / 通透冷白 / 柔和阴影。
+     --wenlan-border / --wenlan-panel-bg / --wenlan-live-bg 项目本就预留
+     （状态栏、侧栏树在用，默认值 #d4d4d4 / transparent），这里给 WenLan 定值。 */
+  --wenlan-border: rgba(33, 181, 111, 0.15);
+  --wenlan-panel-bg: rgba(247, 249, 252, 0.72);
+  --wenlan-live-bg: rgba(33, 181, 111, 0.08);
+  --wenlan-glow: rgba(33, 181, 111, 0.09);
+  --wenlan-edge: rgba(33, 181, 111, 0.13);
+  --wenlan-sheen: rgba(247, 249, 252, 0.86);
+  --wenlan-shadow: 0 1px 2px rgba(0, 0, 0, 0.03), 0 6px 20px rgba(0, 0, 0, 0.05);
+}
+
+/* 代码块 + Front Matter：对齐右侧栏卡片的「细腻」语言——更浅更干净的底 +
+   淡绿细边 + 柔和阴影。@muyajs/core 里 pre.mu-code-block 与 pre.mu-frontmatter
+   本就同组（共享 --code-block-bg-color / 3px 圆角），这里一并覆盖，两者观感统一。
+   注意：编辑区是纯白，backdrop-filter 模糊纯白仍是纯白、本身看不出效果；真正出
+   层次的是细边框 + 阴影 + 更透的底色。blur 仍保留：背后有彩色内容时会生效。
+   不改 --code-block-bg-color 变量，以免波及行内 code / 图片 / 脚注等消费方。 */
+pre.mu-code-block,
+pre.mu-frontmatter,
+pre[class*='language-'] {
+  background: rgba(247, 249, 252, 0.66) !important;
+  border: 1px solid var(--wenlan-edge) !important;
+  border-radius: 8px;
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  backdrop-filter: blur(18px) saturate(140%);
+  box-shadow: var(--wenlan-shadow);
+}
+
+/* 左侧栏：与代码块同源的细腻感——更浅更透的冷白底 + 左上淡绿光晕（呼应右栏
+   hero glow）+ 淡绿细边。sideBar 是 scoped 样式（.side-bar[data-v-…]），全局
+   主题 CSS  specificity 更低，故用 !important 覆盖；只改 background/border，
+   不碰 .drag-bar 的 hover 高亮线。 */
+.side-bar {
+  background:
+    radial-gradient(ellipse 100% 210px at 26% 0%, var(--wenlan-glow), transparent 72%),
+    var(--wenlan-sheen) !important;
+  border-right: 1px solid var(--wenlan-edge) !important;
+}
+
+/* ==========================================================================
+   统一体验：底部状态栏 / 设置面板 / 菜单下拉 / 标签栏 / 极客浮层
+   与原部位共用同一套 token（淡绿细边 + 通透冷白 + 柔阴影），逐部位精准覆盖。
+   这些组件多为 scoped（[data-v-…] specificity 更高），故用 !important。
+   ========================================================================== */
+
+/* 底部状态栏：顶边细线统一为淡绿，保留已纯白的底；状态胶囊用预留变量自动生效 */
+.status-bar {
+  border-top: 1px solid var(--wenlan-edge) !important;
+}
+
+/* 应用内菜单下拉（menuDropdown.vue）+ 极客模式菜单浮层（menuBar.vue）：
+   4px→8px 圆角、18% 重阴影→柔阴影、边线淡绿、底改通透冷白 */
+.menu-dropdown {
+  background: var(--wenlan-sheen) !important;
+  border: 1px solid var(--wenlan-edge) !important;
+  border-radius: 8px !important;
+  box-shadow: var(--wenlan-shadow) !important;
+}
+.menu-dropdown-separator {
+  background: var(--wenlan-edge) !important;
+}
+.menu-bar-roots.is-geek-float {
+  background: var(--wenlan-sheen) !important;
+  border: 1px solid var(--wenlan-edge) !important;
+  border-radius: 8px !important;
+  box-shadow: var(--wenlan-shadow) !important;
+}
+
+/* 设置面板：左侧分类栏与左栏同款通透冷白 + 淡绿光晕；主容器保持纯白 */
+.pref-sidebar {
+  background:
+    radial-gradient(ellipse 100% 180px at 30% 0%, var(--wenlan-glow), transparent 72%),
+    var(--wenlan-sheen) !important;
+  border-right: 1px solid var(--wenlan-edge) !important;
+}
+
+/* 设置面板内的下拉/自动补全浮层：与菜单下拉同款 */
+.pref-autocomplete .el-autocomplete-suggestion,
+.pref-autocomplete .el-popper,
+.prefComponents .el-select-dropdown {
+  border: 1px solid var(--wenlan-edge) !important;
+  border-radius: 8px !important;
+  box-shadow: var(--wenlan-shadow) !important;
+}
+
+/* 编辑器标签栏：选中页签淡绿细边 + 通透底，与代码块/侧栏呼应 */
+.tabs-container > li.active {
+  border: 1px solid var(--wenlan-edge) !important;
+  border-bottom-color: transparent !important;
+}
+
+/* 代码块复制按钮：core 自带 .mu-code-copy 为 20×20、16px 精灵图标，视觉粗大。
+   WenLan 下收细到 18×18 / 13px，hover 加淡绿底；点击成功后由 editor.vue 的
+   捕获委托加 .wenlan-copied，用纯 CSS 对勾替换精灵图（无文字、无 i18n，
+   1.2s 后移除 class 自动复原）。仅作用于 WenLan。 */
+a.mu-code-copy {
+  width: 18px !important;
+  height: 18px !important;
+  top: 0.4em !important;
+  right: 0.4em !important;
+  border-radius: 5px !important;
+  color: #21b56f;
+}
+a.mu-code-copy i.icon {
+  width: 13px !important;
+  height: 13px !important;
+  top: 2.5px !important;
+  left: 2.5px !important;
+}
+a.mu-code-copy:hover,
+a.mu-code-copy.wenlan-copied {
+  background: rgba(33, 181, 111, 0.12) !important;
+  opacity: 1 !important;
+}
+/* 对勾态：隐藏 core 的精灵图标，用两条边框旋转出 √ */
+a.mu-code-copy.wenlan-copied > i.icon {
+  display: none !important;
+}
+a.mu-code-copy.wenlan-copied::after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  top: 3px;
+  width: 5px;
+  height: 9px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}

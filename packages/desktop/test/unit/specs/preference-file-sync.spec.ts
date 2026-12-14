@@ -81,3 +81,17 @@ describe('interfaceMode preference stays in sync', () => {
     expect(defaults[MODE_KEY]).toEqual(schema[MODE_KEY]?.default)
   })
 })
+
+describe('theme defaults stay in sync', () => {
+  it('uses WenLan for first start and for the schema default', () => {
+    expect(defaults.theme).toBe('wenlan')
+    expect(schema.theme?.default).toBe('wenlan')
+  })
+
+  it('uses WenLan for light mode while keeping dark mode as dark', () => {
+    expect(defaults.lightModeTheme).toBe('wenlan')
+    expect(schema.lightModeTheme?.default).toBe('wenlan')
+    expect(defaults.darkModeTheme).toBe('dark')
+    expect(schema.darkModeTheme?.default).toBe('dark')
+  })
+})

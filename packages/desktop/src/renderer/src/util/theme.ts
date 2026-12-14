@@ -7,6 +7,7 @@ import {
 } from '../config'
 import {
   dark,
+  wenlan,
   graphite,
   materialDark,
   oneDark,
@@ -73,6 +74,9 @@ export const addThemeStyle = (theme: string): void => {
       themeStyleEle.innerHTML = patchTheme(
         ':root {\n  --link-color: var(--linkColor);\n  --blockquote-border-color: var(--blockquoteBorderColor);\n}'
       )
+      break
+    case 'wenlan':
+      themeStyleEle.innerHTML = patchTheme(wenlan())
       break
     case 'dark':
       themeStyleEle.innerHTML = patchTheme(dark())

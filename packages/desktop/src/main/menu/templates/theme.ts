@@ -10,6 +10,7 @@ import type Preference from '../../preferences'
 const LIGHT_THEMES: ReadonlyArray<readonly [string, string]> = [
   ['ayuLight', 'ayu-light'],
   ['cadmiumLight', 'light'],
+  ['wenlan', 'wenlan'],
   ['catppuccinLatte', 'catppuccin-latte'],
   ['everforestLight', 'everforest-light'],
   ['graphiteLight', 'graphite'],

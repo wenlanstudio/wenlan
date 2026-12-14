@@ -1,0 +1,372 @@
+/* @theme wenlan */
+/*
+ * wenlan — 文览主题（墨底朱红 · 五行微光）。
+ *
+ * 立意（2026-12-14 定稿）：把文览编辑器 WenLan 的「通透冷白 + 细边 + 柔阴影」
+ * 放大到 1920x1080，底色注入五行方位——火红顶 / 水黑底 / 金白左 / 木绿右 /
+ * 土黄中——但五色只作「纸底的微光」：alpha 压到 0.10~0.20、再罩磨砂玻璃，
+ * 远看是干净白纸，近看才觉出五色氛围。
+ *
+ * 配色铁律（花花绿绿翻车后的收敛，不可回退）：
+ *   1. 五行均衡 ≠ 前景五色齐飞。五色退到背景当氛围，前景只有两个角色色：
+ *      深墨（骨架）+ 朱红（唯一强调）。靠字号/字重分层级，不靠换颜色。
+ *   2. 朱红只在结构性的"点"上出现：h1、strong、关键词、表头、lead 标题。
+ *      其余一律深墨或石板灰。
+ *   3. 「上红下黑是自然规律」——黑（水）只属背景底部，绝不落任何块级元素头部；
+ *      表头是火红。
+ *
+ * 五行 → 落点（2026-12-14 再收敛：「整体五色、单页三色」——
+ *   背景光晕每页只留三色（底黑 / 左白 / 右绿），顶红与中黄撤出背景，
+ *   五色身份由前景的小面积点位承担（红印 / 墨字 / 黑条 / 侧绿 / 留白）：
+ *   火 右上角篆书「文」印 / h1 / strong / 关键词 / 表头 —— 朱红 #b3272d
+ *   水 页脚黑底导航条 / 背景底光 / 正文墨色             —— 深墨 #243244
+ *   金 背景左光（白）/ 家具 / 图注 / 次要文字           —— 石板灰 #7c8796
+ *   木 背景右光（绿）—— 单页三色之一，仅氛围不进前景
+ *   土 宣纸黄的底色本身即土位（中央不另设色块）——「五色整体、每页三色」
+ *
+ * 结构纪律（与 lecture / sunset 同构）：@import 'default' 只带 base.css 的
+ * 画布/家具/分页结构，零视觉；--fs-* 字号、padding 72/84、cols/封面/目录/
+ * 图表豁免全部沿用，度量不动 = 分页行为与另两套主题一致。
+ *
+ * 导出约束（引擎已知边界，见 sunset.css）：渐变底导出 PPTX 退化为实底、
+ * 渐变字实测透明。故 section 留 background-color 冷白兜底、文字一律实色。
+ */
+
+@import 'default';
+
+section {
+  --fs-body: 42px;
+  --fs-h1: 104px;
+  --fs-h2: 84px;
+  --fs-h3: 68px;
+  --fs-h4: 58px;
+  --fs-h5: 50px;
+  --fs-h6: 46px;
+  --fs-code: 34px;
+  --fs-code-short: 51px;
+  --fs-table: 36px;
+  --fs-quote: 40px;
+  --fs-figcap: 26px;
+  --fs-meta: 28px;
+
+  /* 收敛后的 token：中性冷灰细边 + 通透冷白 + 柔阴影（与 WenLan 编辑器同源，
+     去掉了原来的绿，避免与正文墨色/朱红抢戏）。 */
+  --wl-edge: rgba(36, 50, 68, 0.10);
+  --wl-edge-strong: rgba(36, 50, 68, 0.18);
+  /* 卡片底用暖白，跟宣纸底同色温——纯白会在纸黄上泛青，显得脏。 */
+  --wl-glass: rgba(255, 252, 242, 0.66);
+  --wl-glass-soft: rgba(255, 252, 242, 0.38);
+  --wl-shadow: 0 1px 2px rgba(36, 50, 68, 0.03), 0 8px 24px rgba(36, 50, 68, 0.06);
+  --wl-blur: blur(80px) saturate(120%);
+
+  width: 1920px;
+  height: 1080px;
+  box-sizing: border-box;
+  padding: 72px 84px;
+  font-family: "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", "Source Han Sans SC", sans-serif;
+  font-size: var(--fs-body);
+  line-height: 1.55;
+  color: #243244;
+  justify-content: safe center;
+  letter-spacing: 0.2px;
+
+  /* 层叠上下文：让 ::before 磨砂层（z-index:-1）落在渐变底之上、内容之下。 */
+  z-index: 0;
+
+  /* 宣纸黄底：#f5efdc 打底，五行微光仍在（底墨 / 左白 / 右绿），
+     alpha 压到 0.10~0.18，暖纸上只是若有若无的色温。 */
+  background-color: #f5efdc;
+  background-image:
+    radial-gradient(ellipse 86% 48% at 50% 114%, rgba(22, 30, 42, 0.15), transparent 74%),  /* 水 · 底 */
+    radial-gradient(ellipse 52% 78% at -14% 50%, rgba(255, 253, 245, 0.75), transparent 68%), /* 金 · 左白 */
+    radial-gradient(ellipse 54% 78% at 114% 50%, rgba(33, 181, 111, 0.09), transparent 70%);  /* 木 · 右绿 */
+}
+
+/* 磨砂玻璃：把三色微光晕进宣纸底，保住正文对比度。
+   z-index:-1 落在渐变底之上、所有内容之下；pointer-events:none 不挡交互。 */
+section::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: rgba(245, 239, 220, 0.42);
+  -webkit-backdrop-filter: var(--wl-blur);
+  backdrop-filter: var(--wl-blur);
+  pointer-events: none;
+}
+
+/* 页码 / 页眉页脚 */
+section::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  /* 与页眉同高、距顶距右相等——右上角的方形印记，四边留白对称。 */
+  top: 24px;
+  right: 24px;
+  width: 56px;
+  height: 56px;
+  background-image: url("data:image/png;base64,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");
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(179, 39, 45, 0.18);
+}
+
+header {
+  color: #7c8796;
+  font-size: var(--fs-meta);
+}
+
+/* 页脚面包屑：纯深墨字，不加背景——宣纸底上留白到底，不压页面重心。
+   「黑不落块级头部」的红线照旧：这里是墨色文字，不是黑底块。 */
+footer.md2s-furniture { color: #243244; }
+footer.md2s-furniture .md2s-slot { color: #243244; }
+footer.md2s-furniture .md2s-slot-right { opacity: 0.7; }
+
+/* 家具：左右贴齐正文边距（section padding 84px）。 */
+section > header.md2s-furniture,
+section > footer.md2s-furniture { left: 84px; right: 84px; }
+section > header.md2s-furniture { top: 24px; }
+section > footer.md2s-furniture { bottom: 21px; }
+
+/* 标题基底：每一级都深墨，靠字号/字重分层——不再靠换颜色。 */
+h1, h2, h3, h4, h5, h6 {
+  font-weight: 600;
+  line-height: 1.25;
+  color: #243244;
+}
+
+/* 唯一强调：朱红主标题，下边线也是朱红（同色收边，不再引入金色）。 */
+h1 {
+  font-size: var(--fs-h1);
+  color: #b3272d;
+  margin: 0 0 0.35em 0;
+  padding-bottom: 0.22em;
+  border-bottom: 4px solid #b3272d;
+}
+
+h2 { font-size: var(--fs-h2); margin: 0 0 0.35em 0; }
+h3 { font-size: var(--fs-h3); margin: 0.15em 0 0.35em 0; }
+h4 { font-size: var(--fs-h4); margin: 0.15em 0 0.3em 0; }
+h5 { font-size: var(--fs-h5); margin: 0.15em 0 0.3em 0; }
+h6 { font-size: var(--fs-h6); margin: 0.15em 0 0.3em 0; }
+
+strong { color: #b3272d; font-weight: 700; }
+em { color: #243244; }
+a { color: #243244; text-decoration: underline; text-underline-offset: 0.15em; }
+
+/* 关键词高亮：与 strong 同款朱红，统一强调语言。实色（渐变字导出会透明）。 */
+mark.md2s-kw {
+  color: #b3272d;
+  font-weight: 700;
+  background: transparent;
+}
+
+ul, ol { margin: 0.25em 0; padding-left: 1.1em; }
+li { margin: 0.15em 0; line-height: 1.5; }
+
+/* 目录页：当前章朱红、其余石板灰——全主题只有这一处"点红"。
+   字号与 lecture 同规；子项认语义类 md2s-toc-sub，不认 -hN 后缀。 */
+section.md2s-toc > p.md2s-toc-title { color: #7c8796; font-size: var(--fs-h2); }
+section.md2s-toc > ol.md2s-toc-list { font-size: var(--fs-h3); }
+section.md2s-toc > ol.md2s-toc-list > li { color: #7c8796; line-height: 1.25; }
+section.md2s-toc > ol.md2s-toc-list > li.md2s-toc-current {
+  color: #b3272d;
+  font-weight: 600;
+}
+section.md2s-toc > ol.md2s-toc-list > li.md2s-toc-item.md2s-toc-sub {
+  font-weight: 400;
+}
+section.md2s-toc > ol.md2s-toc-list > li.md2s-toc-item.md2s-toc-sub.md2s-toc-current {
+  color: #b3272d;
+  font-weight: 600;
+}
+section.md2s-toc > ol.md2s-toc-list > li > .md2s-toc-page { color: #7c8796; font-size: 0.9em; }
+section.md2s-toc > ol.md2s-toc-list > li.md2s-toc-current > .md2s-toc-page { color: #b3272d; }
+
+li > ul, li > ol { margin-bottom: 0; }
+p { margin: 0.3em 0; }
+
+/* 中文排版：正文段落首行缩进 2 字符 */
+section p { text-indent: 2em; }
+section p.figcap,
+section .cover p { text-indent: 0; }
+
+/* 行内代码：中性冷灰 chip——深墨字，不再用绿。 */
+code {
+  font-family: "Cascadia Mono", "Consolas", "JetBrains Mono", monospace;
+  background: rgba(36, 50, 68, 0.06);
+  color: #243244;
+  padding: 0.05em 0.32em;
+  border-radius: 5px;
+  font-size: 0.9em;
+}
+
+/* 代码块：通透冷白玻璃卡 + 中性细边 + 柔阴影，左边框石板灰。 */
+pre {
+  font-family: "Cascadia Mono", "Consolas", "JetBrains Mono", monospace;
+  background: var(--wl-glass);
+  border: 1px solid var(--wl-edge);
+  border-left: 6px solid #7c8796;
+  border-radius: 8px;
+  padding: 16px 24px;
+  margin: 0.25em 0;
+  font-size: var(--fs-code);
+  line-height: 1.38;
+  -webkit-backdrop-filter: blur(18px) saturate(120%);
+  backdrop-filter: blur(18px) saturate(120%);
+  box-shadow: var(--wl-shadow);
+}
+
+pre > code {
+  background: transparent;
+  color: #243244;
+  padding: 0;
+  font-size: 1em;
+  border-radius: 0;
+}
+
+/* 引用：中性玻璃卡——冷白通透底 + 石板灰竖线 + 深墨字，全无彩色。 */
+blockquote {
+  background: rgba(255, 252, 242, 0.48);
+  border-left: 6px solid #7c8796;
+  color: #3c4a5c;
+  padding: 10px 24px;
+  margin: 0.3em 0;
+  font-size: var(--fs-quote);
+  border-radius: 0 8px 8px 0;
+  -webkit-backdrop-filter: blur(14px) saturate(120%);
+  backdrop-filter: blur(14px) saturate(120%);
+}
+
+blockquote code { background: rgba(36, 50, 68, 0.07); color: #243244; }
+
+/* 表格：全页唯一的彩色块是朱红表头（火·居上），表身冷灰——一抹红足够。 */
+section table {
+  display: table;
+  border-collapse: collapse;
+  font-size: var(--fs-table);
+  width: 100%;
+  max-width: 100%;
+  /* overflow 必须 visible：引擎按行跨页切表格靠它保留溢出内容，hidden 会裁掉续页行。 */
+  table-layout: auto;
+  margin: 0.25em auto;
+  overflow: visible;
+  -webkit-backdrop-filter: blur(12px) saturate(120%);
+  backdrop-filter: blur(12px) saturate(120%);
+}
+
+section table th,
+section table td {
+  overflow-wrap: break-word;
+  vertical-align: middle;
+  min-width: 3em;
+}
+
+section table th code,
+section table td code {
+  white-space: nowrap;
+}
+
+/* 表头朱红底白字：五行「火」，居表格之上，循「上红下黑」。这也是全主题
+   唯一使用朱红底的块级元素——收敛后不再有第二处彩色底。 */
+th {
+  background: #b3272d;
+  color: #ffffff;
+  font-weight: 700;
+  border: 1px solid #b3272d;
+  padding: 10px 22px;
+}
+
+td {
+  background: var(--wl-glass-soft);
+  border: 1px solid var(--wl-edge);
+  padding: 9px 22px;
+}
+/* 偶数行极淡暖灰：只做行分隔，与宣纸底同色温。 */
+tr:nth-child(even) td { background: rgba(120, 100, 60, 0.055); }
+
+img {
+  max-width: 92%;
+  max-height: 720px;
+  object-fit: contain;
+  display: block;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* 图表位图豁免高度钳制（大图交给引擎裸页缩放链）。 */
+img.md2slides-diagram { max-height: none; }
+
+section p.figcap {
+  text-align: center;
+  font-size: var(--fs-figcap);
+  color: #7c8796;
+  margin: 0.35em 0 0.1em 0;
+  line-height: 1.4;
+}
+
+/* 分栏容器（度量沿用 lecture，保证分页同构） */
+section .cols {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  justify-content: center;
+  align-self: stretch;
+  flex-grow: 1;
+  width: 100%;
+  gap: 40px;
+  margin: 0.2em 0;
+}
+
+section .cols > .col {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+section .cols > .col > :first-child { margin-top: 0; }
+section .cols > .col > :last-child { margin-bottom: 0; }
+section .cols img { width: 100%; max-height: 840px; }
+section .cols table { font-size: 30px; }
+section .cols pre { font-size: 28px; }
+section .cols h3 { margin-top: 0; }
+
+/* 短代码块放大（<=4 行；须放在 .cols pre 之后，同特异性靠顺序覆盖）。 */
+section .cols .bigcode pre,
+section .bigcode pre { font-size: var(--fs-code-short); }
+
+hr { border: 0; border-top: 1px solid var(--wl-edge-strong); margin: 1em 0; }
+section.lead { justify-content: center; }
+
+/* 封面 / 结尾页：题名朱红（唯一强调），其余深墨/石板灰。 */
+section .cover {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  height: 100%;
+  text-align: center;
+}
+
+section .cover h1 { font-size: 112px; border-bottom: none; }
+section .cover h2 { font-size: 76px; }
+section .cover p.subtitle { font-size: 56px; color: #243244; }
+section .cover p { font-size: 44px; color: #7c8796; }
+
+/* lead 标题页：白字压在深墨上，配朱红下边——唯一的一处深底，也守"上红"。 */
+section.lead h1 { color: #ffffff; border-bottom-color: #b3272d; }
+
+/* highlight.js 配色：灰阶为主 + 关键字朱红。代码不再是调色盘。
+   注释浅灰 / 关键字朱红 / 字符串深墨 / 数字中灰 / 标题深墨 / 内建深灰 / 属性中灰 */
+.hljs-comment, .hljs-quote { color: #8a94a2; font-style: italic; }
+.hljs-keyword, .hljs-selector-tag, .hljs-literal { color: #b3272d; font-weight: 600; }
+.hljs-string, .hljs-doctag { color: #243244; }
+.hljs-number, .hljs-symbol, .hljs-bullet { color: #5a6675; }
+.hljs-title, .hljs-section, .hljs-name { color: #243244; font-weight: 600; }
+.hljs-built_in, .hljs-builtin-name { color: #3c4a5c; }
+.hljs-attr, .hljs-attribute { color: #5a6675; }
