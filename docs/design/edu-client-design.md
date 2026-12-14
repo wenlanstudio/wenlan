@@ -15,6 +15,12 @@
 > 机房/演示用的**启动壳**，不再由账号菜单随手打开；学生判据改纯角色化
 > （文枢 `d751e33` 已下发 `wenshu-student` 标记角色）。§1 N2 / §2 / §5 /
 > §8 D10 / §9 均以此口径为准。
+>
+> **2026-12-13 历史口径提示**：§8 D1 的「三块人口不相交、教学侧永不使用
+> member」已被 `account-school-boundary.md` 修订——普通用户自助注册落
+> `system_users` 的 `REGULAR_TENANT`，与师生**同表分层**；`member` 继续不用。
+> D3「自主注册留给 web 端」保持成立，但补充注册后可配 `profile.school`（自述，
+> 与 `tenantId` 授权绑定分离）。冲突时以 `account-school-boundary.md` 为准。
 
 ## 1. 需求与已拍板决策
 

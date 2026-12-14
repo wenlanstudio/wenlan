@@ -387,5 +387,6 @@ JSON 字段：
 | 怎么用断言核对运行结果           | `samples/05-assert/`  |
 | MapReduce 整篇讲义怎么组织       | `samples/06-mrjob/`   |
 | 用 Maven 跑普通 Java 工程        | `samples/07-maven/`   |
+| 写本科毕业论文、套论文排版       | `samples/08-thesis/`  |
 
 样例只是示例，不是规范。样例和本文件冲突时，以本文件为准，并提示用户修正样例。
