@@ -219,9 +219,10 @@ const COMMAND_KEY_MAP: Record<string, string> = {
   'docs.user-guide': 'commands.docs.userGuide',
   'docs.markdown-syntax': 'commands.docs.markdownSyntax',
   // 极客模式：菜单栏隐藏后，帮助/关于/教学 workspace 从命令面板触达。
-  // 复用 menu.* / teaching.* 已有键（12 语言齐全），不新增文案。
+  // 帮助命令统一复用 menu.* / teaching.* 键（12 语言齐全），官网入口亦复用新增的 menu.help.website。
   'help.about': 'menu.help.about',
   'help.help-docs': 'menu.help.samplesGuide',
+  'help.website': 'menu.help.website',
   'help.changelog': 'menu.help.changelog',
   'help.markdown-reference': 'menu.help.markdownReference',
   'help.ask-question': 'menu.help.askQuestion',

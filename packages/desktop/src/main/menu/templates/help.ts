@@ -38,6 +38,13 @@ export default function(): MenuItemConstructorOptions {
         actions.showHelpDocs(browserWindow as BrowserWindow | undefined)
       }
     },
+    // 官网入口：与命令面板 help.website 是同一目的地，极客模式隐藏菜单栏后仍可达。
+    {
+      label: t('menu.help.website'),
+      click() {
+        shell.openExternal('https://wenlanstudio.cn')
+      }
+    },
     {
       type: 'separator'
     },

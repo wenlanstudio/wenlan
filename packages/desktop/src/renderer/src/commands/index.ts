@@ -733,6 +733,12 @@ const commands: CommandDescriptor[] = [
     }
   },
   {
+    id: 'help.website',
+    execute: async() => {
+      window.electron.shell.openExternal('https://wenlanstudio.cn')
+    }
+  },
+  {
     id: 'help.changelog',
     execute: async() => {
       window.electron.shell.openExternal('https://github.com/wenlanstudio/wenlan/releases')
