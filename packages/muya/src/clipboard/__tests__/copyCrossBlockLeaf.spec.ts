@@ -67,16 +67,30 @@ describe('cross-block copy with an atx-heading endpoint', () => {
         expect(text).toBe('# Heading\n\npa\n');
     });
 
-    it('drops the marker when the selection starts after it', () => {
+    it('keeps the marker when the selection starts at its visible edge', () => {
         const muya = bootMuya('# Heading\n\npara\n');
         const sp = muya.editor.scrollPage!;
         const heading = sp.firstContentInDescendant()!;
         const para = sp.lastContentInDescendant()!;
-        // from offset 2 ("# |Heading") through "pa"
+        // from offset 2 ("# |Heading") — the first visible character, right
+        // past the hidden `# ` marker — through "pa". The marker rides along
+        // so the paste still parses as a heading.
         stub(muya, heading, 2, para, 2);
 
         const { text } = muya.editor.clipboard.getClipboardData();
-        expect(text).toBe('Heading\n\npa\n');
+        expect(text).toBe('# Heading\n\npa\n');
+    });
+
+    it('drops the marker when the selection starts inside the visible text', () => {
+        const muya = bootMuya('# Heading\n\npara\n');
+        const sp = muya.editor.scrollPage!;
+        const heading = sp.firstContentInDescendant()!;
+        const para = sp.lastContentInDescendant()!;
+        // from offset 4 ("# He|ading") through "pa"
+        stub(muya, heading, 4, para, 2);
+
+        const { text } = muya.editor.clipboard.getClipboardData();
+        expect(text).toBe('ading\n\npa\n');
     });
 });
 

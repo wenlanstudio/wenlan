@@ -9,6 +9,7 @@ import type Clipboard from './index';
 import { SelectionDirection } from '../selection/types';
 import StateToMarkdown from '../state/stateToMarkdown';
 import { getClipBoardHtml, getSanitizeClipboardHtml } from '../utils/marked';
+import { atxMarkerPrefixLength } from './headingMarker';
 import { CopyType } from './types';
 
 export interface IClipboardPayload {
@@ -107,10 +108,16 @@ function truncateLeafState(
     offset: number,
     position: 'start' | 'end',
 ): TState {
+    // Dragging from an atx heading's first visible character lands the caret
+    // past its hidden `# ` marker. Fold the marker back in so copy keeps it
+    // and the pasted text still parses as a heading.
+    const cutAt = position === 'start'
+        ? offset - atxMarkerPrefixLength(leaf, offset)
+        : offset;
     const text
         = position === 'start'
-            ? leaf.text.substring(offset)
-            : leaf.text.substring(0, offset);
+            ? leaf.text.substring(cutAt)
+            : leaf.text.substring(0, cutAt);
 
     return { ...leafState, text } as TState;
 }
@@ -174,9 +181,11 @@ function buildRangeContainerState(
         if (startLeaf !== endLeaf)
             return fullState;
 
+        const cutAt = startOffset - atxMarkerPrefixLength(startLeaf, startOffset);
+
         return {
             ...fullState,
-            text: startLeaf.text.substring(startOffset, endOffset),
+            text: startLeaf.text.substring(cutAt, endOffset),
         } as TState;
     }
 
@@ -195,10 +204,11 @@ function buildRangeContainerState(
     if (startIdx === endIdx) {
         const child = childBlocks[startIdx];
         const childFull = childStates[startIdx] as TState & { children?: TState[] };
+        const cutAt = startOffset - atxMarkerPrefixLength(startLeaf, startOffset);
         const childState
             = childFull.children != null
                 ? buildRangeContainerState(child as Parent, startLeaf, startOffset, endLeaf, endOffset)
-                : { ...childFull, text: startLeaf.text.substring(startOffset, endOffset) } as TState;
+                : { ...childFull, text: startLeaf.text.substring(cutAt, endOffset) } as TState;
 
         return { ...fullState, children: [childState] } as TState;
     }
@@ -244,10 +254,15 @@ function appendPartialState(
         return;
     }
 
+    // Fold an atx heading's hidden marker back into a start-edge selection so
+    // the copied text re-parses as a heading instead of a plain paragraph.
+    const cutAt = position === 'start'
+        ? offset - atxMarkerPrefixLength(block, offset)
+        : offset;
     const truncated
         = position === 'start'
-            ? block.text.substring(offset)
-            : block.text.substring(0, offset);
+            ? block.text.substring(cutAt)
+            : block.text.substring(0, cutAt);
 
     // Blocks whose marker lives in meta, not in the text: setext heading (its
     // `===`/`---` underline) and the code-family (code-block, html-block,
@@ -341,8 +356,9 @@ export function serializeTextSelection(selection: ISelection): string {
         return '';
 
     if (isSelectionInSameBlock) {
-        const begin = Math.min(anchor.offset, focus.offset);
+        const rawBegin = Math.min(anchor.offset, focus.offset);
         const end = Math.max(anchor.offset, focus.offset);
+        const begin = rawBegin - atxMarkerPrefixLength(anchorBlock, rawBegin);
 
         return anchorBlock.text.substring(begin, end);
     }

@@ -13,6 +13,7 @@ import { ScrollPage } from '../block/scrollPage';
 import { CLASS_NAMES } from '../config';
 import { SelectionDirection, SelectionType } from '../selection/types';
 import { getBlock } from '../utils/dom';
+import { atxMarkerPrefixLength } from './headingMarker';
 
 /**
  * Whole-document selection predicate: the selection spans from the very first
@@ -430,9 +431,12 @@ export function cutSelection(clipboard: Clipboard): void {
 
     // Handler `cut` event in the same block.
     if (isSelectionInSameBlock) {
-        const startOffset
+        const rawStart
             = direction === SelectionDirection.FORWARD ? anchor.offset : focus.offset;
         const endOffset = direction === SelectionDirection.FORWARD ? focus.offset : anchor.offset;
+        // Deleting from an atx heading's first visible character must take its
+        // hidden `# ` marker with it, else an orphan marker stays behind.
+        const startOffset = rawStart - atxMarkerPrefixLength(anchorBlock, rawStart);
 
         replaceRange(anchorBlock, startOffset, endOffset, '');
 
@@ -465,13 +469,17 @@ export function cutSelection(clipboard: Clipboard): void {
     // only the structure strictly between the two leaves (and the emptied
     // end-side containers). The start block keeps its container — a list
     // item stays a list item, a quote stays a quote.
+    // When the start is an atx heading's first visible character, fold its
+    // hidden `# ` marker into the removed span so it doesn't strand an
+    // orphan `###` in place.
+    const cutAt = startOffset - atxMarkerPrefixLength(startBlock, startOffset);
     const { tail, lastRemoved, endsWholeTable } = resolveCutEnd(startBlock, endBlock, endOffset);
-    startBlock.text = startBlock.text.substring(0, startOffset) + tail;
+    startBlock.text = startBlock.text.substring(0, cutAt) + tail;
 
     if (lastRemoved)
         removeBlocks(startBlock, lastRemoved, endsWholeTable);
 
-    setCursorAndConvert(startBlock, startOffset);
+    setCursorAndConvert(startBlock, cutAt);
     resetIfEmpty(clipboard);
 }
 
