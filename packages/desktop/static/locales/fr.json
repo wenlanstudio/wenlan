@@ -1274,6 +1274,7 @@
     "existingMaterial": "Update existing",
     "materialName": "Material name",
     "course": "Cours",
+    "courseFolderMismatch": "Aucun cours nommé « {name} » n’existe dans Wenshu. Créez un cours du même nom ou renommez le dossier du projet.",
     "clazz": "Classe",
     "purposeLabel": "Purpose",
     "purpose1": "Reading",

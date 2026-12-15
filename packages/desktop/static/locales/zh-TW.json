@@ -1274,6 +1274,7 @@
     "existingMaterial": "更新既有講義",
     "materialName": "講義名稱",
     "course": "課程",
+    "courseFolderMismatch": "文樞中沒有名為「{name}」的課程。請先建立同名課程，或修改工程資料夾名稱。",
     "clazz": "教學班",
     "purposeLabel": "發佈用途",
     "purpose1": "資料查閱",

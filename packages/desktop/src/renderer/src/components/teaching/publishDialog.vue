@@ -29,18 +29,12 @@
 
       <div class="form-row">
         <span class="form-label">{{ t('teaching.course') }}</span>
-        <el-select
-          v-model="form.courseId"
-          :placeholder="t('teaching.course')"
-          @change="onCourseChange"
+        <div
+          class="form-value"
+          :title="resolvedCourseName"
         >
-          <el-option
-            v-for="item in courses"
-            :key="item.id"
-            :label="item.name"
-            :value="item.id"
-          />
-        </el-select>
+          {{ resolvedCourseName }}
+        </div>
       </div>
 
       <div
@@ -121,6 +115,9 @@
  * 用户可见字段只剩讲义 / 课程 / 班级：
  * - 讲义名取当前文档文件名（不手填）；用途固定「资料查阅」(1)；
  *   版本不显示，沿用「内容未变复用、变了新建」的自动行为。
+ * - 课程不再手填：课程名 = 用户打开的工程文件夹名（用户裁决），
+ *   发布时按同名去 /teaching/course/simple-list 匹配 courseId；
+ *   找不到同名课程就拦住发布并提示，绝不落到别的课程上。
  * - purpose=1 使后端走零引擎直发链（无 parse/derive），投影引擎不在发布链上。
  *
  * 保留的设计约束：
@@ -133,6 +130,7 @@ import { storeToRefs } from 'pinia'
 import { t } from '@/i18n'
 import { useAuthStore } from '@/store/auth'
 import { useEditorStore } from '@/store/editor'
+import { useProjectStore } from '@/store/project'
 import {
   hashContent,
   useTeachingStore,
@@ -154,6 +152,7 @@ type Method = 'GET' | 'POST' | 'PUT' | 'DELETE'
 
 const auth = useAuthStore()
 const editorStore = useEditorStore()
+const projectStore = useProjectStore()
 const teachingStore = useTeachingStore()
 const { state } = storeToRefs(auth)
 const { currentFile } = storeToRefs(editorStore)
@@ -183,6 +182,17 @@ const fileName = computed(() =>
   pathname.value ? window.path.basename(pathname.value).replace(/\.[^.]+$/, '') : ''
 )
 const contentHash = computed(() => hashContent(content.value))
+// 课程名 = 工程文件夹名（不再由老师填写）。单文档 / 教学树入口没有工程根时，
+// 沿用调用方预填的 courseId，但下拉依然不出现。
+const folderCourseName = computed(() =>
+  projectStore.IS_WORKSPACE_ROOT() ? window.path.basename(projectStore.GET_ROOT_DIRECTORY()) : ''
+)
+const resolvedCourseName = computed(
+  () =>
+    folderCourseName.value ||
+    courses.value.find((item) => item.id === form.courseId)?.name ||
+    ''
+)
 const meta = computed<SavedPublishMeta | null>(() =>
   pathname.value ? teachingStore.metaFor(pathname.value) : null
 )
@@ -232,8 +242,30 @@ const request = async <T,>(
   return res.data
 }
 
+/** 课程由文件夹名决定：同名匹配不到就拦住发布，绝不落到别的课程上。 */
+const resolveCourse = (): void => {
+  const name = folderCourseName.value.trim()
+  if (!name) {
+    // 教学树入口没有工程根：沿用调用方预填的课程，但界面同样不给改。
+    form.courseId = prefill.value.courseId ?? meta.value?.courseId ?? null
+    return
+  }
+  const matched = courses.value.find((item) => item.name.trim() === name)
+  form.courseId = matched?.id ?? null
+  if (!matched) {
+    error.value = t('teaching.courseFolderMismatch', { name })
+    return
+  }
+  // 文件夹指向的课程和本地 meta 不同：旧讲义 / 班级不能带过去。
+  if (form.courseId !== meta.value?.courseId) {
+    form.materialId = null
+    form.classIds = []
+  }
+}
+
 const loadCourses = async (): Promise<void> => {
   courses.value = await request<SimpleItem[]>('/teaching/course/simple-list')
+  resolveCourse()
 }
 
 const loadClasses = async (courseId: number | null): Promise<void> => {
@@ -248,11 +280,6 @@ const loadMaterials = async (courseId: number | null): Promise<void> => {
   })
 }
 
-const onCourseChange = (): void => {
-  void loadClasses(form.courseId)
-  void loadMaterials(form.courseId)
-}
-
 const onMaterialChange = (): void => {
   // 版本下拉未做成显式选择：auto 模式从本地元数据复用，避免多余请求。
 }
@@ -260,7 +287,7 @@ const onMaterialChange = (): void => {
 const resetForm = (): void => {
   form.mode = 'existing'
   form.materialId = prefill.value.materialId ?? meta.value?.materialId ?? null
-  form.courseId = prefill.value.courseId ?? meta.value?.courseId ?? null
+  form.courseId = null
   form.classIds = meta.value?.classIds ? [...meta.value.classIds] : []
   // 第一步文枢只做资料中转：用途固定「资料查阅」(1)，后端据此走零引擎直发链。
   // 不沿用本地 meta 的旧 purpose，否则发过作业/考试的文档会带出考核用途又踩引擎。
@@ -274,15 +301,19 @@ const resetForm = (): void => {
 const onOpen = (): void => {
   resetForm()
   if (!state.value.loggedIn) return
-  void loadCourses().catch((e: Error) => {
-    error.value = e.message
-  })
-  void loadClasses(form.courseId).catch((e: Error) => {
-    error.value = e.message
-  })
-  void loadMaterials(form.courseId).catch((e: Error) => {
-    error.value = e.message
-  })
+  void loadCourses()
+    .then(() => {
+      if (!form.courseId) return
+      void loadClasses(form.courseId).catch((e: Error) => {
+        error.value = e.message
+      })
+      void loadMaterials(form.courseId).catch((e: Error) => {
+        error.value = e.message
+      })
+    })
+    .catch((e: Error) => {
+      error.value = e.message
+    })
   if (pathname.value) teachingStore.restoreLast(pathname.value)
 }
 
@@ -447,6 +478,16 @@ onMounted(() => {
 
 .form-row :deep(.el-select) {
   flex: 1;
+}
+
+.form-value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  color: var(--editorColor, #333);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .publish-step,

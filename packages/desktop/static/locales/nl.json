@@ -1274,6 +1274,7 @@
     "existingMaterial": "Update existing",
     "materialName": "Material name",
     "course": "Cursus",
+    "courseFolderMismatch": "Er bestaat geen cursus met de naam \"{name}\" in Wenshu. Maak een cursus met die naam of hernoem de projectmap.",
     "clazz": "Klas",
     "purposeLabel": "Purpose",
     "purpose1": "Reading",

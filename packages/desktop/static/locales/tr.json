@@ -1274,6 +1274,7 @@
     "existingMaterial": "Update existing",
     "materialName": "Material name",
     "course": "Ders",
+    "courseFolderMismatch": "Wenshu'da \"{name}\" adlı bir kurs yok. Aynı adda bir kurs oluşturun veya proje klasörünü yeniden adlandırın.",
     "clazz": "Sınıf",
     "purposeLabel": "Purpose",
     "purpose1": "Reading",

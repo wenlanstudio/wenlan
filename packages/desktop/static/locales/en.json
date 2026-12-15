@@ -1274,6 +1274,7 @@
     "existingMaterial": "Update existing",
     "materialName": "Material name",
     "course": "Course",
+    "courseFolderMismatch": "No course named \"{name}\" exists in Wenshu. Create a course with that name or rename the project folder.",
     "clazz": "Class",
     "purposeLabel": "Purpose",
     "purpose1": "Reading",

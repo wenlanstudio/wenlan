@@ -1274,6 +1274,7 @@
     "existingMaterial": "Update existing",
     "materialName": "Material name",
     "course": "科目",
+    "courseFolderMismatch": "文枢に「{name}」というコースはありません。同名のコースを作成するか、プロジェクトフォルダーの名前を変更してください。",
     "clazz": "クラス",
     "purposeLabel": "Purpose",
     "purpose1": "Reading",

@@ -1274,6 +1274,7 @@
     "existingMaterial": "Update existing",
     "materialName": "Material name",
     "course": "Курс",
+    "courseFolderMismatch": "В Wenshu нет курса с названием «{name}». Создайте курс с таким названием или переименуйте папку проекта.",
     "clazz": "Группа",
     "purposeLabel": "Purpose",
     "purpose1": "Reading",

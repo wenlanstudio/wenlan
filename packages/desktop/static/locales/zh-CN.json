@@ -1274,6 +1274,7 @@
     "existingMaterial": "更新已有讲义",
     "materialName": "讲义名称",
     "course": "课程",
+    "courseFolderMismatch": "文枢中没有名为「{name}」的课程。请先建同名课程，或修改工程文件夹名。",
     "clazz": "教学班",
     "purposeLabel": "发布用途",
     "purpose1": "资料查阅",
