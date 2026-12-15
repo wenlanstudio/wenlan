@@ -273,9 +273,9 @@ export const usePreferencesStore = defineStore('preferences', {
     plantumlJarPath: '',
     plantumlJavaPath: '',
 
-    theme: 'typora',
-    followSystemTheme: true,
-    lightModeTheme: 'typora',
+    theme: 'wenlan',
+    followSystemTheme: false,
+    lightModeTheme: 'wenlan',
     darkModeTheme: 'dark',
     customCss: '',
 

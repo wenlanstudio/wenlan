@@ -427,10 +427,7 @@ class AppMenu {
       }
 
       themeMenus.submenu.items.forEach((item) => {
-        if (item.type === 'radio' && typeof followSystemTheme !== 'undefined') {
-          item.enabled = !followSystemTheme
-        }
-
+        // 主题项不再随"跟随系统"禁用：始终可点，点选即退出跟随。
         if (item.id === 'follow-system-theme' && typeof followSystemTheme !== 'undefined') {
           item.checked = followSystemTheme
         }

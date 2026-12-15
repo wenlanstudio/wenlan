@@ -86,7 +86,7 @@
   "plantumlJarPath": "",
   "plantumlJavaPath": "",
   "theme": "wenlan",
-  "followSystemTheme": true,
+  "followSystemTheme": false,
   "lightModeTheme": "wenlan",
   "darkModeTheme": "dark",
   "customCss": "",

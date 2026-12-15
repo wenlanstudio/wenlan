@@ -628,7 +628,8 @@ const commands: CommandDescriptor[] = [
       }
     ],
     executeSubcommand: async(_, theme) => {
-      window.electron.ipcRenderer.send('mt::set-user-preference', { theme })
+      // 命令面板选主题也直接生效：退出跟随系统，避免系统主题变化覆盖选择。
+      window.electron.ipcRenderer.send('mt::set-user-preference', { theme, followSystemTheme: false })
     }
   },
 

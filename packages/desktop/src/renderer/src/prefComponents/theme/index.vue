@@ -10,14 +10,6 @@
 
     <div
       v-if="followSystemTheme"
-      class="notes"
-    >
-      <!-- The marker is punctuation, not prose, so it stays out of the locale files. -->
-      <span aria-hidden="true">*</span> {{ t('preferences.theme.followSystemNote') }}
-    </div>
-
-    <div
-      v-if="followSystemTheme"
       class="mode-themes-row"
     >
       <cur-select
@@ -41,14 +33,8 @@
         v-for="themeItem of themes"
         :key="themeItem.name"
         class="theme"
-        :class="[
-          themeItem.name,
-          {
-            active: themeItem.name === theme,
-            disabled: followSystemTheme
-          }
-        ]"
-        @click="!followSystemTheme && onSelectChange('theme', themeItem.name)"
+        :class="[themeItem.name, { active: themeItem.name === theme }]"
+        @click="selectTheme(themeItem.name)"
       >
         <!-- eslint-disable-next-line vue/no-v-html -->
         <div v-html="themeItem.html" />
@@ -144,6 +130,15 @@ onMounted(async () => {
 
 const onSelectChange = (type: keyof PreferencesState, value: unknown): void => {
   preferenceStore.SET_SINGLE_PREFERENCE({ type, value })
+}
+
+// 跟随系统开启时也允许直接点选主题：先退出跟随，再应用所选主题，
+// 否则系统主题变化会立刻把这次选择覆盖掉。
+const selectTheme = (name: string): void => {
+  if (followSystemTheme.value) {
+    preferenceStore.SET_SINGLE_PREFERENCE({ type: 'followSystemTheme', value: false })
+  }
+  preferenceStore.SET_SINGLE_PREFERENCE({ type: 'theme', value: name })
 }
 </script>
 
@@ -435,22 +430,11 @@ const onSelectChange = (type: keyof PreferencesState, value: unknown): void => {
       }
     }
 
-    /* Disabled state when followSystemTheme is on */
-    &.disabled {
-      opacity: 0.4;
-      cursor: not-allowed;
-    }
-
     /* Active theme - use outline instead of border to avoid layout shift? */
     &.active {
       box-shadow: var(--floatShadow);
       outline: 2px solid var(--themeColor);
       outline-offset: -2px;
-    }
-
-    /* Active + disabled: slightly more visible */
-    &.disabled.active {
-      opacity: 0.7;
     }
   }
   & h3 {

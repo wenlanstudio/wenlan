@@ -27,6 +27,8 @@
   --wenlan-glow: rgba(33, 181, 111, 0.09);
   --wenlan-edge: rgba(33, 181, 111, 0.13);
   --wenlan-sheen: rgba(247, 249, 252, 0.86);
+  /* 菜单浮层直接压在编辑区代码上：必须用不透明底，通透底会透出底下的代码文字 */
+  --wenlan-menu-bg: #ffffff;
   --wenlan-shadow: 0 1px 2px rgba(0, 0, 0, 0.03), 0 6px 20px rgba(0, 0, 0, 0.05);
 }
 
@@ -70,9 +72,11 @@ pre[class*='language-'] {
 }
 
 /* 应用内菜单下拉（menuDropdown.vue）+ 极客模式菜单浮层（menuBar.vue）：
-   4px→8px 圆角、18% 重阴影→柔阴影、边线淡绿、底改通透冷白 */
+   4px→8px 圆角、18% 重阴影→柔阴影、边线淡绿。
+   背景用不透明纯白而非 --wenlan-sheen：菜单浮在代码之上，半透明底会把
+   底下的代码文字透出来，形成过强的"玻璃感"（截图中的格式菜单）。 */
 .menu-dropdown {
-  background: var(--wenlan-sheen) !important;
+  background: var(--wenlan-menu-bg) !important;
   border: 1px solid var(--wenlan-edge) !important;
   border-radius: 8px !important;
   box-shadow: var(--wenlan-shadow) !important;
@@ -81,7 +85,7 @@ pre[class*='language-'] {
   background: var(--wenlan-edge) !important;
 }
 .menu-bar-roots.is-geek-float {
-  background: var(--wenlan-sheen) !important;
+  background: var(--wenlan-menu-bg) !important;
   border: 1px solid var(--wenlan-edge) !important;
   border-radius: 8px !important;
   box-shadow: var(--wenlan-shadow) !important;
