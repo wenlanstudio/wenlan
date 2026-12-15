@@ -8,7 +8,52 @@
     @update:model-value="onVisibleChange"
     @open="onOpen"
   >
-    <div v-if="blockReason">
+    <div
+      v-if="published"
+      class="publish-done"
+    >
+      <div
+        class="done-emblem"
+        aria-hidden="true"
+      >
+        <svg
+          viewBox="0 0 56 56"
+          width="56"
+          height="56"
+        >
+          <circle
+            cx="28"
+            cy="28"
+            r="27"
+            class="done-emblem-halo"
+          />
+          <circle
+            cx="28"
+            cy="28"
+            r="21"
+            class="done-emblem-disc"
+          />
+          <path
+            d="M18 28.5 L25 35.5 L38 21.5"
+            class="done-emblem-tick"
+          />
+        </svg>
+      </div>
+      <div class="done-title">
+        {{ t('teaching.success') }}
+      </div>
+      <dl class="done-meta">
+        <dt>{{ t('teaching.material') }}</dt>
+        <dd>{{ published.materialName }}</dd>
+        <dt>{{ t('teaching.course') }}</dt>
+        <dd>{{ published.courseName }}</dd>
+        <dt>{{ t('teaching.version') }}</dt>
+        <dd>v{{ published.versionNo }}</dd>
+        <dt>{{ t('teaching.clazz') }}</dt>
+        <dd>{{ published.classes.join('、') }}</dd>
+      </dl>
+    </div>
+    <div v-else-if="blockReason">
       {{ blockReason }}
     </div>
     <div
@@ -84,26 +129,30 @@
       >
         {{ error }}
       </div>
-      <div
-        v-if="success"
-        class="publish-success"
-      >
-        {{ success }}
-      </div>
     </div>
 
     <template #footer>
-      <el-button @click="teachingStore.closePublish()">
-        {{ t('common.cancel') }}
-      </el-button>
-      <el-button
-        type="primary"
-        :disabled="!canSubmit || publishing"
-        :loading="publishing"
-        @click="publish"
-      >
-        {{ t('teaching.publishButton') }}
-      </el-button>
+      <template v-if="published">
+        <el-button
+          type="primary"
+          @click="teachingStore.closePublish()"
+        >
+          {{ t('common.ok') }}
+        </el-button>
+      </template>
+      <template v-else>
+        <el-button @click="teachingStore.closePublish()">
+          {{ t('common.cancel') }}
+        </el-button>
+        <el-button
+          type="primary"
+          :disabled="!canSubmit || publishing"
+          :loading="publishing"
+          @click="publish"
+        >
+          {{ t('teaching.publishButton') }}
+        </el-button>
+      </template>
     </template>
   </el-dialog>
 </template>
@@ -148,6 +197,14 @@ interface VersionItem {
   versionNo: number
 }
 
+/** 发布成功页展示的本次发布摘要。 */
+interface PublishResult {
+  materialName: string
+  courseName: string
+  versionNo: number
+  classes: string[]
+}
+
 type Method = 'GET' | 'POST' | 'PUT' | 'DELETE'
 
 const auth = useAuthStore()
@@ -173,7 +230,7 @@ const materials = ref<SimpleItem[]>([])
 const publishing = ref(false)
 const step = ref('')
 const error = ref('')
-const success = ref('')
+const published = ref<PublishResult | null>(null)
 
 const pathname = computed(() => currentFile.value?.pathname ?? '')
 const content = computed(() => currentFile.value?.markdown ?? '')
@@ -295,7 +352,7 @@ const resetForm = (): void => {
   form.versionMode = 'auto'
   step.value = ''
   error.value = ''
-  success.value = ''
+  published.value = null
 }
 
 const onOpen = (): void => {
@@ -340,7 +397,17 @@ const publish = async (): Promise<void> => {
   if (!canSubmit.value || publishing.value) return
   publishing.value = true
   error.value = ''
-  success.value = ''
+  published.value = null
+
+  // 表单在成功后会被成功页替换，先把摘要字段定格下来。
+  const summary: PublishResult = {
+    materialName: fileName.value,
+    courseName: resolvedCourseName.value,
+    versionNo: 0,
+    classes: form.classIds.map(
+      (id) => classes.value.find((item) => item.id === id)?.name ?? `#${id}`
+    )
+  }
 
   let createdVersionId: number | null = null
   let createdVersionNo = 0
@@ -429,7 +496,8 @@ const publish = async (): Promise<void> => {
       releases
     })
     step.value = ''
-    success.value = t('teaching.success')
+    summary.versionNo = versionNo
+    published.value = summary
   } catch (e) {
     step.value = ''
     error.value = `${t('teaching.errorPrefix')}：${(e as Error).message}`
@@ -491,8 +559,7 @@ onMounted(() => {
 }
 
 .publish-step,
-.publish-error,
-.publish-success {
+.publish-error {
   font-size: 12px;
   color: var(--editorColor60, #666);
 }
@@ -506,7 +573,69 @@ onMounted(() => {
   word-break: break-all;
 }
 
-.publish-success {
-  color: #0f6e56;
+/* 成功页跟随编辑器主题（与登录卡同源变量）：主题色圆章 + 柔和底摘要卡，
+   浅/深主题各自成立，不用硬编码绿。 */
+.publish-done {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 20px 0 8px;
+}
+
+.done-emblem {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 14px;
+}
+
+.done-emblem-halo {
+  fill: var(--themeColor20);
+}
+
+.done-emblem-disc {
+  fill: var(--themeColor);
+}
+
+.done-emblem-tick {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 3.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.done-title {
+  margin-bottom: 18px;
+  color: var(--editorColor80);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+}
+
+.done-meta {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 68px 1fr;
+  align-items: baseline;
+  gap: 12px 10px;
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+  padding: 16px 18px;
+  border-radius: 10px;
+  background: var(--editorColor04);
+}
+
+.done-meta dt {
+  color: var(--editorColor50);
+  font-size: 12px;
+}
+
+.done-meta dd {
+  margin: 0;
+  color: var(--editorColor80);
+  font-size: 13px;
+  word-break: break-all;
 }
 </style>
