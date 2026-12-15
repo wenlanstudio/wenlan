@@ -352,20 +352,74 @@ const loadAll = async (): Promise<void> => {
   }
 }
 
+/** 同一课程并发点击只发一次；拿到新数据前旧列表照常显示，失败也保留旧数据 */
+const materialLoads = new Map<number, Promise<void>>()
+
+const loadMaterials = (courseId: number, silent: boolean): Promise<void> => {
+  const inFlight = materialLoads.get(courseId)
+  if (inFlight) return inFlight
+  const task = (async () => {
+    try {
+      const res = await window.auth.request<SimpleItem[]>({
+        url: '/teaching/material/simple-list',
+        params: { courseId }
+      })
+      if (!res.ok) throw new Error(res.error ?? `HTTP ${res.status}`)
+      materials[courseId] = [...(res.data ?? [])].sort((a, b) =>
+        naturalCompare(a.name, b.name)
+      )
+      if (!silent) error.value = ''
+    } catch (e) {
+      // 静默刷新失败保留旧列表；首次加载失败才提示，并终止「…」态
+      if (!silent) {
+        if (materials[courseId] === undefined) materials[courseId] = []
+        error.value = (e as Error).message
+      }
+    } finally {
+      materialLoads.delete(courseId)
+    }
+  })()
+  materialLoads.set(courseId, task)
+  return task
+}
+
 const toggleCourse = async (courseId: number): Promise<void> => {
   expanded[courseId] = !expanded[courseId]
-  if (!expanded[courseId] || materials[courseId] !== undefined) return
-  const res = await window.auth.request<SimpleItem[]>({
-    url: '/teaching/material/simple-list',
-    params: { courseId }
-  })
-    materials[courseId] = res.ok
-      ? [...(res.data ?? [])].sort((a, b) => naturalCompare(a.name, b.name))
-      : []
+  if (!expanded[courseId]) return
+  // 每次展开都重新拉取；已有数据时静默刷新（不显示 …，不清空、失败保留旧数据）
+  await loadMaterials(courseId, materials[courseId] !== undefined)
+}
+
+/** 每次展开课程按 courseId 重新拉取学生发布列表；同一课程并发点击只发一次 */
+const studentLoads = new Map<number, Promise<void>>()
+
+const reloadStudentForCourse = (courseId: number, silent: boolean): Promise<void> => {
+  const inFlight = studentLoads.get(courseId)
+  if (inFlight) return inFlight
+  const task = (async () => {
+    try {
+      const res = await window.auth.request<StudentRelease[]>({
+        url: '/teaching/student/releases'
+      })
+      if (!res.ok) throw new Error(res.error ?? `HTTP ${res.status}`)
+      // 只替换 releases，不动 expanded；失败时旧列表原样保留
+      releases.value = res.data ?? []
+      if (!silent) error.value = ''
+    } catch (e) {
+      if (!silent) error.value = (e as Error).message
+    } finally {
+      studentLoads.delete(courseId)
+    }
+  })()
+  studentLoads.set(courseId, task)
+  return task
 }
 
 const toggleGroup = (courseId: number): void => {
   expanded[courseId] = !expanded[courseId]
+  if (!expanded[courseId]) return
+  // 每次展开都重新拉取；已有数据时静默刷新（不清空、失败保留旧数据）
+  void reloadStudentForCourse(courseId, studentGroups.value.length > 0)
 }
 
 const openPublish = (courseId: number, material: SimpleItem): void => {

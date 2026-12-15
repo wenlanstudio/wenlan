@@ -197,16 +197,28 @@ const rows = computed<Row[]>(() => {
 
 const refresh = async (silent = false): Promise<void> => {
   if (!cloud) return
-  if (!silent) loading.value = true
+  if (!silent) {
+    loading.value = true
+    error.value = ''
+  }
   try {
     nodes.value = await cloud.list()
     currentId.value = cloud.currentId()
-    error.value = ''
   } catch (e) {
-    error.value = (e as Error).message
+    // 静默刷新失败时保留旧列表：不写 error，避免错误提示盖住列表打断阅读
+    if (!silent) error.value = (e as Error).message
   } finally {
     loading.value = false
   }
+}
+
+/** 点击节点 / 树变化后的静默刷新：合并同一时刻的请求，避免重复拉取 */
+let silentInFlight: Promise<void> | null = null
+const refreshSilent = (): void => {
+  if (silentInFlight) return
+  silentInFlight = refresh(true).finally(() => {
+    silentInFlight = null
+  })
 }
 
 const open = async (node: CloudDoc): Promise<void> => {
@@ -219,8 +231,14 @@ const open = async (node: CloudDoc): Promise<void> => {
 }
 
 const onRowClick = (node: CloudDoc): void => {
-  if (node.isDir) toggle(node.id)
-  else void open(node)
+  if (renamingId.value) return
+  if (node.isDir) {
+    toggle(node.id)
+    // 目录展开不触发 notifyCloud，显式刷新；文档点击由 open() → notifyCloud 统一刷新
+    refreshSilent()
+  } else {
+    void open(node)
+  }
 }
 
 const toggle = (id: string): void => {
@@ -347,7 +365,7 @@ let off: (() => void) | null = null
 onMounted(() => {
   off = cloud?.onChange(() => {
     currentId.value = cloud?.currentId() ?? null
-    void refresh(true)
+    refreshSilent()
   }) ?? null
   void refresh()
 })
