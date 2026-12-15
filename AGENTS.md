@@ -57,7 +57,7 @@ MarkText is a WYSIWYG markdown editor built on Electron + Vue 3. It supports Com
 ## Directory Structure
 
 This is a pnpm workspace. Five packages live under `packages/` (desktop,
-muya, md2slides, mdcode2run, website), and the root holds only shared
+muya, md2slides, mdcode2run, web), and the root holds only shared
 tooling and CI-facing scripts.
 
 For authoring and teaching-document syntax, `samples/` is the canonical
@@ -75,14 +75,15 @@ user-side AI — one source for the user docs and the AI spec.
                             marktext ...`. CI invocations are unchanged.
   pnpm-workspace.yaml       `packages: ['packages/*']` plus allowBuilds.
   pnpm-lock.yaml            Single lockfile, shared across all packages.
-  eslint.config.js          Root ESLint v9 flat config (covers desktop;
-                            the website has its own ESLint v8 config and is
-                            ignored here).
+  eslint.config.js          Root ESLint v9 flat config (covers desktop).
   scripts/                  Workspace-level scripts. postinstall.ts,
                             minify-locales.ts, generateThirdPartyLicense.ts,
                             validateLicenses.ts, thirdPartyChecker.ts all
                             target packages/desktop internally.
-  docs/                     Long-form developer docs.
+  docs/                     Long-form developer docs. docs/design/ holds
+                            design decisions; docs/dev/ holds the deep
+                            developer guides (architecture, IPC, TypeScript,
+                            debugging, Windows setup, performance).
   samples/                  Canonical authoring examples (00-start → 06-mrjob)
                             plus AUTHORING-SPEC.md, the single source of truth
                             for all formal document config keys.
@@ -149,11 +150,9 @@ user-side AI — one source for the user docs and the AI spec.
                             wired in playwright.config.ts but deferred
                             until BACKLOG Phase 3 lands engine-independent
                             specs.
-    website/                marktext-website (Vite + React 18). Standalone
-                            toolchain; depends on @muyajs/core from npm,
-                            not on the local workspace. Not part of desktop
-                            CI today.
-      src/ / public/ / build/ / vite.config.ts / tsconfig.json
+    web/                    wenlan-web — browser edition of the editor
+                            (served at /editor/). Separate build from the
+                            desktop app; see root `dev:web` / `build:web`.
 ```
 
 The root has no `src/`, `test/`, `static/`, or `build/` of its own anymore — they all live in `packages/desktop/`.
@@ -191,9 +190,9 @@ pnpm run minify-locales
 pnpm run perf:inspect       # attach when ready
 pnpm run perf:inspect-brk   # break on first line
 
-# Website (not yet wired into CI)
-pnpm --filter marktext-website dev      # Vite dev server
-pnpm --filter marktext-website build    # static build → packages/website/build/
+# Web edition (browser build, not part of desktop CI)
+pnpm run dev:web        # pnpm --filter wenlan-web dev
+pnpm run build:web      # pnpm --filter wenlan-web build
 ```
 
 If you need to invoke a script directly inside a package, use
@@ -236,7 +235,7 @@ Enforced by ESLint + Prettier. Run `pnpm run lint` and `pnpm run typecheck` befo
 - 2-space indentation
 - No semicolons
 - Single quotes
-- TypeScript with `strict: true`; see `packages/website/content/docs/dev/TYPESCRIPT.md`
+- TypeScript with `strict: true`; see `docs/dev/TYPESCRIPT.md`
 - Cross-process types live in `packages/desktop/src/shared/types/`; ambient declarations in `packages/desktop/src/types/`
 - IPC channels are typed via the contract in `packages/desktop/src/shared/types/ipc.ts`
 - The renderer is fully sandboxed — every IPC and Node access goes through `window.electron.*` / `window.fileUtils.*` etc. (typed in `packages/desktop/src/types/global.d.ts`)
@@ -279,21 +278,20 @@ Muya  (packages/muya/)              ← workspace package @muyajs/core
 
 Most IPC channels between main and renderer use the `mt::` prefix (e.g. `mt::open-new-tab`, `mt::file-saved`). Some internal channels do not follow this convention (e.g. `language-changed`).
 
-See `packages/website/content/docs/dev/IPC.md` for conventions and examples.
+See `docs/dev/IPC.md` for conventions and examples.
 
 ## Further Reading
 
-`packages/website/content/docs/dev/` contains the deeper developer documentation referenced by this guide. Same files are published as the developer docs section on <https://marktext.me/docs/dev/overview>:
+`docs/dev/` contains the deeper developer documentation referenced by this guide:
 
 - `ARCHITECTURE.md` — process/module layering beyond the summary above
-- `BUILD.md` — full platform build prerequisites (including the Arch Linux deps added recently)
 - `DEBUGGING.md` — attaching debuggers to main/renderer processes
-- `INTERFACE.md` — Muya and renderer public interfaces
 - `IPC.md` — full IPC channel catalog and `mt::` conventions
-- `LINUX_DEV.md` — Linux-specific dev environment setup
+- `TYPESCRIPT.md` — tsconfig layout, path aliases, IPC contract, strict-mode landmines
 - `WINDOWS_DEV.md` — Windows-specific dev environment setup (VS 2022 toolchain, mirrors, local packaging)
 - `PERFORMANCE.md` — perf measurement workflow (pairs with `pnpm run perf:inspect`)
-- `RELEASE.md` / `RELEASE_HOTFIX.md` — release process
+
+Local setup quickstart lives in `DEVELOPMENT-SETUP.md` at the repo root. Release process is driven by `.github/workflows/release.yml`.
 
 ## Important Build Notes
 
