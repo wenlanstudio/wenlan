@@ -244,8 +244,11 @@ const handleTabClick = (id: SidebarTab): void => {
 
 .side-bar-tabs {
   display: flex;
-  justify-content: center;
-  gap: 20px;
+  /* 与极客视图统一：space-between 把四个 tab 等距铺满整行。原先 center
+     配上大纲的 margin-left:auto 会让 auto 外边距吃掉全部剩余空间，
+     前三个 tab 挤在左侧、大纲孤零零贴右，视觉上极不均匀。 */
+  justify-content: space-between;
+  gap: 0;
   padding: 10px 12px 0;
   flex-shrink: 0;
 }
@@ -267,9 +270,10 @@ const handleTabClick = (id: SidebarTab): void => {
   height: 16px;
 }
 
-/* 大纲推到最右：auto 外边距吃掉剩余空间，优先于 justify-content 的居中 */
+/* 「大纲」仍排在末位，但在普通视图下不再靠 auto 外边距顶到最右——
+   全行交给 space-between 等距分布；极客视图沿用同为 space-between 的规则。 */
 .side-bar-tabs .tab.is-right {
-  margin-left: auto;
+  margin-left: 0;
 }
 
 .side-bar-tabs .tab:hover {
