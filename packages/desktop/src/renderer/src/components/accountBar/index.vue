@@ -34,6 +34,7 @@
     <el-dropdown
       v-else
       trigger="click"
+      popper-class="wenlan-account-menu"
       @command="onCommand"
     >
       <div
@@ -62,43 +63,39 @@
               v-for="p in profiles"
               :key="p.key"
               :command="`profile:${p.key}`"
+              :class="{ 'identity-active': p.active }"
             >
               <span class="identity-row">
-                <span class="identity-check">{{ p.active ? '✓' : '' }}</span>
+                <span class="identity-check">
+                  <el-icon v-if="p.active"><Check /></el-icon>
+                </span>
                 <span class="identity-name">{{ identityLabel(p) }}</span>
                 <span
                   v-if="!p.active"
                   class="identity-remove"
                   :title="t('account.removeIdentity')"
                   @click.stop="onRemoveProfile(p.key, $event)"
-                >×</span>
+                >
+                  <el-icon><Close /></el-icon>
+                </span>
               </span>
             </el-dropdown-item>
             <el-dropdown-item
               command="add-identity"
               divided
             >
+              <el-icon><Plus /></el-icon>
               {{ t('account.addIdentity') }}
             </el-dropdown-item>
           </template>
-          <!-- 教学/发布只对教育账号（tenant≠2）开放；常规手机号用户是普通用户，不进教学侧。 -->
+          <!-- 菜单只保留身份切换与退出：发布走文档右键 / 命令面板 / 状态栏，
+               教学走右侧边栏「教学」Tab，避免这里的泛化入口产生歧义。 -->
           <el-dropdown-item
-            v-if="auth.isEducationAccount && !auth.isStudent && !browserHost"
-            command="publish"
-            :divided="browserHost || profiles.length === 0"
-          >
-            {{ t('teaching.publish') }}
-          </el-dropdown-item>
-          <el-dropdown-item
-            v-if="auth.isEducationAccount && !browserHost"
-            command="teaching-tab"
-          >
-            {{ t('teaching.tab') }}
-          </el-dropdown-item>
-          <el-dropdown-item
+            class="menu-danger"
             command="logout"
-            divided
+            :divided="profiles.length > 0"
           >
+            <el-icon><SwitchButton /></el-icon>
             {{ t('account.logout') }}
           </el-dropdown-item>
         </el-dropdown-menu>
@@ -143,12 +140,11 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
+import { Check, Close, Plus, SwitchButton } from '@element-plus/icons-vue'
 import { t } from '@/i18n'
 import type { AuthProfileView } from '@shared/types/auth'
 import { isBrowserHost } from '@/util'
 import { useAuthStore } from '@/store/auth'
-import { useTeachingStore } from '@/store/teaching'
-import { useLayoutStore } from '@/store/layout'
 import { usePreferencesStore } from '@/store/preferences'
 import { useAutoUpdatesStore } from '@/store/autoUpdates'
 import LoginDialog from './loginDialog.vue'
@@ -222,11 +218,6 @@ async function onCommand(command: string): Promise<void> {
     const key = command.slice('profile:'.length)
     const res = await window.auth.switchProfile(key)
     if (res.ok) void loadProfiles()
-  } else if (command === 'publish') {
-    if (!auth.isEducationAccount || auth.isStudent) return
-    useTeachingStore().openPublish()
-  } else if (command === 'teaching-tab') {
-    useLayoutStore().SET_LAYOUT({ sidebarTab: 'teaching', showSideBar: true })
   }
 }
 
@@ -352,13 +343,89 @@ async function onRemoveProfile(key: string, event: MouseEvent): Promise<void> {
   font-size: 13px;
 }
 
-.identity-head {
-  padding: 6px 12px 4px;
-  color: var(--editorColor40, #999);
-  font-size: 12px;
+</style>
+
+<style>
+/* 菜单被 teleport 到 body，拿不到组件 scoped 作用域：整块用独立类承载。
+   视觉语言与登录卡一致（主题变量 / 14px 圆角 / 浮层阴影 / 8px 菜单项圆角）。 */
+.wenlan-account-menu.el-popper {
+  --el-bg-color-overlay: var(--floatBgColor);
+  --el-text-color-regular: var(--editorColor);
+  --el-fill-color-light: var(--floatHoverColor);
+  --el-color-primary: var(--themeColor);
+  min-width: 236px;
+  padding: 6px;
+  border: 1px solid var(--editorColor10);
+  border-radius: 14px;
+  background: var(--floatBgColor);
+  box-shadow: var(--floatShadow);
 }
 
-.identity-row {
+.wenlan-account-menu.el-popper .el-dropdown-menu__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  margin: 2px 0;
+  padding: 0 10px;
+  border-radius: 8px;
+  color: var(--editorColor);
+  font-size: 13px;
+  line-height: 34px;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.wenlan-account-menu.el-popper .el-dropdown-menu__item:not(.is-disabled):hover {
+  background: var(--floatHoverColor);
+  color: var(--themeColor);
+}
+
+.wenlan-account-menu.el-popper .el-dropdown-menu__item .el-icon {
+  color: var(--editorColor50);
+  font-size: 15px;
+}
+
+.wenlan-account-menu.el-popper .el-dropdown-menu__item:not(.is-disabled):hover .el-icon {
+  color: var(--themeColor);
+}
+
+.wenlan-account-menu.el-popper .el-dropdown-menu__item--divided {
+  margin-top: 8px;
+  border-top: 1px solid var(--editorColor10);
+}
+
+/* Element 默认在分隔线上盖一段背景白条，圆角浮层里不需要。 */
+.wenlan-account-menu.el-popper .el-dropdown-menu__item--divided::before {
+  display: none;
+}
+
+.wenlan-account-menu.el-popper .el-dropdown-menu__item.identity-active,
+.wenlan-account-menu.el-popper .el-dropdown-menu__item.identity-active .el-icon {
+  background: var(--themeColor10);
+  color: var(--themeColor);
+  font-weight: 500;
+}
+
+.wenlan-account-menu .identity-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 10px 8px;
+  color: var(--editorColor40);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+}
+
+.wenlan-account-menu .identity-head::before {
+  content: '';
+  width: 3px;
+  height: 11px;
+  border-radius: 2px;
+  background: var(--themeColor);
+}
+
+.wenlan-account-menu .identity-row {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -366,26 +433,54 @@ async function onRemoveProfile(key: string, event: MouseEvent): Promise<void> {
   white-space: nowrap;
 }
 
-.identity-check {
-  width: 14px;
-  color: var(--themeColor, #409eff);
+.wenlan-account-menu .identity-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  color: var(--themeColor);
   font-size: 13px;
 }
 
-.identity-name {
+.wenlan-account-menu .identity-name {
   flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.identity-remove {
-  padding: 0 4px;
-  color: var(--editorColor40, #999);
-  font-size: 15px;
-  cursor: pointer;
+.wenlan-account-menu .identity-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  color: var(--editorColor40);
+  font-size: 14px;
+  opacity: 0;
+  transition: opacity 0.15s ease, background 0.15s ease, color 0.15s ease;
 }
 
-.identity-remove:hover {
-  color: var(--editorColor80, #333);
+.wenlan-account-menu .el-dropdown-menu__item:hover .identity-remove {
+  opacity: 1;
+}
+
+.wenlan-account-menu .identity-remove:hover {
+  background: rgba(255, 105, 105, 0.12);
+  color: var(--deleteColor, #ff6969);
+}
+
+.wenlan-account-menu.el-popper .menu-danger,
+.wenlan-account-menu.el-popper .menu-danger .el-icon {
+  color: var(--deleteColor, #ff6969);
+}
+
+.wenlan-account-menu.el-popper .menu-danger:not(.is-disabled):hover,
+.wenlan-account-menu.el-popper .menu-danger:not(.is-disabled):hover .el-icon {
+  background: rgba(255, 105, 105, 0.12);
+  color: var(--deleteColor, #ff6969);
 }
 </style>

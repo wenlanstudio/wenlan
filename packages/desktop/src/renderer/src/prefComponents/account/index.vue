@@ -97,6 +97,7 @@
             <el-form-item :label="t('account.newMobile')">
               <el-input
                 v-model="newMobile"
+                :prefix-icon="Phone"
                 inputmode="numeric"
                 maxlength="11"
               />
@@ -163,6 +164,7 @@
             <el-form-item :label="t('account.oldPassword')">
               <el-input
                 v-model="oldPassword"
+                :prefix-icon="Lock"
                 type="password"
                 show-password
               />
@@ -170,6 +172,7 @@
             <el-form-item :label="t('account.newPassword')">
               <el-input
                 v-model="newPassword"
+                :prefix-icon="Lock"
                 type="password"
                 show-password
               />
@@ -177,11 +180,14 @@
             <el-form-item :label="t('account.confirmPassword')">
               <el-input
                 v-model="confirmPassword"
+                :prefix-icon="Lock"
                 type="password"
                 show-password
               />
             </el-form-item>
             <el-button
+              type="primary"
+              class="account-submit"
               :loading="changing"
               @click="changePassword"
             >
@@ -202,6 +208,7 @@
             <el-form-item :label="t('account.mobile')">
               <el-input
                 :model-value="mobile"
+                :prefix-icon="Phone"
                 readonly
               />
             </el-form-item>
@@ -224,6 +231,7 @@
             <el-form-item :label="t('account.newPassword')">
               <el-input
                 v-model="smsNewPassword"
+                :prefix-icon="Lock"
                 type="password"
                 show-password
               />
@@ -231,11 +239,14 @@
             <el-form-item :label="t('account.confirmPassword')">
               <el-input
                 v-model="smsConfirmPassword"
+                :prefix-icon="Lock"
                 type="password"
                 show-password
               />
             </el-form-item>
             <el-button
+              type="primary"
+              class="account-submit"
               :loading="changingSms"
               @click="changePasswordBySms"
             >
@@ -260,7 +271,10 @@
 
       <el-divider />
 
-      <el-button @click="logout">
+      <el-button
+        class="logout-btn"
+        @click="logout"
+      >
         {{ t('account.logout') }}
       </el-button>
     </section>
@@ -276,6 +290,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
+import { Lock, Phone } from '@element-plus/icons-vue'
 import { t } from '@/i18n'
 import type { AuthSmsScene, TenantInfo } from '@shared/types/auth'
 import { REGULAR_TENANT_ID, useAuthStore } from '@/store/auth'
@@ -595,6 +610,7 @@ onBeforeUnmount(stopTimer)
 </script>
 
 <style scoped>
+/* 设置页账号区：与登录卡同一套主题变量、控件尺寸与分区节奏。 */
 .account-setting {
   max-width: 520px;
 }
@@ -616,6 +632,7 @@ onBeforeUnmount(stopTimer)
   height: 48px;
   border-radius: 50%;
   flex-shrink: 0;
+  box-shadow: 0 0 0 3px var(--themeColor10);
 }
 
 .avatar {
@@ -635,7 +652,7 @@ onBeforeUnmount(stopTimer)
 .nickname {
   font-size: 16px;
   font-weight: 600;
-  color: var(--editorColor);
+  color: var(--editorColor80);
 }
 
 .detail {
@@ -644,8 +661,123 @@ onBeforeUnmount(stopTimer)
   color: var(--editorColor50, #888);
 }
 
+.notes {
+  margin: 8px 0 12px;
+  color: var(--editorColor50);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.account-panel h6 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 22px 0 12px;
+  color: var(--editorColor80);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 16px;
+}
+
+.account-panel h6::before {
+  content: '';
+  width: 3px;
+  height: 14px;
+  border-radius: 2px;
+  background: var(--themeColor);
+}
+
+.account-panel :deep(.el-divider) {
+  margin: 18px 0;
+}
+
 .password-form {
-  max-width: 360px;
+  max-width: 380px;
+}
+
+.account-panel :deep(.el-tabs__header) {
+  margin: 0 0 16px;
+}
+
+.account-panel :deep(.el-tabs__nav-wrap::after) {
+  height: 1px;
+  background: var(--editorColor10);
+}
+
+.account-panel :deep(.el-tabs__item) {
+  height: 36px;
+  color: var(--editorColor50);
+  font-size: 13px;
+}
+
+.account-panel :deep(.el-tabs__item.is-active) {
+  color: var(--themeColor);
+  font-weight: 500;
+}
+
+.account-panel :deep(.el-tabs__item.is-disabled) {
+  color: var(--editorColor30);
+}
+
+.password-form :deep(.el-form-item) {
+  margin-bottom: 16px;
+}
+
+.password-form :deep(.el-form-item__label) {
+  padding: 0;
+  margin-bottom: 6px;
+  color: var(--editorColor60);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.password-form :deep(.el-input__wrapper) {
+  min-height: 38px;
+  padding: 0 11px;
+  border: 1px solid var(--editorColor10);
+  border-radius: 8px;
+  background: var(--inputBgColor) !important;
+  box-shadow: none !important;
+}
+
+.password-form :deep(.el-input__wrapper.is-focus),
+.password-form :deep(.el-input.is-focus .el-input__wrapper) {
+  border-color: var(--themeColor);
+  box-shadow: 0 0 0 3px var(--themeColor10) !important;
+}
+
+.password-form :deep(input.el-input__inner) {
+  height: 36px;
+  border: none !important;
+  background: transparent !important;
+  color: var(--editorColor80);
+  font-size: 14px;
+}
+
+.password-form :deep(.el-input__prefix) {
+  color: var(--editorColor40);
+}
+
+.password-form :deep(.el-button--primary),
+.password-form :deep(.el-button--primary:hover),
+.password-form :deep(.el-button--primary:focus) {
+  color: var(--buttonPrimaryFontColor) !important;
+  background: var(--buttonPrimaryBgColor) !important;
+  border: var(--buttonPrimaryBorder) !important;
+  box-shadow: none !important;
+}
+
+.password-form :deep(.el-button--primary:hover) {
+  background: var(--buttonPrimaryBgColorHover) !important;
+}
+
+.password-form :deep(.account-submit) {
+  width: 100%;
+  max-width: 200px;
+  height: 38px;
+  margin-top: 4px;
+  border-radius: 8px;
+  font-size: 14px;
 }
 
 .dialog-body .code-row,
@@ -659,15 +791,156 @@ onBeforeUnmount(stopTimer)
   flex: 1;
 }
 
-.auth-error {
-  margin: -8px 0 12px;
-  color: var(--errorColor, #f56c6c);
+.auth-error,
+.auth-ok {
+  margin: 4px 0 14px;
+  padding: 8px 12px;
+  border-radius: 8px;
   font-size: 12px;
+  line-height: 1.5;
+}
+
+.auth-error {
+  border: 1px solid rgba(245, 108, 108, 0.25);
+  background: rgba(245, 108, 108, 0.08);
+  color: var(--errorColor, #f56c6c);
 }
 
 .auth-ok {
-  margin: -8px 0 12px;
-  color: var(--successColor, #67c23a);
-  font-size: 12px;
+  border: 1px solid var(--themeColor20);
+  background: var(--themeColor10);
+  color: var(--themeColor80);
+}
+
+.logout-btn {
+  min-width: 96px;
+  border-radius: 8px;
+}
+
+.logout-btn:hover {
+  color: var(--deleteColor, #ff6969) !important;
+}
+</style>
+
+<style>
+/* 手机号弹窗 append-to-body 后 scoped 不穿透：用独立类整块承载，
+   样式口径与登录卡 .login-card 一致（16px 圆角 / 主题变量 / 38px 控件）。 */
+.wenlan-account-dialog.el-dialog {
+  --el-bg-color: var(--floatBgColor);
+  --el-bg-color-overlay: var(--floatBgColor);
+  --el-fill-color-blank: var(--floatBgColor);
+  --el-fill-color-light: var(--editorColor04);
+  --el-text-color-primary: var(--editorColor80);
+  --el-text-color-regular: var(--editorColor);
+  --el-text-color-placeholder: var(--editorColor40);
+  --el-border-color: var(--editorColor10);
+  --el-border-color-light: var(--editorColor10);
+  --el-color-primary: var(--themeColor);
+  padding: 0;
+  border: none;
+  border-radius: 16px;
+  background: var(--floatBgColor);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.28);
+  overflow: hidden;
+}
+
+.wenlan-account-dialog .el-dialog__header {
+  padding: 20px 24px 12px;
+  margin: 0;
+}
+
+.wenlan-account-dialog .el-dialog__title {
+  color: var(--editorColor80);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.wenlan-account-dialog .el-dialog__headerbtn {
+  top: 14px;
+  right: 16px;
+  width: 28px;
+  height: 28px;
+}
+
+.wenlan-account-dialog .el-dialog__headerbtn:hover .el-dialog__close {
+  color: var(--themeColor);
+}
+
+.wenlan-account-dialog .el-dialog__body {
+  padding: 0 24px 4px;
+  color: var(--editorColor);
+}
+
+.wenlan-account-dialog .el-dialog__footer {
+  padding: 14px 24px 20px;
+  border-top: 1px solid var(--editorColor10);
+}
+
+.wenlan-account-dialog .el-dialog__footer .el-button {
+  min-width: 80px;
+  height: 36px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.wenlan-account-dialog .el-form-item {
+  margin-bottom: 16px;
+}
+
+.wenlan-account-dialog .el-form-item__label {
+  padding: 0;
+  margin-bottom: 6px;
+  color: var(--editorColor60);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.wenlan-account-dialog .el-input__wrapper {
+  min-height: 38px;
+  padding: 0 11px;
+  border: 1px solid var(--editorColor10);
+  border-radius: 8px;
+  background: var(--inputBgColor) !important;
+  box-shadow: none !important;
+}
+
+.wenlan-account-dialog .el-input__wrapper.is-focus,
+.wenlan-account-dialog .el-input.is-focus .el-input__wrapper {
+  border-color: var(--themeColor);
+  box-shadow: 0 0 0 3px var(--themeColor10) !important;
+}
+
+.wenlan-account-dialog input.el-input__inner {
+  height: 36px;
+  border: none !important;
+  background: transparent !important;
+  color: var(--editorColor80);
+  font-size: 14px;
+}
+
+.wenlan-account-dialog .el-input__prefix {
+  color: var(--editorColor40);
+}
+
+.wenlan-account-dialog .code-row .el-button {
+  flex-shrink: 0;
+  min-width: 96px;
+  height: 38px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.wenlan-account-dialog .el-button--primary,
+.wenlan-account-dialog .el-button--primary:hover,
+.wenlan-account-dialog .el-button--primary:focus {
+  color: var(--buttonPrimaryFontColor) !important;
+  background: var(--buttonPrimaryBgColor) !important;
+  border: var(--buttonPrimaryBorder) !important;
+  box-shadow: none !important;
+}
+
+.wenlan-account-dialog .el-button--primary:hover {
+  background: var(--buttonPrimaryBgColorHover) !important;
 }
 </style>
