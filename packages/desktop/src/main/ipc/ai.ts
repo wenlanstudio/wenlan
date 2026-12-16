@@ -72,8 +72,12 @@ const KNOWN_DESKTOP_APPS: Record<string, { dir: string; exe: string }> = {
   codebuddy: { dir: 'CodeBuddy CN', exe: 'CodeBuddy CN.exe' }
 }
 
-const PATH_FALLBACK: Record<string, string> = {
-  codebuddy: 'codebuddy'
+// 已运行实例改深链；协议名与 agent id 同名，仅白名单内的 agent 走这条路。
+const PROTOCOL_SCHEMES = new Set(['zcode'])
+
+const PATH_FALLBACK: Record<string, string[]> = {
+  zcode: ['zcode.exe', 'zcode'],
+  codebuddy: ['codebuddy']
 }
 
 /**
@@ -202,56 +206,114 @@ const probeCommand = (cmd: string): boolean => {
   }
 }
 
+/** 展开注册表里常见的 %ProgramFiles%\... 形态。 */
+const expandEnvVars = (value: string): string => value.replace(/%([^%]+)%/g, (_all, name: string) => {
+  const key = Object.keys(process.env).find(k => k.toUpperCase() === name.toUpperCase())
+  return (key ? process.env[key] : '') || ''
+})
+
+/** 从 `"...\ZCode.exe" -- "%1"` 这类命令里取可执行文件路径。 */
+const commandPathFrom = (value: string): string => {
+  const raw = value.trim()
+  if (!raw) return ''
+  if (raw.startsWith('"')) {
+    const end = raw.indexOf('"', 1)
+    return end > 1 ? raw.slice(1, end) : raw.slice(1)
+  }
+  return raw.split(/\s+/)[0] ?? ''
+}
+
+/** 注册表给的可能是目录、exe 路径或整条命令；统一收敛成真实 exe。 */
+const resolveExeCandidate = (value: string, exe: string): string => {
+  const candidate = expandEnvVars(commandPathFrom(value))
+  if (!candidate) return ''
+  if (path.basename(candidate).toLowerCase() === exe.toLowerCase() && fileExists(candidate)) {
+    return candidate
+  }
+  const nested = path.join(candidate, exe)
+  return fileExists(nested) ? nested : ''
+}
+
+/** Windows 常见安装根；ProgramW6432 覆盖 32 位进程视角下的 64 位目录。 */
+const windowsInstallRoots = (): string[] => {
+  const roots: string[] = []
+  for (const key of ['LOCALAPPDATA', 'ProgramFiles', 'ProgramFiles(x86)', 'ProgramW6432']) {
+    const base = process.env[key]
+    if (!base) continue
+    roots.push(key === 'LOCALAPPDATA' ? path.join(base, 'Programs') : base)
+  }
+  return roots
+}
+
+/**
+ * 一次 PowerShell 调用收集三类注册表线索：卸载项（名称/位置/卸载串任一含
+ *  agent 名）、App Paths、协议 handler。安装到 Program Files 且没写卸载项
+ *  的绿色版，往往还能从 zcode:// 协议命令里找回 exe。
+ */
+const registryCandidates = (known: { dir: string; exe: string }, id: string): string[] => {
+  if (process.platform !== 'win32') return []
+  const lines = [
+    `$needle = '${known.dir.toLowerCase()}'`,
+    '$roots = @("HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*",',
+    '          "HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*",',
+    '          "HKLM:\\Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*")',
+    'foreach ($r in $roots) {',
+    '  Get-ItemProperty $r -ErrorAction SilentlyContinue | ForEach-Object {',
+    "    $hay = (@($_.DisplayName, $_.InstallLocation, $_.UninstallString, $_.PSChildName) -join ' ').ToLowerInvariant()",
+    '    if ($hay -like "*$needle*" -and ($_.InstallLocation -or $_.UninstallString)) {',
+    '      if ($_.InstallLocation) { Write-Output $_.InstallLocation }',
+    '      if ($_.UninstallString) { Write-Output $_.UninstallString }',
+    '    }',
+    '  }',
+    '}',
+    `$appPaths = "HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\${known.exe}"`,
+    '$value = Get-ItemProperty $appPaths -ErrorAction SilentlyContinue',
+    'if ($value) { $d = $value.\'(default)\'; if ($d) { Write-Output $d } }'
+  ]
+  if (PROTOCOL_SCHEMES.has(id)) {
+    lines.push(
+      `foreach ($protoRoot in @("HKCU:\\Software\\Classes", "HKLM:\\Software\\Classes")) {`,
+      `  $p = Join-Path $protoRoot '${id}\\shell\\open\\command'`,
+      '  $v = Get-ItemProperty $p -ErrorAction SilentlyContinue',
+      "  if ($v) { $d = $v.'(default)'; if ($d) { Write-Output $d } }",
+      '}'
+    )
+  }
+  try {
+    return execFileSync(
+      'powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-Command', lines.join('\n')],
+      { stdio: 'pipe', timeout: 5000, windowsHide: true }
+    ).toString().split(/\r?\n/).map(s => s.trim()).filter(Boolean)
+  } catch (err) {
+    log.debug('ai.detect: registry probe failed', err)
+    return []
+  }
+}
+
 const detectOne = (agent: ExternalAgent): ExternalAgentDetection => {
   // 1) 用户手填：最高优先级，不探测
   if (agent.command && fileExists(agent.command)) {
     return { id: agent.id, command: agent.command, available: true, source: 'configured' }
   }
   const known = KNOWN_DESKTOP_APPS[agent.id]
-  // 2) 固定安装目录（%LOCALAPPDATA%\Programs\<dir>\<exe>）
+  // 2) 常见安装根：本地用户 + Program Files(x86/6432)
   if (known && process.platform === 'win32') {
-    const localPrograms = process.env.LOCALAPPDATA
-      ? path.join(process.env.LOCALAPPDATA, 'Programs')
-      : ''
-    if (localPrograms) {
-      const exe = path.join(localPrograms, known.dir, known.exe)
-      if (fileExists(exe)) {
-        return { id: agent.id, command: exe, available: true, source: 'install-dir' }
-      }
+    for (const root of windowsInstallRoots()) {
+      const exe = resolveExeCandidate(path.join(root, known.dir, known.exe), known.exe)
+      if (exe) return { id: agent.id, command: exe, available: true, source: 'install-dir' }
     }
-    // 3) 注册表卸载项（InstallLocation + DisplayName 命中）
-    try {
-      const script = [
-        '$roots = @("HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*",',
-        '          "HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*",',
-        '          "HKLM:\\Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*")',
-        'foreach ($r in $roots) {',
-        '  Get-ItemProperty $r -ErrorAction SilentlyContinue | ForEach-Object {',
-        `    if ($_.DisplayName -like "*${known.dir}*" -and $_.InstallLocation) {`,
-        '      Write-Output $_.InstallLocation',
-        '    }',
-        '  }',
-        '}'
-      ].join('\n')
-      const out = execFileSync(
-        'powershell.exe',
-        ['-NoProfile', '-NonInteractive', '-Command', script],
-        { stdio: 'pipe', timeout: 5000, windowsHide: true }
-      ).toString().split(/\r?\n/).map(s => s.trim()).filter(Boolean)
-      for (const root of out) {
-        const exe = path.join(root, known.exe)
-        if (fileExists(exe)) {
-          return { id: agent.id, command: exe, available: true, source: 'registry' }
-        }
-      }
-    } catch (err) {
-      log.debug('ai.detect: registry probe failed', err)
+    // 3) 注册表：卸载项 / App Paths / 协议 handler
+    for (const raw of registryCandidates(known, agent.id)) {
+      const exe = resolveExeCandidate(raw, known.exe)
+      if (exe) return { id: agent.id, command: exe, available: true, source: 'registry' }
     }
   }
-  // 4) PATH 兜底（codebuddy CLI）
-  const fallback = PATH_FALLBACK[agent.id]
-  if (fallback && probeCommand(fallback)) {
-    return { id: agent.id, command: fallback, available: true, source: 'path' }
+  // 4) PATH 兜底（CLI）
+  for (const fallback of PATH_FALLBACK[agent.id] ?? []) {
+    if (probeCommand(fallback)) {
+      return { id: agent.id, command: fallback, available: true, source: 'path' }
+    }
   }
   return { id: agent.id, command: agent.command || '', available: false, source: 'none' }
 }

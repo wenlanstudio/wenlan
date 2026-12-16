@@ -311,6 +311,86 @@ describe('external AI bridge P0', () => {
     fs.unlinkSync(exe)
   })
 
+  const writeEmptyZcodePrefs = (): void => {
+    fs.writeFileSync(tmpPrefs, JSON.stringify({
+      externalAgents: [{
+        id: 'zcode', label: 'ZCode', command: '',
+        args: ['--open-workspace', '{dir}'], enabled: true
+      }]
+    }))
+  }
+
+  const withInstallRoots = async(pf: string, local: string): Promise<Array<{ id: string; command: string; source: string; available: boolean }>> => {
+    const saved = {
+      pf: process.env.ProgramFiles,
+      pf86: process.env['ProgramFiles(x86)'],
+      w6432: process.env.ProgramW6432,
+      local: process.env.LOCALAPPDATA
+    }
+    process.env.ProgramFiles = pf
+    delete process.env['ProgramFiles(x86)']
+    delete process.env.ProgramW6432
+    process.env.LOCALAPPDATA = local
+    try {
+      const detect = await getHandler('mt::ai::detect-agents')
+      return await detect({ sender: {} }) as Array<{
+        id: string; command: string; source: string; available: boolean
+      }>
+    } finally {
+      for (const [key, value] of Object.entries({
+        ProgramFiles: saved.pf,
+        'ProgramFiles(x86)': saved.pf86,
+        ProgramW6432: saved.w6432,
+        LOCALAPPDATA: saved.local
+      })) {
+        if (value === undefined) delete process.env[key]
+        else process.env[key] = value
+      }
+    }
+  }
+
+  it('detects ZCode installed under Program Files without a registry entry', async() => {
+    const pf = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-pf-'))
+    const exe = path.join(pf, 'ZCode', 'ZCode.exe')
+    fs.mkdirSync(path.dirname(exe), { recursive: true })
+    fs.writeFileSync(exe, '')
+    const local = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-local-'))
+    writeEmptyZcodePrefs()
+    const result = await withInstallRoots(pf, local)
+    expect(result).toHaveLength(1)
+    expect(result[0]).toMatchObject({ id: 'zcode', command: exe, source: 'install-dir', available: true })
+  })
+
+  it('detects ZCode from the zcode:// protocol handler when no uninstall entry exists', async() => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-proto-'))
+    const exe = path.join(dir, 'ZCode.exe')
+    fs.writeFileSync(exe, '')
+    hoisted.execFileSyncMock.mockImplementation((cmd: string) => {
+      if (cmd === 'powershell.exe') return `"${exe}" -- "%1"`
+      throw new Error(`unexpected probe: ${cmd}`)
+    })
+    writeEmptyZcodePrefs()
+    const result = await withInstallRoots(
+      fs.mkdtempSync(path.join(os.tmpdir(), 'ai-pf-empty-')),
+      fs.mkdtempSync(path.join(os.tmpdir(), 'ai-local-empty-'))
+    )
+    expect(result[0]).toMatchObject({ id: 'zcode', command: exe, source: 'registry', available: true })
+  })
+
+  it('falls back to a zcode CLI on PATH', async() => {
+    hoisted.execFileSyncMock.mockImplementation((cmd: string) => {
+      if (cmd === 'powershell.exe') return ''
+      if (cmd === 'where.exe') return 'C:\\tools\\zcode.exe\r\n'
+      throw new Error(`unexpected probe: ${cmd}`)
+    })
+    writeEmptyZcodePrefs()
+    const result = await withInstallRoots(
+      fs.mkdtempSync(path.join(os.tmpdir(), 'ai-pf-empty-')),
+      fs.mkdtempSync(path.join(os.tmpdir(), 'ai-local-empty-'))
+    )
+    expect(result[0]).toMatchObject({ id: 'zcode', command: 'zcode.exe', source: 'path', available: true })
+  })
+
   it('P1 refuses task file and spec generation in teaching window', async() => {
     hoisted.winType.value = 'teaching'
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-teach-'))
