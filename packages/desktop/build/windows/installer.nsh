@@ -29,7 +29,11 @@ Var mtProjectsRoot
 ; only when unset so a re-install keeps the directory the user chose.
 ;======================================================================
 !macro preInit
-  ; Prefer D: when present and reachable; otherwise fall back to C:.
+  ; Seed the default install directory on EVERY run. An old install recorded
+  ; a lowercase path in InstallLocation; leaving it intact made the wizard
+  ; reopen the stale folder even though the product default moved to WenLan.
+  ; The directory page and /D= still override this value (initMultiUser applies
+  ; them after preInit), so users remain free to install elsewhere.
   IfFileExists "D:\*.*" 0 mtUseC
     StrCpy $0 "D:\Program Files\WenLan"
     Goto mtHaveDir
@@ -38,16 +42,10 @@ Var mtProjectsRoot
   mtHaveDir:
 
   SetRegView 64
-  ; Seed both views so the install-mode page (per-user / per-machine) picks
-  ; the same default regardless of which registry hive it reads.
-  ReadRegStr $1 HKLM "${INSTALL_REGISTRY_KEY}" InstallLocation
-  ${If} $1 == ""
-    WriteRegExpandStr HKLM "${INSTALL_REGISTRY_KEY}" InstallLocation "$0"
-  ${EndIf}
-  ReadRegStr $1 HKCU "${INSTALL_REGISTRY_KEY}" InstallLocation
-  ${If} $1 == ""
-    WriteRegExpandStr HKCU "${INSTALL_REGISTRY_KEY}" InstallLocation "$0"
-  ${EndIf}
+  ; Write before initMultiUser reads InstallLocation, so both install modes
+  ; start from the same default path.
+  WriteRegExpandStr HKLM "${INSTALL_REGISTRY_KEY}" InstallLocation "$0"
+  WriteRegExpandStr HKCU "${INSTALL_REGISTRY_KEY}" InstallLocation "$0"
   SetRegView 32
 !macroend
 

@@ -16,6 +16,16 @@ const script = readFileSync(
   path.resolve(__dirname, '../../../build/windows/installer.nsh'),
   'utf8'
 )
+const builderConfig = readFileSync(
+  path.resolve(__dirname, '../../../electron-builder.yml'),
+  'utf8'
+)
+const desktopPkg = JSON.parse(
+  readFileSync(path.resolve(__dirname, '../../../package.json'), 'utf8')
+) as {
+  dependencies?: Record<string, string>
+  optionalDependencies?: Record<string, string>
+}
 
 const EXTENSIONS = ['.md', '.markdown', '.mmd', '.mdown', '.mdtxt', '.mdtext', '.mdx']
 
@@ -29,6 +39,7 @@ const macroBody = (name: string): string => {
 
 const customInstall = macroBody('customInstall')
 const customUnInstall = macroBody('customUnInstall')
+const preInit = macroBody('preInit')
 
 describe('Windows Markdown file association (build/windows/installer.nsh)', () => {
   // 8ece16a9 renamed the product before 1.0.0 shipped, so there are no
@@ -83,5 +94,26 @@ describe('Windows Markdown file association (build/windows/installer.nsh)', () =
         new RegExp(`DeleteRegKey[^\\n]*Classes\\\\\\${ext}"`)
       )
     }
+  })
+})
+
+describe('Windows default install directory (build/windows/installer.nsh)', () => {
+  it('always seeds the WenLan path instead of reusing a stale install location', () => {
+    expect(preInit).toContain('D:\\Program Files\\WenLan')
+    expect(preInit).toContain('$PROGRAMFILES\\WenLan')
+    expect(preInit).not.toContain('ReadRegStr')
+    expect(preInit.match(/WriteRegExpandStr/g)).toHaveLength(2)
+  })
+
+  it('still lets the user change the directory in the wizard', () => {
+    expect(builderConfig).toMatch(/allowToChangeInstallationDirectory:\s*true/)
+  })
+
+  it('declares native-keymap as a required runtime dependency', () => {
+    // The main process imports it unconditionally. Optional status let a stale
+    // pnpm install state hide it from `pnpm list --prod`, so electron-builder
+    // shipped an asar without it and startup died with MODULE_NOT_FOUND.
+    expect(desktopPkg.dependencies?.['native-keymap']).toBe('^3.3.9')
+    expect(desktopPkg.optionalDependencies?.['native-keymap']).toBeUndefined()
   })
 })
