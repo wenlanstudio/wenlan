@@ -18,6 +18,14 @@ import services from './services/index'
 import routes from './router'
 import Main from './Main.vue'
 
+// 云文档数据源（cloud-docs-local §4.2）：模块级注入，早于一切组件 setup——
+// cloudTree 在 setup 期一次性捕获 window.cloudDocs，持久化的 sidebarTab
+// 可能让它在首帧就挂载，任何 onMounted 时机的注入都必然太晚。
+// 浏览器宿主例外：web 宿主动态 import 本模块，bridge 已自带 window.cloudDocs
+// （宿主协议代调），这里注入会把它覆盖成走 auth.request 的桌面实现。
+import { cloudDocsApi } from './services/cloudDocs'
+import { isBrowserHost } from './util'
+
 import './assets/styles/index.css'
 import './assets/styles/printService.css'
 import './assets/styles/paperLens.css' // 纸面叶 A4 版式基（视图模型 §5）
@@ -29,6 +37,13 @@ bootstrapRenderer()
 
 // -----------------------------------------------
 // Be careful when changing code before this line!
+
+// 本地版云文档（cloud-docs-local §4.2）：preload 已提供 window.auth（contextBridge
+// 先于一切渲染脚本），此处同步挂上即可；业务里的 store 全在 cloudDocs 方法体内懒取。
+// 浏览器宿主不注入（见文件头注释：web bridge 自带同形实现，注入即覆盖）。
+if (!isBrowserHost) {
+  window.cloudDocs = cloudDocsApi
+}
 
 // Create Vue app
 const app: App<Element> = createApp(Main)

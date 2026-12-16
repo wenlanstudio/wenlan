@@ -88,6 +88,7 @@ const documentStateKeys = [
   'virtual',
   'examReleaseId',
   'examSessionId',
+  'cloudId',
   'encoding',
   'lineEnding',
   'trimTrailingNewline',

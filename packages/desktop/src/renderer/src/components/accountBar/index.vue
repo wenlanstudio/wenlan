@@ -147,6 +147,7 @@ import { isBrowserHost } from '@/util'
 import { useAuthStore } from '@/store/auth'
 import { usePreferencesStore } from '@/store/preferences'
 import { useAutoUpdatesStore } from '@/store/autoUpdates'
+import { cloudDocsApi } from '@/services/cloudDocs'
 import LoginDialog from './loginDialog.vue'
 import UpdateBadge from '@/components/updatePrompt/UpdateBadge.vue'
 
@@ -211,7 +212,12 @@ const avatarText = computed(() => {
 
 async function onCommand(command: string): Promise<void> {
   if (command === 'logout') {
-    void window.auth.logout()
+    void (async() => {
+      // 云文档先落库再登出（cloud-docs-local §4.3）：此刻 token 尚有效，
+      // 未保存正文还能救回；登出后再保存必然 401。
+      await cloudDocsApi.prepareLogout()
+      await window.auth.logout()
+    })()
   } else if (command === 'add-identity') {
     showLogin.value = true
   } else if (command.startsWith('profile:')) {

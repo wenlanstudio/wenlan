@@ -73,6 +73,16 @@ export const useAuthStore = defineStore('auth', () => {
     if (listening) return
     listening = true
     window.auth.onStateChanged((next) => {
+      // 被动登出兜底（cloud-docs-local §4.3）：token 被服务端吊销等场景下，
+      // 云端 tab 已无可用保存通道，直接关掉——不留一个后续必然 401 的 tab。
+      // 主动登出走 accountBar 的 prepareLogout 前置，此刻云端 tab 已清空。
+      // cloudDocs 动态 import：它连带 editor store 重图（config.ts 顶层读
+      // window.path），auth 的轻图消费者（教学窗/单测）不能被静态拖重。
+      if (state.value.loggedIn && !next.loggedIn) {
+        void import('@/services/cloudDocs').then(({ cloudDocsApi }) => {
+          cloudDocsApi.closeAfterAuthLoss()
+        })
+      }
       state.value = next
       ready.value = true
     })

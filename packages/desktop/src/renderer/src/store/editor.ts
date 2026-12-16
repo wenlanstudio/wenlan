@@ -34,7 +34,8 @@ import type {
 } from '@shared/types/files'
 import { DEFAULT_PLANTUML_SERVER } from '@shared/types/preferences'
 import { RENAME_PAIR_WINDOW_MS } from './treeRenamePair'
-import { isVirtualDocument } from '@shared/virtualDocument'
+import { isVirtualDocument, isCloudTab } from '@shared/virtualDocument'
+import { cloudDocsApi } from '@/services/cloudDocs'
 
 // ----------------------------------------------------------------------------
 // Local helper types
@@ -566,6 +567,23 @@ export const useEditorStore = defineStore('editor', {
     FILE_SAVE(): void {
       if (!this.currentFile) return
       this.flushActiveEditor()
+      // 云端文档：保存走云文档服务，不进磁盘链（cloud-docs-local §4.4）
+      if (isCloudTab(this.currentFile)) {
+        void cloudDocsApi.saveNow()
+        return
+      }
+      // 内存型考试卷禁本地保存（ASSESSMENT-DELIVERY §4.3）：合成 URI 无落盘语义。
+      // 此前 FILE_SAVE 无这道闸：考试卷会带着合成 URI 走 mt::response-file-save，
+      // 被主进程 path.resolve 后写向垃圾盘路径——云端文档接入时一并封掉。
+      if (isVirtualDocument(this.currentFile)) {
+        notice.notify({
+          title: '考试卷不可保存',
+          message: '考试卷为内存文档，不提供本地保存。',
+          type: 'warning',
+          showConfirm: false
+        })
+        return
+      }
       const projectStore = useProjectStore()
       const { id, filename, pathname, markdown } = this.currentFile
       const options = getOptionsFromState(this.currentFile)
@@ -583,6 +601,53 @@ export const useEditorStore = defineStore('editor', {
       }
     },
 
+    /**
+     * 保存成功置净（云端保存与磁盘 mt::tab-saved 共用；cloud-docs-local §4.4）：
+     * 脏点清除 + lastSavedHistoryId 对齐（撤销回保存点能再次干净）。
+     */
+    MARK_TAB_SAVED(tabId: string): void {
+      const tab = this.tabs.find((f) => f.id === tabId)
+      if (tab) {
+        const lastEditIndex = tab.history.lastEditIndex
+        if (
+          typeof lastEditIndex === 'number' &&
+          lastEditIndex >= 0 &&
+          lastEditIndex < tab.history.stack.length
+        ) {
+          const entry = tab.history.stack[lastEditIndex]
+          if (entry && typeof entry.id === 'number') {
+            tab.lastSavedHistoryId = entry.id
+          }
+        }
+        tab.isSaved = true
+        tab.isPendingCreation = false
+        debouncedSendBufferedState()
+      }
+    },
+
+    /** 保存失败：保持脏点 + tab 横幅报错（云端保存与磁盘 mt::tab-save-failure 共用）。 */
+    MARK_TAB_SAVE_FAILURE(tabId: string, msg: string): void {
+      const tab = this.tabs.find((t) => t.id === tabId)
+      if (!tab) {
+        notice.notify({
+          title: t('dialog.saveFailure'),
+          message: msg,
+          type: 'error',
+          time: 20000,
+          showConfirm: false
+        })
+        return
+      }
+
+      tab.isSaved = false
+      this.pushTabNotification({
+        tabId,
+        msg: t('store.editor.errorWhileSaving', { msg }),
+        style: 'crit'
+      })
+      debouncedSendBufferedState()
+    },
+
     // need pass some data to main process when `save` menu item clicked
     LISTEN_FOR_SAVE(): void {
       window.electron.ipcRenderer.on('mt::editor-ask-file-save', () => {
@@ -595,8 +660,10 @@ export const useEditorStore = defineStore('editor', {
 
     FILE_SAVE_AS(): void {
       if (!this.currentFile) return
-      // 内存型考试卷禁另存为（ASSESSMENT-DELIVERY §4.3）：合成 URI 无落盘语义
-      if (isVirtualDocument(this.currentFile)) {
+      // 内存型考试卷禁另存为（ASSESSMENT-DELIVERY §4.3）：合成 URI 无落盘语义。
+      // 云端文档是 virtual 里的例外：允许另存为本地副本（cloud-docs-local §4.5），
+      // 成功后 mt::set-pathname 会剥离云端身份、恢复磁盘自动保存。
+      if (isVirtualDocument(this.currentFile) && !isCloudTab(this.currentFile)) {
         notice.notify({
           title: '考试卷不可另存为',
           message: '考试卷为内存文档，不提供本地另存为或导出。',
@@ -659,51 +726,23 @@ export const useEditorStore = defineStore('editor', {
           window.DIRNAME = window.path.dirname(pathname)
         }
         if (tab) {
+          // 云端文档另存为本地：剥离云端身份（cloud-docs-local §4.5），本地副本
+          // 恢复磁盘自动保存；云端正本保留最后一次云存状态，不受另存为影响。
+          if (tab.cloudId) {
+            tab.virtual = false
+            tab.cloudId = undefined
+          }
           Object.assign(tab, { filename, pathname, isSaved: true, isPendingCreation: false })
           debouncedSendBufferedState()
         }
       })
 
       window.electron.ipcRenderer.on('mt::tab-saved', (_, tabId) => {
-        const tab = this.tabs.find((f) => f.id === tabId)
-        if (tab) {
-          const lastEditIndex = tab.history.lastEditIndex
-          if (
-            typeof lastEditIndex === 'number' &&
-            lastEditIndex >= 0 &&
-            lastEditIndex < tab.history.stack.length
-          ) {
-            const entry = tab.history.stack[lastEditIndex]
-            if (entry && typeof entry.id === 'number') {
-              tab.lastSavedHistoryId = entry.id
-            }
-          }
-          tab.isSaved = true
-          tab.isPendingCreation = false
-          debouncedSendBufferedState()
-        }
+        this.MARK_TAB_SAVED(tabId)
       })
 
       window.electron.ipcRenderer.on('mt::tab-save-failure', (_, tabId, msg) => {
-        const tab = this.tabs.find((t) => t.id === tabId)
-        if (!tab) {
-          notice.notify({
-            title: t('dialog.saveFailure'),
-            message: msg,
-            type: 'error',
-            time: 20000,
-            showConfirm: false
-          })
-          return
-        }
-
-        tab.isSaved = false
-        this.pushTabNotification({
-          tabId,
-          msg: t('store.editor.errorWhileSaving', { msg }),
-          style: 'crit'
-        })
-        debouncedSendBufferedState()
+        this.MARK_TAB_SAVE_FAILURE(tabId, msg)
       })
     },
 
@@ -711,33 +750,38 @@ export const useEditorStore = defineStore('editor', {
       const projectStore = useProjectStore()
       const preferencesStore = usePreferencesStore()
       window.electron.ipcRenderer.on('mt::ask-for-close', () => {
-        sendBufferedState()
-          .catch((err) => {
+        void (async() => {
+          // 云端脏 tab 先落库（cloud-docs-local §4.5）：失败时用户可选丢弃或中止，
+          // 绝不让云端 tab 落进主进程的磁盘保存确认框。
+          if (!(await cloudDocsApi.flushCloudTabs(true))) return
+          try {
+            await sendBufferedState()
+          } catch (err) {
             console.error('Failed to update buffered state before closing', err)
-          })
-          .then(() => {
-            const unsavedFiles = this.tabs
-              .filter((file) => !file.isSaved)
-              .map((file) => {
-                const { id, filename, pathname, markdown } = file
-                const options = getOptionsFromState(file)
-                return {
-                  id,
-                  filename,
-                  pathname,
-                  markdown,
-                  options,
-                  defaultPath: getRootFolderFromState(projectStore)
-                }
-              })
+          }
+          // 云端 tab 此刻或已保存或被裁决丢弃（isSaved 置净），不再进入清单
+          const unsavedFiles = this.tabs
+            .filter((file) => !file.isSaved)
+            .map((file) => {
+              const { id, filename, pathname, markdown } = file
+              const options = getOptionsFromState(file)
+              return {
+                id,
+                filename,
+                pathname,
+                markdown,
+                options,
+                defaultPath: getRootFolderFromState(projectStore)
+              }
+            })
 
-            if (unsavedFiles.length && preferencesStore.startUpAction !== 'restoreAll') {
-              // Ignore unsaved files when user has chosen to restore all on startup, as they will be restored anyway.
-              window.electron.ipcRenderer.send('mt::close-window-confirm', deepClone(unsavedFiles))
-            } else {
-              window.electron.ipcRenderer.send('mt::close-window')
-            }
-          })
+          if (unsavedFiles.length && preferencesStore.startUpAction !== 'restoreAll') {
+            // Ignore unsaved files when user has chosen to restore all on startup, as they will be restored anyway.
+            window.electron.ipcRenderer.send('mt::close-window-confirm', deepClone(unsavedFiles))
+          } else {
+            window.electron.ipcRenderer.send('mt::close-window')
+          }
+        })()
       })
     },
 
@@ -749,11 +793,15 @@ export const useEditorStore = defineStore('editor', {
       })
     },
 
-    ASK_FOR_SAVE_ALL(closeTabs: boolean): void {
+    async ASK_FOR_SAVE_ALL(closeTabs: boolean): Promise<void> {
       const { tabs } = this
       const projectStore = useProjectStore()
+      // 云端 tab 先各自落库，且绝不进入发给主进程的磁盘保存清单
+      // （cloud-docs-local §4.5）：关全部时保存失败询问丢弃、可中止；纯保存尽力而为。
+      const cloudOk = await cloudDocsApi.flushCloudTabs(closeTabs)
+      if (closeTabs && !cloudOk) return
       const unsavedFiles = tabs
-        .filter((file) => !(file.isSaved && /[^\n]/.test(file.markdown)))
+        .filter((file) => !file.cloudId && !(file.isSaved && /[^\n]/.test(file.markdown)))
         .map((file) => {
           const { id, filename, pathname, markdown } = file
           const options = getOptionsFromState(file)
@@ -781,6 +829,19 @@ export const useEditorStore = defineStore('editor', {
 
     MOVE_FILE_TO(): void {
       if (!this.currentFile) return
+      // 云端文档：移动入口在云文档树（拖拽），不走本地移动（cloud-docs-local §6）。
+      // 其余内存文档（考试卷）无盘路径，本地移动同样没有语义。
+      if (isVirtualDocument(this.currentFile)) {
+        notice.notify({
+          title: isCloudTab(this.currentFile) ? '云文档不支持本地移动' : '考试卷不支持移动',
+          message: isCloudTab(this.currentFile)
+            ? '云文档的移动请在左侧「云文档」树里拖拽完成。'
+            : '考试卷为内存文档，不提供本地移动。',
+          type: 'warning',
+          showConfirm: false
+        })
+        return
+      }
       this.flushActiveEditor()
       const projectStore = useProjectStore()
       const { id, filename, pathname, markdown } = this.currentFile
@@ -824,6 +885,19 @@ export const useEditorStore = defineStore('editor', {
 
     RESPONSE_FOR_RENAME(): void {
       if (!this.currentFile) return
+      // 云端文档：改名入口在云文档树；考试卷（内存文档）无盘路径，本地改名
+      // 会把合成 URI 送进 mt::rename 的磁盘链——两者都拦（cloud-docs-local §6）。
+      if (isVirtualDocument(this.currentFile)) {
+        notice.notify({
+          title: isCloudTab(this.currentFile) ? '云文档不支持本地改名' : '考试卷不支持改名',
+          message: isCloudTab(this.currentFile)
+            ? '云文档的重命名请在左侧「云文档」树里完成。'
+            : '考试卷为内存文档，不提供本地改名。',
+          type: 'warning',
+          showConfirm: false
+        })
+        return
+      }
       this.flushActiveEditor()
       const projectStore = useProjectStore()
       const { id, filename, pathname, markdown } = this.currentFile
@@ -1024,6 +1098,13 @@ export const useEditorStore = defineStore('editor', {
     CLOSE_TAB(file: IFileState | null = null): void {
       const target = file ?? this.currentFile
       if (target === null) return
+
+      // 云端脏 tab：先落库再关，保存失败询问丢弃——绝不落入磁盘保存对话框
+      // （cloud-docs-local §4.5）；已保存的云端 tab 走下方干净关闭。
+      if (isCloudTab(target) && !target.isSaved) {
+        void cloudDocsApi.closeCloudTab(target)
+        return
+      }
 
       if (target.isSaved) {
         this.FORCE_CLOSE_TAB(target)
@@ -1380,8 +1461,10 @@ export const useEditorStore = defineStore('editor', {
       }
 
       // Opening a real document replaces the pristine untitled tab seeded at
-      // bootstrap instead of stacking next to it.
-      if (currentFile) {
+      // bootstrap instead of stacking next to it. 云端 tab 全条件命中这套
+      // 「干净且无路径」的未命名特征，但它是真文档——豁免顶替，与本地 tab 共存
+      // （cloud-docs-local §3.4）。
+      if (currentFile && !isCloudTab(currentFile)) {
         const { isSaved, pathname: cfPath } = currentFile
         if (isSaved && !cfPath) {
           this.FORCE_CLOSE_TAB(currentFile)
@@ -1554,6 +1637,10 @@ export const useEditorStore = defineStore('editor', {
             markdown,
             options
           })
+        } else if (tab.cloudId) {
+          // 云端文档自动保存恒开（cloud-docs-local §4.4）：云端没有磁盘兜底，
+          // 不跟随本地 autoSave 偏好；不进 HANDLE_AUTO_SAVE（它要求 pathname 非空）。
+          cloudDocsApi.scheduleSave(id)
         }
       } else if (history !== undefined && tab.lastSavedHistoryId !== -1) {
         // Check here is to prevent it from overriding a restored .isSaved state
@@ -1642,8 +1729,9 @@ export const useEditorStore = defineStore('editor', {
 
     EXPORT({ type, content, pageOptions }: ExportPayload): void {
       if (this.currentFile === null) return
-      // 内存型考试卷禁一切导出（Word/PDF/PPTX/HTML，设计 §4.3）
-      if (isVirtualDocument(this.currentFile)) return
+      // 内存型考试卷禁一切导出（Word/PDF/PPTX/HTML，设计 §4.3）；云端文档放行
+      // （cloud-docs-local §4.5），主进程对空 pathname 已有落点兜底。
+      if (isVirtualDocument(this.currentFile) && !isCloudTab(this.currentFile)) return
 
       const { filename, pathname } = this.currentFile
       window.electron.ipcRenderer.send('mt::response-export', {
@@ -1660,7 +1748,8 @@ export const useEditorStore = defineStore('editor', {
     // mode CodeMirror writes straight to it, so `engine.getMarkdown()` would be stale (#5379).
     async EXPORT_PANDOC(target: string): Promise<void> {
       if (this.currentFile === null) return
-      if (isVirtualDocument(this.currentFile)) return
+      // 考试卷禁导出；云端文档放行（cloud-docs-local §4.5，同 EXPORT）
+      if (isVirtualDocument(this.currentFile) && !isCloudTab(this.currentFile)) return
 
       this.flushActiveEditor()
       const { pathname, markdown } = this.currentFile

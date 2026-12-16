@@ -37,7 +37,9 @@
       </div>
     </div>
     <div class="side-bar-content mt-scroll-area">
-      <cloud-tree v-if="activeTab === 'cloud'" />
+      <!-- cloudTabVisible 守卫与 teaching 行同款：持久化 cloud 选中态在未登录的
+           短暂窗口里不挂 cloudTree（它的回落由下方 watch 落回「文件」）。 -->
+      <cloud-tree v-if="activeTab === 'cloud' && cloudTabVisible" />
       <tree
         v-else-if="activeTab === 'files'"
         :project-tree="projectTree"
@@ -61,7 +63,7 @@ import { useProjectStore } from '@/store/project'
 import { useAuthStore } from '@/store/auth'
 import { shouldShowInAppTitleBar } from '@/components/titleBar/visibility'
 import { t } from '@/i18n'
-import { isMac } from '@/util'
+import { isMac, isBrowserHost } from '@/util'
 
 import Tree from './tree.vue'
 import Toc from './toc.vue'
@@ -131,25 +133,45 @@ const TAB_ICONS: Record<SidebarTab, string> = {
 const authStore = useAuthStore()
 const { state: authState, ready: authReady, isEducationAccount } = storeToRefs(authStore)
 
-/** 浏览器版（桥接提供 window.cloudDocs）：只有「云文档 / 大纲」，没有本地文件树与教学 tab。 */
-const cloudAvailable = typeof window !== 'undefined' && !!window.cloudDocs
+/**
+ * 浏览器宿主判定（cloud-docs-local §4.3）：侧栏整体裁剪只看宿主，
+ * 不能再借 `!!window.cloudDocs`——本地版起注入云文档后该信号失效，
+ * 否则本地版会被误判成浏览器版、文件/教学 tab 整体消失。
+ */
+const browserHost = isBrowserHost
+
+/** 本地版云文档 tab 登录后显示（cloud-docs-local §4.3）；浏览器版恒显。 */
+const cloudTabVisible = computed(
+  () => browserHost || (authReady.value && authState.value.loggedIn)
+)
 
 const visibleTabs = computed(() => {
-  if (cloudAvailable) {
+  if (browserHost) {
     return sideBarTabs.filter((entry) => entry.id === 'cloud' || entry.id === 'toc')
   }
-  return sideBarTabs.filter((entry) => entry.id !== 'teaching' || isEducationAccount.value)
+  return sideBarTabs.filter(
+    (entry) =>
+      (entry.id !== 'teaching' || isEducationAccount.value) &&
+      (entry.id !== 'cloud' || cloudTabVisible.value)
+  )
 })
 
 /**
  * teaching tab 消失（登出或切到常规身份）时，选中态落回「文件」，
- * 避免 tab 已隐藏却仍停在 teaching 导致内容区空白。恢复完成前不动，
- * 免得重启时持久化的 teaching 被抢先改掉。
+ * 避免 tab 已隐藏却仍停在 teaching 导致内容区空白。云文档 tab 同理：
+ * 未登录不可见，选中态也落回（cloud-docs-local §4.3）。恢复完成前不动，
+ * 免得重启时持久化的选中态被抢先改掉。
  */
 watch(
-  () => [authReady.value, isEducationAccount.value, sidebarTab.value] as const,
-  ([ready, eduAccount, tab]) => {
-    if (ready && !eduAccount && tab === 'teaching') {
+  () =>
+    [authReady.value, isEducationAccount.value, authState.value.loggedIn, sidebarTab.value] as const,
+  ([ready, eduAccount, loggedIn, tab]) => {
+    if (!ready) return
+    if (!eduAccount && tab === 'teaching') {
+      layoutStore.SET_LAYOUT({ sidebarTab: 'files' })
+      return
+    }
+    if (!loggedIn && tab === 'cloud') {
       layoutStore.SET_LAYOUT({ sidebarTab: 'files' })
     }
   },
@@ -164,7 +186,7 @@ const pinOutlineRight = true
 
 /** 浏览器版落到「文件 / 教学」的选中态一律显示云文档，避免出现空面板。 */
 const activeTab = computed<SidebarTab>(() => {
-  if (!cloudAvailable) return sidebarTab.value
+  if (!browserHost) return sidebarTab.value
   return sidebarTab.value === 'toc' ? 'toc' : 'cloud'
 })
 
