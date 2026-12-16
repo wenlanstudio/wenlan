@@ -1,5 +1,5 @@
 appId: io.github.quqingyuan.wenlan
-productName: Wenlan
+productName: 文览
 # Update feed: electron-builder generates `latest.yml` (the version manifest)
 # and attaches it to the GitHub Release. electron-updater on the client reads
 # it via the `app-update.yml` shipped inside the installer to detect updates.
@@ -176,6 +176,7 @@ nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true
   perMachine: false
+  selectPerMachineByDefault: true
   include: windows/installer.nsh
 mac:
   artifactName: 'wenlan-mac-${arch}-${version}.${ext}'

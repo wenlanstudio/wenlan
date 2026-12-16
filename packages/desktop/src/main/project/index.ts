@@ -138,7 +138,7 @@ export const readRegistry = (homeDir: string): ProjectRegistry => {
   const file = registryPath(homeDir)
   const fallback: ProjectRegistry = {
     version: 1,
-    defaultRoot: path.join(homeDir, 'WenlanProjects'),
+    defaultRoot: path.join(homeDir, 'WenLanProjects'),
     projects: []
   }
   if (!isFile(file)) return fallback

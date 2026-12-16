@@ -10,7 +10,7 @@
 ;======================================================================
 ; Course workspace folder (edu-client E3.0).
 ;
-; The app resolves an empty `projectsRoot` to ~/WenlanProjects on the first
+; The app resolves an empty `projectsRoot` to ~/WenLanProjects on the first
 ; teaching login; this page lets the installer seed a custom location. The
 ; chosen path is handed over as UTF-16LE so Chinese user names survive, and
 ; the app consumes it only while `projectsRoot` is still unset — reinstalling
@@ -23,6 +23,34 @@ Var mtProjectsBrowse
 Var mtProjectsRoot
 !endif
 
+;======================================================================
+; Default install directory: D:\Program Files\WenLan, falling back to
+; C:\Program Files\WenLan when no D: drive exists. Write InstallLocation
+; only when unset so a re-install keeps the directory the user chose.
+;======================================================================
+!macro preInit
+  ; Prefer D: when present and reachable; otherwise fall back to C:.
+  IfFileExists "D:\*.*" 0 mtUseC
+    StrCpy $0 "D:\Program Files\WenLan"
+    Goto mtHaveDir
+  mtUseC:
+    StrCpy $0 "$PROGRAMFILES\WenLan"
+  mtHaveDir:
+
+  SetRegView 64
+  ; Seed both views so the install-mode page (per-user / per-machine) picks
+  ; the same default regardless of which registry hive it reads.
+  ReadRegStr $1 HKLM "${INSTALL_REGISTRY_KEY}" InstallLocation
+  ${If} $1 == ""
+    WriteRegExpandStr HKLM "${INSTALL_REGISTRY_KEY}" InstallLocation "$0"
+  ${EndIf}
+  ReadRegStr $1 HKCU "${INSTALL_REGISTRY_KEY}" InstallLocation
+  ${If} $1 == ""
+    WriteRegExpandStr HKCU "${INSTALL_REGISTRY_KEY}" InstallLocation "$0"
+  ${EndIf}
+  SetRegView 32
+!macroend
+
 !macro customPageAfterChangeDir
   Page custom mtProjectsPageCreate mtProjectsPageLeave
 !macroend
@@ -32,7 +60,7 @@ Var mtProjectsRoot
 !ifndef BUILD_UNINSTALLER
 Function mtProjectsPageCreate
   ${If} $mtProjectsRoot == ""
-    StrCpy $mtProjectsRoot "$PROFILE\WenlanProjects"
+    StrCpy $mtProjectsRoot "$PROFILE\WenLanProjects"
   ${EndIf}
 
   nsDialogs::Create 1018
@@ -73,7 +101,7 @@ Function mtProjectsPageLeave
     StrCpy $1 "$mtProjectsRoot" 1
     StrCpy $2 "$mtProjectsRoot" 1 1
     ${If} $2 == ":"
-      StrCpy $mtProjectsRoot "$PROFILE\WenlanProjects"
+      StrCpy $mtProjectsRoot "$PROFILE\WenLanProjects"
       ${NSD_SetText} $mtProjectsField "$mtProjectsRoot"
     ${EndIf}
   ${EndIf}
@@ -122,7 +150,7 @@ FunctionEnd
   !insertmacro mtAssociateExtension ".mdx"
 
   WriteRegStr SHELL_CONTEXT "Software\Classes\${MT_PROGID}" \
-    "" "Wenlan Markdown Document"
+    "" "文览 Markdown 文档"
   WriteRegExpandStr SHELL_CONTEXT "Software\Classes\${MT_PROGID}\DefaultIcon" \
     "" "$INSTDIR\resources\icons\md.ico,0"
   WriteRegExpandStr SHELL_CONTEXT "Software\Classes\${MT_PROGID}\shell\open\command" \
