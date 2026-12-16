@@ -1,6 +1,6 @@
 """把 dist/ 下的发布资产按平台目录镜像到 OSS（wenlanstudio-downloads，青岛）。
 
-用法：python scripts/sync-release-to-oss.py [distDir]   （release.yml / sync-oss.yml 调用）
+用法：python scripts/sync-release-to-oss.py [distDir]   （GitHub Release 资产下载到本机后手动调用）
 
 映射规则（与 src/main/updateFeeds.ts 的候选链同口径）：
   wenlan-win-*    → win/     （latest.yml 合并了 x64/arm64 两条目，同目录自选）
@@ -12,8 +12,8 @@
   SHA256SUMS.txt  → 根
   其余（builder-debug.yml 等）跳过。
 
-凭证走环境变量 OSS_AK_ID / OSS_AK_SECRET（GitHub Secrets，
-RAM 用户 wenlan-release-bot，仅 wenlanstudio-downloads 桶读写权限）。
+凭证走环境变量 OSS_AK_ID / OSS_AK_SECRET（本机从 ~/.aliyun/config.json
+的 wenlan-oss profile 注入；RAM 用户 wenlan-release-bot，仅 wenlanstudio-downloads 桶读写权限）。
 
 大文件走分片断点续传（oss2.resumable_upload），每件失败重试 3 次；
 外层 workflow 还套了 timeout 命令，防止上传连接停滞时无限挂住。
@@ -142,7 +142,7 @@ def main():
     ak_id = os.environ.get('OSS_AK_ID')
     ak_secret = os.environ.get('OSS_AK_SECRET')
     if not ak_id or not ak_secret:
-        print('OSS_AK_ID / OSS_AK_SECRET not set — skipping OSS sync (fork builds)')
+        print('OSS_AK_ID / OSS_AK_SECRET not set — nothing to do')
         return
 
     if not os.path.isdir(DIST):
