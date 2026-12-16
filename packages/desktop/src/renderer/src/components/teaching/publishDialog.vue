@@ -65,11 +65,24 @@
         class="form-row batch-targets"
       >
         <span class="form-label">{{ t('teaching.material') }}</span>
-        <div
-          class="form-value batch-target-list"
-          :title="targets.map((item) => item.name).join('、')"
-        >
-          {{ targets.length }} · {{ targets.map((item) => item.name).join('、') }}
+        <div class="form-value batch-target-list">
+          <div class="batch-target-head">
+            {{ targets.length }} {{ t('teaching.material') }}
+          </div>
+          <ol class="batch-target-items">
+            <li
+              v-for="item in targets"
+              :key="item.pathname"
+              :title="item.pathname"
+            >
+              <span class="batch-target-name">{{ item.name }}</span>
+              <span
+                v-if="!item.saved"
+                class="batch-target-dirty"
+                :title="t('teaching.unsaved')"
+              >●</span>
+            </li>
+          </ol>
         </div>
       </div>
 
@@ -654,6 +667,61 @@ onMounted(() => {
   color: var(--editorColor, #333);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* 批量目标：竖向列表，每项独立成行，长名省略但 title 可悬停看全路径 */
+.batch-targets {
+  align-items: flex-start;
+}
+
+.batch-targets .form-label {
+  padding-top: 6px;
+}
+
+.batch-target-list {
+  overflow: visible;
+  white-space: normal;
+}
+
+.batch-target-head {
+  margin-bottom: 6px;
+  font-size: 12px;
+  color: var(--editorColor60, #666);
+}
+
+.batch-target-items {
+  max-height: 168px;
+  margin: 0;
+  padding: 4px 6px 4px 26px;
+  overflow-y: auto;
+  list-style: decimal;
+  border: 1px solid var(--wenlan-border, #d4d4d4);
+  border-radius: 6px;
+  background: var(--editorBgColor, #fff);
+}
+
+.batch-target-items li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 0;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.batch-target-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--editorColor, #333);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.batch-target-dirty {
+  flex: none;
+  color: #d4881a;
+  font-size: 10px;
 }
 
 .publish-step,
