@@ -794,18 +794,14 @@ const commands: CommandDescriptor[] = [
 
   // --------------------------------------------------------------------------
   // Teaching (edu-client E5): open the publish dialog from the command palette.
-  // Logged-out instances show no teaching surface (N1), so the command is both
-  // hidden from the palette and inert when triggered by id.
+  // 只有教师侧可见：学生 / 常规用户 / 学校租户无教师角色一律隐藏且触发无效。
   {
     id: 'teaching.publish',
-    isVisible: () => {
-      const auth = useAuthStore()
-      return auth.state.loggedIn && !auth.isStudent
-    },
+    isVisible: () => useAuthStore().isEducationUser,
     execute: async() => {
       const auth = useAuthStore()
-      // 菜单按 id 触发时不走命令面板的 isVisible 门控，学生态在这里兜底拦下。
-      if (!auth.state.loggedIn || auth.isStudent) return
+      // 菜单按 id 触发时不走命令面板的 isVisible 门控，这里再兜底一次。
+      if (!auth.isEducationUser) return
       useTeachingStore().openPublish()
     }
   },
@@ -813,13 +809,10 @@ const commands: CommandDescriptor[] = [
   // 否则按当前文档最近一次发布的第一个班开班；一个班都没发过就提示先发布。
   {
     id: 'teaching.classroom',
-    isVisible: () => {
-      const auth = useAuthStore()
-      return auth.state.loggedIn && !auth.isStudent
-    },
+    isVisible: () => useAuthStore().isEducationUser,
     execute: async() => {
       const auth = useAuthStore()
-      if (!auth.state.loggedIn || auth.isStudent) return
+      if (!auth.isEducationUser) return
       const teaching = useTeachingStore()
       if (teaching.classroom.role === 'host') {
         await teaching.endClassroom()
@@ -839,13 +832,10 @@ const commands: CommandDescriptor[] = [
   // 反查房间）。没开课就提示先开班，不去猜一个班。
   {
     id: 'teaching.quiz',
-    isVisible: () => {
-      const auth = useAuthStore()
-      return auth.state.loggedIn && !auth.isStudent
-    },
+    isVisible: () => useAuthStore().isEducationUser,
     execute: async() => {
       const auth = useAuthStore()
-      if (!auth.state.loggedIn || auth.isStudent) return
+      if (!auth.isEducationUser) return
       const error = useTeachingStore().openQuizConsole()
       if (error) ElMessage.warning(error)
     }
@@ -866,9 +856,9 @@ const commands: CommandDescriptor[] = [
   // 本地是作答面（回填/笔记），服务端是卷面权威——发布定格，还原 = 强制重拉覆盖。
   {
     id: 'teaching.restoreDoc',
-    isVisible: () => useAuthStore().state.loggedIn,
+    isVisible: () => useAuthStore().isEducationUser,
     execute: async() => {
-      if (!useAuthStore().state.loggedIn) return
+      if (!useAuthStore().isEducationUser) return
       const error = await useTeachingStore().restoreCurrentDoc()
       if (error) ElMessage.warning(error)
     }

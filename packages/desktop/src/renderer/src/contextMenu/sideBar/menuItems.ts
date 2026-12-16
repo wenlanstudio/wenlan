@@ -104,13 +104,20 @@ export const getShowInFolder = () => ({
   }
 })
 
-/** 教育版叠加项：把侧栏当前激活的 md 送进发布对话框（E5 步骤 1）。 */
-export const getPublishToWenshu = () => ({
+/** 教育版叠加项：把右键命中的 md（或侧栏多选集合）送进发布对话框。 */
+export const getPublishToWenshu = (paths: string[] = []) => ({
   label: t('teaching.publish'),
   id: 'publishToWenshuMenuItem',
   click(_menuItem: unknown, _browserWindow: unknown) {
-    if (useAuthStore().isStudent) return
-    useTeachingStore().openPublish()
+    if (!useAuthStore().isEducationUser) return
+    if (paths.length > 1) {
+      useTeachingStore().openPublish({ pathnames: paths })
+    } else if (paths.length === 1) {
+      useTeachingStore().openPublish({ pathname: paths[0] })
+    } else {
+      // 无命中路径时保持旧行为：由对话框回落当前打开文件。
+      useTeachingStore().openPublish()
+    }
   }
 })
 

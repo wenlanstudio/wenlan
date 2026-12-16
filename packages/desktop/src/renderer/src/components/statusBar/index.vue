@@ -276,7 +276,7 @@ const editorStore = useEditorStore()
 const editorViewStore = useEditorViewStore()
 const teachingStore = useTeachingStore()
 const { lastPublish, openedRelease, classroom, race, studentQuiz } = storeToRefs(teachingStore)
-const { state: authState, isStudent } = storeToRefs(useAuthStore())
+const { state: authState, isStudent, isEducationUser } = storeToRefs(useAuthStore())
 
 const { currentFile, selectionWordCount, readOnly } = storeToRefs(editorStore)
 const { isWindowFullScreen, leafSelection, presentExclusive } = storeToRefs(editorViewStore)
@@ -333,16 +333,9 @@ const releases = computed(() => {
 const classroomActive = computed(
   () => classroom.value.role === 'host' && classroom.value.sessionId != null
 )
-// 未登录、常规身份（tenant=2）或学生态不出现课堂入口（N1：通用实例表面零教学概念）。
+// 只有教师侧出现课堂 / 发布入口：未登录、常规用户、学生、学校租户无教师角色都不显示。
 // 浏览器版同样不出现：课堂与发布都在本地版，云文档面板不承载教学概念。
-const canTeach = computed(
-  () =>
-    authState.value.loggedIn &&
-    authState.value.tenantId != null &&
-    authState.value.tenantId !== 2 &&
-    !isStudent.value &&
-    !browserHost
-)
+const canTeach = computed(() => isEducationUser.value && !browserHost)
 // 学生端课堂题入口：发题中可作答，揭晓/作废后可看结果。
 const studentQuizAvailable = computed(
   () =>

@@ -17,8 +17,14 @@ RAM 用户 wenlan-release-bot，仅 wenlanstudio-downloads 桶读写权限）。
 
 大文件走分片断点续传（oss2.resumable_upload），每件失败重试 3 次；
 外层 workflow 还套了 timeout 命令，防止上传连接停滞时无限挂住。
+
+固定别名：每个安装包上传后再服务端复制一份去掉版本号的文件名
+（win/wenlan-win-x64-setup.exe、mac/wenlan-mac-x64.dmg 等），官网下载
+链接指向别名，发版无需改官网。latest*.yml 仍指向带版本号原文件，
+electron-updater 链路完全不受影响。
 """
 import os
+import re
 import sys
 import tempfile
 import time
@@ -58,6 +64,41 @@ def target_key(name):
     if name == 'SHA256SUMS.txt':
         return name
     return None
+
+
+# 安装包文件名 → 去版本号的固定别名。只匹配 win/mac 的 x64/arm64 安装包；
+# latest*.yml / SHA256SUMS / blockmap 不匹配，跳过。用后缀解析而非版本正则，
+# 兼容 1.8.0-beta.1 这类带预发布段、甚至未来含连字符的版本号。
+HEAD_RE = re.compile(r'^wenlan-(?:win|mac)-(?:x64|arm64)-')
+
+
+def alias_key(key):
+    """win/wenlan-win-x64-1.7.0-setup.exe → win/wenlan-win-x64-setup.exe。"""
+    folder, _, name = key.rpartition('/')
+    head = HEAD_RE.match(name)
+    if not head:
+        return None
+    for ext in ('.exe', '.dmg', '.zip'):
+        if name.endswith(ext):
+            stem = name[: -len(ext)]
+            setup = '-setup' if stem.endswith('-setup') else ''
+            alias_name = head.group(0)[:-1] + setup + ext
+            return f'{folder}/{alias_name}' if folder else alias_name
+    return None
+
+
+def copy_alias(bucket, source_key, target_key):
+    """OSS 服务端复制（无上行流量），失败重试 RETRIES 次。"""
+    for attempt in range(1, RETRIES + 1):
+        try:
+            bucket.copy_object(BUCKET, source_key, target_key)
+            log(f'alias {target_key} <- {source_key}')
+            return
+        except Exception as exc:  # noqa: BLE001 — 逐次重试，最后统一失败
+            log(f'FAILED alias attempt {attempt}/{RETRIES} {target_key}: {exc}')
+            if attempt == RETRIES:
+                raise
+            time.sleep(2 ** attempt)
 
 
 def remote_size(bucket, key):
@@ -125,6 +166,9 @@ def main():
             continue
         try:
             upload_one(bucket, key, local, store)
+            alias = alias_key(key)
+            if alias:
+                copy_alias(bucket, key, alias)
         except Exception:  # noqa: BLE001 — 记录后继续传下一件
             failed.append(key)
 

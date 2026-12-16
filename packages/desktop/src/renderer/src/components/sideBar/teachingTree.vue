@@ -28,153 +28,156 @@
         下课
       </button>
     </div>
-    <div
-      v-if="!loggedIn"
-      class="teaching-tree-hint"
-    >
-      {{ t('teaching.loginRequired') }}
-    </div>
-    <div
-      v-else-if="loading"
-      class="teaching-tree-hint"
-    >
-      …
-    </div>
-    <div
-      v-else-if="error"
-      class="teaching-tree-hint error"
-      :title="error"
-    >
-      {{ error }}
-    </div>
 
-    <template v-else-if="isStudent">
+    <div class="teaching-tree-body">
       <div
-        v-if="studentGroups.length === 0"
+        v-if="!loggedIn"
         class="teaching-tree-hint"
       >
-        {{ t('teaching.emptyCourse') }}
+        {{ t('teaching.loginRequired') }}
       </div>
       <div
-        v-for="group in studentGroups"
-        :key="group.courseId"
-        class="course-node"
+        v-else-if="loading"
+        class="teaching-tree-hint"
       >
+        …
+      </div>
+      <div
+        v-else-if="error"
+        class="teaching-tree-hint error"
+        :title="error"
+      >
+        {{ error }}
+      </div>
+
+      <template v-else-if="isStudent">
         <div
-          class="course-row"
-          @click="toggleGroup(group.courseId)"
+          v-if="studentGroups.length === 0"
+          class="teaching-tree-hint"
         >
-          <span class="chevron">{{ expanded[group.courseId] ? '▾' : '▸' }}</span>
-          <span class="course-name">{{ group.name }}</span>
+          {{ t('teaching.emptyCourse') }}
         </div>
-        <div v-if="expanded[group.courseId]">
-          <template
-            v-for="pg in PURPOSE_GROUPS"
-            :key="pg.purpose"
+        <div
+          v-for="group in studentGroups"
+          :key="group.courseId"
+          class="course-node"
+        >
+          <div
+            class="course-row"
+            @click="toggleGroup(group.courseId)"
           >
+            <span class="chevron">{{ expanded[group.courseId] ? '▾' : '▸' }}</span>
+            <span class="course-name">{{ group.name }}</span>
+          </div>
+          <div v-if="expanded[group.courseId]">
+            <template
+              v-for="pg in PURPOSE_GROUPS"
+              :key="pg.purpose"
+            >
+              <div class="group-row">
+                {{ t(pg.label) }}
+              </div>
+              <div
+                v-if="itemsOf(group, pg.purpose).length === 0"
+                class="group-row loading"
+              >
+                {{ t('teaching.emptyMaterial') }}
+              </div>
+              <div
+                v-for="release in itemsOf(group, pg.purpose)"
+                :key="release.releaseId"
+                class="material-row"
+                :class="{
+                  active:
+                    openedRelease?.releaseId === release.releaseId ||
+                    openedLab?.releaseId === release.releaseId
+                }"
+                :title="release.materialName"
+                @click="openStudent(release)"
+              >
+                {{ release.materialName }}
+              </div>
+            </template>
+          </div>
+        </div>
+      </template>
+
+      <template v-else>
+        <div
+          v-if="courses.length === 0"
+          class="teaching-tree-hint"
+        >
+          {{ t('teaching.emptyCourse') }}
+        </div>
+        <div
+          v-for="course in courses"
+          :key="course.id"
+          class="course-node"
+        >
+          <div
+            class="course-row"
+            @click="toggleCourse(course.id)"
+          >
+            <span class="chevron">{{ expanded[course.id] ? '▾' : '▸' }}</span>
+            <span class="course-name">{{ course.name }}</span>
+          </div>
+          <div v-if="expanded[course.id]">
             <div class="group-row">
-              {{ t(pg.label) }}
+              {{ t('teaching.doc') }}
             </div>
             <div
-              v-if="itemsOf(group, pg.purpose).length === 0"
+              v-if="!materials[course.id]"
+              class="group-row loading"
+            >
+              …
+            </div>
+            <div
+              v-else-if="(materials[course.id] || []).length === 0"
               class="group-row loading"
             >
               {{ t('teaching.emptyMaterial') }}
             </div>
-            <div
-              v-for="release in itemsOf(group, pg.purpose)"
-              :key="release.releaseId"
-              class="material-row"
-              :class="{
-                active:
-                  openedRelease?.releaseId === release.releaseId ||
-                  openedLab?.releaseId === release.releaseId
-              }"
-              :title="release.materialName"
-              @click="openStudent(release)"
-            >
-              {{ release.materialName }}
+            <template v-else>
+              <div
+                v-for="material in materials[course.id] || []"
+                :key="material.id"
+                class="material-row"
+                :title="material.name"
+                @click="openPublish(course.id, material)"
+              >
+                {{ material.name }}
+              </div>
+            </template>
+            <div class="group-row muted">
+              {{ t('teaching.code') }}
             </div>
-          </template>
+          </div>
         </div>
-      </div>
-    </template>
+      </template>
 
-    <template v-else>
+      <!-- 本地课程工程（registry）：服务端树之外的一期接法；不替代发布/下发。 -->
       <div
-        v-if="courses.length === 0"
-        class="teaching-tree-hint"
+        v-if="loggedIn && visibleLocalProjects.length"
+        class="local-projects"
       >
-        {{ t('teaching.emptyCourse') }}
-      </div>
-      <div
-        v-for="course in courses"
-        :key="course.id"
-        class="course-node"
-      >
+        <div class="group-row">
+          {{ t('project.localProjects') }}
+        </div>
         <div
-          class="course-row"
-          @click="toggleCourse(course.id)"
+          v-for="item in visibleLocalProjects"
+          :key="item.id"
+          class="material-row"
+          :title="item.root"
+          @click="openLocalProject(item.root)"
         >
-          <span class="chevron">{{ expanded[course.id] ? '▾' : '▸' }}</span>
-          <span class="course-name">{{ course.name }}</span>
-        </div>
-        <div v-if="expanded[course.id]">
-          <div class="group-row">
-            {{ t('teaching.doc') }}
-          </div>
-          <div
-            v-if="!materials[course.id]"
-            class="group-row loading"
+          {{ item.name }}
+          <span
+            v-if="!item.courseCode && !item.courseId"
+            class="local-unbound"
           >
-            …
-          </div>
-          <div
-            v-else-if="(materials[course.id] || []).length === 0"
-            class="group-row loading"
-          >
-            {{ t('teaching.emptyMaterial') }}
-          </div>
-          <template v-else>
-            <div
-              v-for="material in materials[course.id] || []"
-              :key="material.id"
-              class="material-row"
-              :title="material.name"
-              @click="openPublish(course.id, material)"
-            >
-              {{ material.name }}
-            </div>
-          </template>
-          <div class="group-row muted">
-            {{ t('teaching.code') }}
-          </div>
+            · {{ t('project.unbound') }}
+          </span>
         </div>
-      </div>
-    </template>
-
-    <!-- 本地课程工程（registry）：服务端树之外的一期接法；不替代发布/下发。 -->
-    <div
-      v-if="loggedIn && visibleLocalProjects.length"
-      class="local-projects"
-    >
-      <div class="group-row">
-        {{ t('project.localProjects') }}
-      </div>
-      <div
-        v-for="item in visibleLocalProjects"
-        :key="item.id"
-        class="material-row"
-        :title="item.root"
-        @click="openLocalProject(item.root)"
-      >
-        {{ item.name }}
-        <span
-          v-if="!item.courseCode && !item.courseId"
-          class="local-unbound"
-        >
-          · {{ t('project.unbound') }}
-        </span>
       </div>
     </div>
   </div>
@@ -455,9 +458,21 @@ onMounted(() => {
   font-size: 12px;
   color: var(--editorColor, #333);
   user-select: none;
+  /* 与 files/toc 同构：面板定高，头部固定，内容区自己滚动。 */
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.teaching-tree-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .teaching-tree-title {
+  flex: none;
   padding: 4px 10px 8px;
   color: var(--editorColor50, #888);
   font-size: 11px;
@@ -537,6 +552,7 @@ onMounted(() => {
 
 /* ADR-24 此刻有课卡 */
 .live-card {
+  flex: none;
   margin: 4px 8px 8px;
   padding: 8px 10px;
   border: 1px solid var(--wenlan-border, #d4d4d4);

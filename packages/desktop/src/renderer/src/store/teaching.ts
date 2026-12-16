@@ -20,6 +20,9 @@ export interface PublishPrefill {
   materialId?: number
   materialName?: string
   courseId?: number
+  /** 发布目标文件路径。右键 / 侧栏多选时传入；不传则回落到当前打开文件。 */
+  pathname?: string
+  pathnames?: string[]
 }
 
 export interface LastPublish {
@@ -1175,6 +1178,8 @@ export const useTeachingStore = defineStore('teaching', () => {
   }
 
   const openPublish = (options: PublishPrefill = {}): void => {
+    // 纵深防御：可见入口都已按教师判据裁剪，直接发 id / 调 store 也不能越权开窗。
+    if (!useAuthStore().isEducationUser) return
     prefill.value = options
     publishVisible.value = true
     bus.emit('teaching::publish-opened', options)

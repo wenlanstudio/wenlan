@@ -8,6 +8,7 @@
       {
         current: currentFile?.pathname === file.pathname,
         active: file.id === activeItem.id,
+        'multi-selected': selectedPaths.includes(file.pathname),
         dirty: !!openedTab && !openedTab.isSaved
       }
     ]"
@@ -64,7 +65,7 @@ watch(
 
 const { renameCache } = storeToRefs(projectStore)
 const { nameInputValue } = storeToRefs(projectStore)
-const { activeItem } = storeToRefs(projectStore)
+const { activeItem, selectedPaths } = storeToRefs(projectStore)
 const { clipboard } = storeToRefs(projectStore)
 const { currentFile, tabs } = storeToRefs(editorStore)
 
@@ -72,7 +73,25 @@ const openedTab = computed(() =>
   tabs.value.find((f) => window.fileUtils.isSamePathSync(f.pathname, props.file.pathname))
 )
 
+/** 可见文件行的路径顺序，供 Shift 范围选择；title 即 pathname。 */
+const visibleFilePaths = (): string[] =>
+  Array.from(document.querySelectorAll('.side-bar-file'))
+    .map((el) => el.getAttribute('title') ?? '')
+    .filter((path) => !!path)
+
 const handleFileClick = (event: MouseEvent): void => {
+  // Ctrl/Meta 切换多选、Shift 范围选：只改选择态，不打断当前编辑的文件。
+  if (event.ctrlKey || event.metaKey) {
+    projectStore.TOGGLE_SELECTED_PATH(props.file.pathname)
+    projectStore.CHANGE_ACTIVE_ITEM(props.file)
+    return
+  }
+  if (event.shiftKey) {
+    projectStore.SELECT_PATH_RANGE(props.file.pathname, visibleFilePaths())
+    projectStore.CHANGE_ACTIVE_ITEM(props.file)
+    return
+  }
+  projectStore.CLEAR_SELECTED_PATHS()
   // Select before the open-file branch runs, so non-markdown rows select too.
   projectStore.CHANGE_ACTIVE_ITEM(props.file)
   // A double-click's second click must not re-issue the open request.
@@ -119,8 +138,19 @@ onMounted(() => {
     rowRegistry?.set(toRowKey(props.file.pathname), fileEl.value)
     fileEl.value.addEventListener('contextmenu', (event) => {
       event.preventDefault()
-      projectStore.CHANGE_ACTIVE_ITEM(props.file)
-      showContextMenu(event, !!clipboard.value)
+      const selected = projectStore.selectedPaths
+      const inSelection = selected.includes(props.file.pathname)
+      if (!inSelection) {
+        // 右键未选中的文件：回落到单选该文件（与旧行为一致）。
+        projectStore.CLEAR_SELECTED_PATHS()
+        projectStore.CHANGE_ACTIVE_ITEM(props.file)
+      }
+      // 多选命中时整组发布；只把 md 纳入发布目标。
+      const targets =
+        inSelection && selected.length > 1
+          ? selected.filter((path) => /\.md$/i.test(path))
+          : [props.file.pathname]
+      showContextMenu(event, !!clipboard.value, targets)
     })
   }
 
@@ -185,6 +215,10 @@ onBeforeUnmount(() => {
 }
 .side-bar-file.active > span {
   color: var(--sideBarTitleColor);
+}
+.side-bar-file.multi-selected {
+  background: var(--themeColor20);
+  box-shadow: inset 2px 0 var(--themeColor, #409eff);
 }
 input.rename {
   height: 22px;

@@ -1,6 +1,6 @@
 import type { BrowserWindow, MenuItemConstructorOptions } from 'electron'
 import { t } from '../../i18n'
-import { isLoggedIn } from '../../auth'
+import { isEducationUser } from '../../auth'
 import {
   chooseProjectsRootForWindow,
   openProjectsRootForWindow
@@ -11,14 +11,15 @@ import {
  *
  * 不新增 IPC 通道：直接复用 renderer 命令中心已监听的
  * `mt::execute-command-by-id`，触发静态命令 `teaching.publish` / `teaching.classroom`。
- * 未登录的实例表面零教学概念（N1）：只在登录后可见；登录态变化时
- * AppMenu 重建编辑器菜单，这里按构建时的登录态取值。
+ * 未登录 / 非教师账号表面零教学概念：只在教师侧可见（学生、常规用户、
+ * 学校租户无教师角色一律隐藏）。登录态或角色变化时 AppMenu 重建编辑器菜单，
+ * 这里按构建时的身份取值。
  */
 export default function(): MenuItemConstructorOptions {
   return {
     id: 'teachingMenu',
     label: t('teaching.menu'),
-    visible: isLoggedIn(),
+    visible: isEducationUser(),
     submenu: [
       {
         label: t('teaching.publish'),

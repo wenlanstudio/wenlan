@@ -76,9 +76,10 @@ function deckAssets(): Plugin {
   }
 }
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
   root: here,
-  base: '/',
+  // 部署到 /editor/ 子路径；从配置里给值，避免 shell 的 --base /editor/ 被 Git Bash 路径转换污染
+  base: command === 'build' ? '/editor/' : '/',
   plugins: [devApi(), deckAssets(), vue(), svgLoader()],
   resolve: {
     alias: {
@@ -110,4 +111,4 @@ export default defineConfig({
     outDir: resolve(here, 'dist'),
     emptyOutDir: true
   }
-})
+}))

@@ -9,7 +9,9 @@ import log from 'electron-log'
  * 更新源候选链（2026-11-26）：GitHub 国内连通随机，OSS 镜像为主线路。
  *
  * 候选顺序（last-good 优先）：
- *   oss    — 阿里云 OSS 镜像，CI 每次发版同步（release.yml sync-to-oss step）
+ *   oss    — 阿里云 OSS 镜像，CI 每次发版同步（release.yml sync-to-oss step）；
+ *            2026-12-15 起走自有域名 download.wenlanstudio.cn（证书已托管到 OSS），
+ *            指向同一 Bucket/路径，仅访问入口从默认域名换成自有域名。
  *   github — 官方 GitHub Releases（海外线路 / OSS 缺位的兜底）
  *   ghproxy— gh-proxy.com 包裹的 GitHub latest（第三方免费服务，聊胜于无的末位兜底）
  *
@@ -39,7 +41,7 @@ import log from 'electron-log'
  *     gh-proxy 固定末位，也不允许被 lastGood 提升。
  */
 
-const OSS_BASE = 'https://wenlanstudio-downloads.oss-cn-qingdao.aliyuncs.com'
+const OSS_BASE = 'https://download.wenlanstudio.cn'
 const GH_OWNER = 'wenlanstudio'
 const GH_REPO = 'wenlan'
 const GH_LATEST_DIR = `https://github.com/${GH_OWNER}/${GH_REPO}/releases/latest/download`

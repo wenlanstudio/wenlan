@@ -74,7 +74,7 @@ let currentOptions: { provider?: string; url?: string } = {}
 
 /** 当前 setFeedURL 对应哪个源：oss / github（provider 无 url）/ ghproxy。 */
 function feedOf(): string {
-  if (currentOptions.url?.includes('oss-cn-qingdao')) return 'oss'
+  if (currentOptions.url?.includes('download.wenlanstudio.cn')) return 'oss'
   if (currentOptions.provider === 'github') return 'github'
   return 'ghproxy'
 }
@@ -225,7 +225,7 @@ describe('updateFeeds', () => {
     trackCurrentUrl()
     checkForUpdatesMock.mockResolvedValue({ isUpdateAvailable: true, updateInfo: { version: '9' } })
     downloadUpdateMock.mockImplementation(() =>
-      currentUrl.includes('oss-cn-qingdao')
+      currentUrl.includes('download.wenlanstudio.cn')
         ? Promise.reject(new Error('404 Not Found'))
         : Promise.resolve(['/tmp/wenlan-setup.exe'])
     )
@@ -255,7 +255,7 @@ describe('updateFeeds', () => {
 
     // 健康源都失败，被降权的 OSS 反而恢复可用
     downloadUpdateMock.mockImplementation(() =>
-      currentUrl.includes('oss-cn-qingdao')
+      currentUrl.includes('download.wenlanstudio.cn')
         ? Promise.resolve(['/tmp/wenlan-setup.exe'])
         : Promise.reject(new Error('still down'))
     )

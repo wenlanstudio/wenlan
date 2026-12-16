@@ -60,7 +60,23 @@
       v-else
       class="publish-form"
     >
-      <div class="form-row">
+      <div
+        v-if="isBatch"
+        class="form-row batch-targets"
+      >
+        <span class="form-label">{{ t('teaching.material') }}</span>
+        <div
+          class="form-value batch-target-list"
+          :title="targets.map((item) => item.name).join('、')"
+        >
+          {{ targets.length }} · {{ targets.map((item) => item.name).join('、') }}
+        </div>
+      </div>
+
+      <div
+        v-if="!isBatch"
+        class="form-row"
+      >
         <span class="form-label">{{ t('teaching.material') }}</span>
         <el-radio-group v-model="form.mode">
           <el-radio label="existing">
@@ -83,7 +99,7 @@
       </div>
 
       <div
-        v-if="form.mode === 'existing'"
+        v-if="form.mode === 'existing' && !isBatch"
         class="form-row"
       >
         <span class="form-label">{{ t('teaching.material') }}</span>
@@ -197,6 +213,14 @@ interface VersionItem {
   versionNo: number
 }
 
+/** 一个待发布目标：路径 + 已加载内容；右键命中的文件未必是当前打开的那份。 */
+interface PublishTarget {
+  pathname: string
+  name: string
+  content: string
+  saved: boolean
+}
+
 /** 发布成功页展示的本次发布摘要。 */
 interface PublishResult {
   materialName: string
@@ -231,14 +255,16 @@ const publishing = ref(false)
 const step = ref('')
 const error = ref('')
 const published = ref<PublishResult | null>(null)
+const targets = ref<PublishTarget[]>([])
+const targetsLoading = ref(false)
+const isBatch = computed(() => targets.value.length > 1)
 
-const pathname = computed(() => currentFile.value?.pathname ?? '')
-const content = computed(() => currentFile.value?.markdown ?? '')
+// 发布目标由调用方（右键命中 / 侧栏多选 / 当前文件）决定，不再硬绑 currentFile。
+const pathname = computed(() => targets.value[0]?.pathname ?? '')
 // 讲义名称直接取当前文档文件名（去扩展名），不让用户填写。
 const fileName = computed(() =>
   pathname.value ? window.path.basename(pathname.value).replace(/\.[^.]+$/, '') : ''
 )
-const contentHash = computed(() => hashContent(content.value))
 // 课程名 = 工程文件夹名（不再由老师填写）。单文档 / 教学树入口没有工程根时，
 // 沿用调用方预填的 courseId，但下拉依然不出现。
 const folderCourseName = computed(() =>
@@ -253,34 +279,19 @@ const resolvedCourseName = computed(
 const meta = computed<SavedPublishMeta | null>(() =>
   pathname.value ? teachingStore.metaFor(pathname.value) : null
 )
-// 本地元数据只对它记录的那份讲义有效：换选了别的讲义，就不能拿它的 versionId 去发布。
-const reusableMeta = computed<SavedPublishMeta | null>(() =>
-  form.mode === 'existing' && meta.value && meta.value.materialId === form.materialId
-    ? meta.value
-    : null
-)
-const contentUnchanged = computed(
-  () => !!reusableMeta.value && reusableMeta.value.contentHash === contentHash.value
-)
-
-const resolvedMode = computed<'new' | 'reuse'>(() => {
-  if (form.mode === 'new') return 'new'
-  if (form.versionMode === 'new') return 'new'
-  if (form.versionMode === 'reuse' && reusableMeta.value) return 'reuse'
-  return contentUnchanged.value ? 'reuse' : 'new'
-})
-
 const blockReason = computed(() => {
   if (!state.value.loggedIn) return t('teaching.notLoggedIn')
-  if (!currentFile.value) return t('teaching.noDocument')
-  const saved = (currentFile.value as { isSaved?: boolean }).isSaved
-  if (saved === false) return t('teaching.unsaved')
+  if (targetsLoading.value) return '…'
+  if (targets.value.length === 0) return t('teaching.noDocument')
+  if (targets.value.some((item) => !item.saved)) return t('teaching.unsaved')
   return ''
 })
 
 const canSubmit = computed(() => {
   if (blockReason.value || publishing.value) return false
   if (!form.courseId || form.classIds.length === 0) return false
+  // 批量按文件名匹配/新建讲义，不需要表单里的单项讲义选择。
+  if (isBatch.value) return true
   if (form.mode === 'new') return !!fileName.value
   return !!form.materialId
 })
@@ -355,7 +366,52 @@ const resetForm = (): void => {
   published.value = null
 }
 
-const onOpen = (): void => {
+/**
+ * 按 prefill 加载发布目标：已打开的 tab 用编辑器内存内容（保留未保存拦截），
+ * 未打开的侧栏文件从磁盘读取。右键命中 / 多选都走这条路径。
+ */
+const loadTargets = async (): Promise<void> => {
+  const requested = prefill.value.pathnames?.length
+    ? prefill.value.pathnames
+    : prefill.value.pathname
+      ? [prefill.value.pathname]
+      : currentFile.value?.pathname
+        ? [currentFile.value.pathname]
+        : []
+  targetsLoading.value = true
+  const loaded: PublishTarget[] = []
+  for (const path of requested) {
+    if (!/\.md$/i.test(path)) continue
+    const tab = editorStore.tabs.find((item) =>
+      window.fileUtils.isSamePathSync(item.pathname, path)
+    )
+    let text: string
+    let saved = true
+    if (tab) {
+      text = tab.markdown ?? ''
+      saved = tab.isSaved !== false
+    } else {
+      try {
+        const buf = await window.fileUtils.readFile(path)
+        text = buf instanceof Uint8Array ? new TextDecoder('utf-8').decode(buf) : String(buf)
+      } catch {
+        // 文件读不到就不作为目标，避免整批发布被一个坏路径拖死。
+        continue
+      }
+    }
+    loaded.push({
+      pathname: path,
+      name: window.path.basename(path).replace(/\.[^.]+$/, ''),
+      content: text,
+      saved
+    })
+  }
+  targets.value = loaded
+  targetsLoading.value = false
+}
+
+const onOpen = async (): Promise<void> => {
+  await loadTargets()
   resetForm()
   if (!state.value.loggedIn) return
   void loadCourses()
@@ -379,29 +435,52 @@ const onVisibleChange = (value: boolean): void => {
 }
 
 /** 发布失败但版本已创建时，记住 versionId 供下次复用（版本不可变、无害）。 */
-const rememberFailedVersion = (versionId: number, versionNo: number): void => {
-  if (!pathname.value || !form.courseId) return
-  teachingStore.remember(pathname.value, {
+const rememberFailedVersion = (
+  target: PublishTarget,
+  versionId: number,
+  versionNo: number
+): void => {
+  if (!form.courseId) return
+  teachingStore.remember(target.pathname, {
     materialId: form.materialId ?? 0,
     versionId,
     versionNo,
     releaseCount: 0,
-    contentHash: contentHash.value,
+    contentHash: hashContent(target.content),
     purpose: form.purpose,
     courseId: form.courseId,
     classIds: [...form.classIds]
   })
 }
 
-const publish = async (): Promise<void> => {
-  if (!canSubmit.value || publishing.value) return
-  publishing.value = true
-  error.value = ''
-  published.value = null
+/**
+ * 发布单个目标。单目标沿用表单里的「已有/新建讲义」选择；批量按文件名匹配
+ * 服务端同名讲义，匹配不到才新建。每份各自做版本决策、写自己的本地元数据。
+ */
+const publishOne = async (
+  target: PublishTarget
+): Promise<{ summary: PublishResult | null; error: string }> => {
+  const matchedId = isBatch.value
+    ? materials.value.find((item) => item.name === target.name)?.id ?? null
+    : form.materialId
+  const mode = isBatch.value ? (matchedId ? 'existing' : 'new') : form.mode
+  const localMeta = teachingStore.metaFor(target.pathname)
+  const localHash = hashContent(target.content)
+  const localReusable =
+    mode === 'existing' && localMeta && localMeta.materialId === matchedId ? localMeta : null
+  const localResolvedMode: 'new' | 'reuse' =
+    mode === 'new'
+      ? 'new'
+      : form.versionMode === 'new'
+        ? 'new'
+        : form.versionMode === 'reuse' && localReusable
+          ? 'reuse'
+          : localReusable && localReusable.contentHash === localHash
+            ? 'reuse'
+            : 'new'
 
-  // 表单在成功后会被成功页替换，先把摘要字段定格下来。
   const summary: PublishResult = {
-    materialName: fileName.value,
+    materialName: target.name,
     courseName: resolvedCourseName.value,
     versionNo: 0,
     classes: form.classIds.map(
@@ -413,20 +492,19 @@ const publish = async (): Promise<void> => {
   let createdVersionNo = 0
 
   try {
-    let materialId = form.materialId
+    let materialId = matchedId
     let versionId: number
     let versionNo: number
 
-    if (form.mode === 'new') {
+    if (mode === 'new') {
       step.value = t('teaching.stepSaving')
       materialId = await request<number>('/teaching/material/create', {
         method: 'POST',
-        data: { courseId: form.courseId, name: fileName.value, content: content.value }
+        data: { courseId: form.courseId, name: target.name, content: target.content }
       })
-      // 讲义已在服务端落地：立刻切到「更新已有讲义」，后面任何一步失败，
-      // 重试都落在这份讲义上，而不是再建一份同名讲义。
+      // 讲义已在服务端落地：单目标立刻切到已有讲义，重试不会重复建。
       form.mode = 'existing'
-      form.materialId = materialId
+      if (!isBatch.value) form.materialId = materialId
       void loadMaterials(form.courseId).catch(() => undefined)
       const detail = await request<{ currentVersionId: number; currentVersionNo: number }>(
         '/teaching/material/get',
@@ -436,21 +514,21 @@ const publish = async (): Promise<void> => {
       versionNo = detail.currentVersionNo
       createdVersionId = versionId
       createdVersionNo = versionNo
-    } else if (resolvedMode.value === 'reuse' && reusableMeta.value) {
-      versionId = reusableMeta.value.versionId
-      versionNo = reusableMeta.value.versionNo
+    } else if (localResolvedMode === 'reuse' && localReusable) {
+      versionId = localReusable.versionId
+      versionNo = localReusable.versionNo
     } else {
       step.value = t('teaching.stepVersion')
       versionId = await request<number>('/teaching/material/update-content', {
         method: 'PUT',
-        data: { id: form.materialId, content: content.value }
+        data: { id: materialId, content: target.content }
       })
       createdVersionId = versionId
       // update-content 只返回 versionId；版本号从倒序版本列表取首条。
       const versions = await request<VersionItem[]>('/teaching/material/version/list', {
-        params: { materialId: form.materialId as number }
+        params: { materialId: materialId as number }
       })
-      versionNo = versions[0]?.versionNo ?? (meta.value?.versionNo ?? 0) + 1
+      versionNo = versions[0]?.versionNo ?? (localMeta?.versionNo ?? 0) + 1
       createdVersionNo = versionNo
     }
 
@@ -473,23 +551,22 @@ const publish = async (): Promise<void> => {
       })
     }
 
-    // 同一版本再发给别的班：「N 个班」按这一版累计（去重）；换了新版本就从本次重新计。
-    const last = meta.value
+    // 同一版本再发给别的班：「N 个班」按这一版累计（去重）。
+    const last = localMeta
     const sameVersion = last && last.materialId === materialId && last.versionId === versionId
     const prior = sameVersion ? last.classIds : []
     const classIds = [...new Set([...prior, ...form.classIds])]
-    // 发布物按班去重：本次新建的排前面（开班默认取第一条 = 最新版本）。
     const priorReleases = sameVersion ? last.releases ?? [] : []
     const releases: ReleaseRef[] = [
       ...createdReleases,
       ...priorReleases.filter((item) => !createdReleases.some((c) => c.classId === item.classId))
     ]
-    teachingStore.remember(pathname.value, {
+    teachingStore.remember(target.pathname, {
       materialId: materialId as number,
       versionId,
       versionNo,
       releaseCount: classIds.length,
-      contentHash: contentHash.value,
+      contentHash: localHash,
       purpose: form.purpose,
       courseId: form.courseId as number,
       classIds,
@@ -497,14 +574,35 @@ const publish = async (): Promise<void> => {
     })
     step.value = ''
     summary.versionNo = versionNo
-    published.value = summary
+    return { summary, error: '' }
   } catch (e) {
     step.value = ''
-    error.value = `${t('teaching.errorPrefix')}：${(e as Error).message}`
-    if (createdVersionId) rememberFailedVersion(createdVersionId, createdVersionNo)
-  } finally {
-    publishing.value = false
+    const message = `${t('teaching.errorPrefix')}：${(e as Error).message}`
+    if (createdVersionId) rememberFailedVersion(target, createdVersionId, createdVersionNo)
+    return { summary: null, error: message }
   }
+}
+
+/** 表单只填一次；多目标逐份发布，部分失败不回滚已成功的讲义与发布物。 */
+const publish = async (): Promise<void> => {
+  if (!canSubmit.value || publishing.value) return
+  publishing.value = true
+  error.value = ''
+  published.value = null
+
+  const failures: string[] = []
+  let lastSummary: PublishResult | null = null
+  for (const target of targets.value) {
+    const result = await publishOne(target)
+    if (result.summary) lastSummary = result.summary
+    else failures.push(`${target.name}：${result.error}`)
+  }
+  if (lastSummary) {
+    if (isBatch.value) lastSummary.materialName = `${targets.value.length} · ${lastSummary.materialName}`
+    published.value = lastSummary
+  }
+  if (failures.length) error.value = failures.join('\n')
+  publishing.value = false
 }
 
 watch(pathname, (value) => {

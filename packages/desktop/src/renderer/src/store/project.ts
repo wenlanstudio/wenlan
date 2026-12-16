@@ -111,6 +111,9 @@ export const useProjectStore = defineStore('project', () => {
   // union breaks both the assignments and the field reads, so it stays a hatch.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const activeItem = ref<any>({})
+  /** 侧栏文件多选：只存路径，Ctrl/Meta 切换、Shift 按可见顺序范围选。 */
+  const selectedPaths = ref<string[]>([])
+  const selectionAnchor = ref('')
   const createCache = ref<CreateCacheEntry | Record<string, never>>({})
   const newFileNameCache = ref<string>('')
   const renameCache = ref<string | null>(null)
@@ -175,6 +178,7 @@ export const useProjectStore = defineStore('project', () => {
     void REFRESH_PROJECT_INFO()
     // The old tree's selection and in-progress name inputs do not survive a new root.
     activeItem.value = {}
+    CLEAR_SELECTED_PATHS()
     CLEAR_NAME_INPUT_STATE()
     // Renaming stashes from the previous root must not pair across projects.
     CLEAR_RENAME_PAIR_STATE()
@@ -255,6 +259,7 @@ export const useProjectStore = defineStore('project', () => {
       projectInfo.value = null
       pendingTreeEvents.value = []
       activeItem.value = {}
+      CLEAR_SELECTED_PATHS()
       CLEAR_NAME_INPUT_STATE()
       CLEAR_RENAME_PAIR_STATE()
     }
@@ -590,6 +595,29 @@ export const useProjectStore = defineStore('project', () => {
     activeItem.value = item
   }
 
+  function CLEAR_SELECTED_PATHS(): void {
+    selectedPaths.value = []
+    selectionAnchor.value = ''
+  }
+
+  function TOGGLE_SELECTED_PATH(pathname: string): void {
+    const index = selectedPaths.value.indexOf(pathname)
+    if (index >= 0) selectedPaths.value.splice(index, 1)
+    else selectedPaths.value.push(pathname)
+    selectionAnchor.value = pathname
+  }
+
+  function SELECT_PATH_RANGE(pathname: string, ordered: string[]): void {
+    const anchor = selectionAnchor.value || ordered[0] || pathname
+    const from = ordered.indexOf(anchor)
+    const to = ordered.indexOf(pathname)
+    if (from < 0 || to < 0) {
+      selectedPaths.value = [pathname]
+    } else {
+      selectedPaths.value = ordered.slice(Math.min(from, to), Math.max(from, to) + 1)
+    }
+  }
+
   /** Expands the folders leading to `pathname`; false when it is not in the tree. */
   function REVEAL_PATH(pathname: string | null | undefined): boolean {
     if (!pathname || !projectTree.value) return false
@@ -847,6 +875,7 @@ export const useProjectStore = defineStore('project', () => {
 
   return {
     activeItem,
+    selectedPaths,
     createCache,
     newFileNameCache,
     renameCache,
@@ -865,6 +894,9 @@ export const useProjectStore = defineStore('project', () => {
     LISTEN_FOR_LOAD_PROJECT,
     LISTEN_FOR_UPDATE_PROJECT,
     CHANGE_ACTIVE_ITEM,
+    CLEAR_SELECTED_PATHS,
+    TOGGLE_SELECTED_PATH,
+    SELECT_PATH_RANGE,
     REVEAL_PATH,
     REVEAL_FILE_IN_SIDE_BAR,
     CHANGE_CLIPBOARD,

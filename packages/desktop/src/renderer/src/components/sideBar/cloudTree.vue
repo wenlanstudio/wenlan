@@ -380,9 +380,14 @@ onBeforeUnmount(() => {
   font-size: 12px;
   color: var(--editorColor, #333);
   user-select: none;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
 
 .cloud-tree-head {
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -427,8 +432,10 @@ onBeforeUnmount(() => {
 }
 
 .cloud-tree-body {
-  min-height: 40px;
+  flex: 1;
+  min-height: 0;
   padding-bottom: 24px;
+  overflow-y: auto;
 }
 
 .cloud-tree-body.drop-target {
