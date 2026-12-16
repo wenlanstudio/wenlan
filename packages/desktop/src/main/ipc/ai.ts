@@ -565,6 +565,7 @@ export const ensureSpecForAi = async(requestedDir: string): Promise<void> => {
       message: isUpgrade
         ? t('project.specUpgradeMessage', { name: manifest?.name || path.basename(root) })
         : t('project.specConfirmMessage', { name: manifest?.name || path.basename(root), dir: root }),
+      detail: t('project.specConfirmDetail'),
       checkboxLabel: t('project.specConfirmRemember'),
       checkboxChecked: false
     })
