@@ -925,21 +925,30 @@ const streamWenshuChat = async(
 ): Promise<void> => {
   if (!isLoggedIn()) throw new Error('未登录文枢，请先登录后再使用。')
   const auth = getAuthManager()
-  const token = auth.getAccessToken()
-  if (!token) throw new Error('登录态已失效，请重新登录文枢。')
   const base = auth.getBaseUrl().replace(/\/+$/, '')
   const url = `${base}/admin-api/ai-chat/chat`
-
-  const res = await fetch(url, {
+  const requestId = crypto.randomUUID()
+  const postChat = (token: string): Promise<Response> => fetch(url, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${token}`,
       'tenant-id': String(auth.getState().tenantId ?? 1)
     },
-    body: JSON.stringify({ requestId: crypto.randomUUID(), messages }),
+    body: JSON.stringify({ requestId, messages }),
     signal
   })
+  let token = auth.getAccessToken()
+  if (!token) token = await auth.refreshAccessToken()
+  if (!token) throw new Error('登录态已失效，请重新登录文枢。')
+  let res = await postChat(token)
+  // 文枢 access token 过期时自动用 refresh token 换新并重试一次，不再要求用户退出重登。
+  if (res.status === 401) {
+    if (res.body) await res.body.cancel().catch(() => {})
+    token = await auth.refreshAccessToken()
+    if (!token) throw new Error('登录态已失效，请重新登录文枢。')
+    res = await postChat(token)
+  }
   if (!res.ok) {
     const detail = await res.text().catch(() => '')
     if (res.status === 401) throw new Error('登录态已失效，请重新登录文枢。')
@@ -1198,19 +1207,9 @@ export const registerAiHandlers = (): void => {
     if (readProvider().mode !== 'wenshu' || !isLoggedIn()) return null
     try {
       const auth = getAuthManager()
-      const token = auth.getAccessToken()
-      if (!token) return null
-      const res = await fetch(`${auth.getBaseUrl().replace(/\/+$/, '')}/admin-api/ai-chat/quota`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'tenant-id': String(auth.getState().tenantId ?? 1)
-        },
-        signal: AbortSignal.timeout(10000)
-      })
-      if (!res.ok) return null
-      // 文枢接口统一 CommonResult 包装：{ code, data, msg }
-      const wrapped = await res.json() as { code?: number; data?: AiQuotaInfo }
-      return wrapped && wrapped.code === 0 && wrapped.data ? wrapped.data : null
+      // 走统一 auth.request：access token 过期时自动 refresh 并重试，避免额度一直不可用。
+      const result = await auth.request<AiQuotaInfo>({ url: '/ai-chat/quota', method: 'GET' })
+      return result.ok && result.data ? result.data : null
     } catch (err) {
       log.debug('ai.quota failed:', err)
       return null
