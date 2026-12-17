@@ -203,6 +203,11 @@
   </div>
 </template>
 
+<script lang="ts">
+/** 览(list)中点击选中的页（按文档 key）；点击映时作为 present 的 startIndex。 */
+const deckListSelectedPages = new Map<string, number>()
+</script>
+
 <script setup lang="ts">
 /**
  * deckPane — 映支两叶（present 放映 / slide 页览）共用的 md2slides 投影面
@@ -451,6 +456,15 @@ const pathname = computed(
   () => (editorStore.currentFile as { pathname?: string } | null)?.pathname ?? ''
 )
 const mdDir = computed(() => (pathname.value ? window.path.dirname(pathname.value) : ''))
+/** 当前文档的选页存档键与读取（览点选 → 映从该页开始）。 */
+const deckSelectionKey = (): string => {
+  const file = editorStore.currentFile as { pathname?: string; cloudId?: string; id?: string } | null
+  return file?.pathname || file?.cloudId || file?.id || ''
+}
+const selectedListPage = (): number => {
+  const page = Number(deckListSelectedPages.get(deckSelectionKey()) ?? 0)
+  return Number.isFinite(page) && page > 0 ? page : 0
+}
 const frameSrc = computed(() => (origin.value ? `${origin.value}/deck.html` : ''))
 
 /** 文档是第三方 HTML 放映稿（html/htm）：交给 deck 页面按 player.js 契约播放，
@@ -568,12 +582,19 @@ const sendBuild = (preservePage = false): void => {
   // 每次重建先清旧提示：警告是「这次构建」的结论，修好（补图/改主题名）后
   // 不该继续挂着上一轮的文字。
   missingWarn.value = ''
+  const selectedPage = selectedListPage()
   // 重建保页（面板态的生命线）：带上最近页号，改字不跳回第 1 页（list 视图
-  // 页面侧自保滚动位置，startIndex 被忽略）。
-  const startIndex =
+  // 页面侧自保滚动位置，startIndex 被忽略）。映视图没有保页时，若在览中选过
+  // 页则从该页开始放映。
+  const preserved =
     preservePage && index.value > 1 && total.value > 0
       ? Math.min(index.value, total.value)
       : undefined
+  const startIndex =
+    props.leaf === 'present'
+      ? (preserved ?? (selectedPage > 0 ? selectedPage : undefined))
+      : undefined
+  const selectedIndex = props.leaf === 'slide' && selectedPage > 0 ? selectedPage : undefined
   postToDeck({
     type: 'md2s:build',
     mdDir: mdDir.value,
@@ -592,7 +613,8 @@ const sendBuild = (preservePage = false): void => {
       liveCharts: true,
       // drawio 围栏的 embed 服务（deck 页面自己渲染 drawio 时用，与编辑器预览同一偏好）。
       drawioServer: preferencesStore.drawioServer || undefined,
-      ...(startIndex !== undefined ? { startIndex } : {})
+      ...(startIndex !== undefined ? { startIndex } : {}),
+      ...(selectedIndex !== undefined ? { selectedIndex } : {})
     }
   })
 }
@@ -849,6 +871,10 @@ const onMessage = (ev: MessageEvent): void => {
       sendBuild()
       break
     case 'md2s:locate-up': {
+      const page = Number(data.index)
+      if (props.leaf === 'slide' && data.click && Number.isFinite(page) && page > 0) {
+        deckListSelectedPages.set(deckSelectionKey(), page)
+      }
       if (!POSITION_SYNC_ENABLED) break
       // 点击驱动（§6.2 降级）：仅消费页面侧**点击某页**的上报（click 标记；
       // 滚动上报已随降级移除）→ 发锚 origin=reverse 让文/栏对齐到该页行位。

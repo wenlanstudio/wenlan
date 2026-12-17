@@ -285,11 +285,26 @@ html.md2s-list #deck > section.${OVERFLOW_CLASS} {
    「图已缩」蓝徽章再往下错一层。 */
 .md2s-overflow-warn { top: 24px; right: auto; left: 24px; background: #dc2626; }
 .md2s-shrunk-warn { top: 88px; right: auto; left: 24px; background: #0369a1; }
+/* 当前选中的页：映从这一页开始放映 */
+html.md2s-list #deck > section.md2s-list-selected {
+  outline: calc(4px / var(--md2s-list-zoom, 0.3)) solid #2563eb;
+  outline-offset: calc(-8px / var(--md2s-list-zoom, 0.3));
+}
 `
   document.head.appendChild(el)
 }
 
 let listZoomObs = null
+let listSelectedIndex = null
+
+const applyListSelection = () => {
+  const secs = sectionsOf(document)
+  for (const s of secs) s.classList.remove("md2s-list-selected")
+  if (listSelectedIndex == null) return
+  const idx = Math.max(1, Math.min(secs.length, listSelectedIndex))
+  const sec = secs[idx - 1]
+  if (sec) sec.classList.add("md2s-list-selected")
+}
 
 const applyListView = slideWidth => {
   ensureListCss()
@@ -304,7 +319,9 @@ const applyListView = slideWidth => {
     listZoomObs = new ResizeObserver(fit)
     listZoomObs.observe(document.documentElement)
   }
-  return markOverflowWarnings()
+  const warnings = markOverflowWarnings()
+  applyListSelection()
+  return warnings
 }
 
 /** 溢出警告：按（续）连片分组，返回被切成多页的逻辑页数。幂等（每次 build 后
@@ -580,6 +597,8 @@ const buildHtml = async (msg, started) => {
 const doBuild = async msg => {
   const started = performance.now()
   missingImages = []
+  const selRaw = Number(msg.runOpts?.selectedIndex)
+  listSelectedIndex = Number.isFinite(selRaw) && selRaw > 0 ? selRaw : null
   // 首帧（#deck 为空）才隐藏：rebuild 保留旧画面，消分屏打字反复闪黑。
   // 裸渲染跳变由宿主层进度遮罩（半透明深色）盖住，不靠 visibility:hidden。
   const root = document.getElementById("deck")
@@ -803,9 +822,12 @@ document.addEventListener("click", ev => {
     })
   }
   if (!sec) return
-  const page = locatePagesOf()[secs.indexOf(sec)]
+  const idx = secs.indexOf(sec)
+  const page = locatePagesOf()[idx]
   if (!page || !page.start) return
-  post({ type: "md2s:locate-up", line: page.start, click: true })
+  listSelectedIndex = idx + 1
+  applyListSelection()
+  post({ type: "md2s:locate-up", line: page.start, click: true, index: idx + 1, total: secs.length })
 }, true)
 
 // ---------------------------------------------------------------------------
