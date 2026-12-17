@@ -91,6 +91,24 @@ const WORKSPACE_DEEP_LINK: Record<string, (dir: string) => string> = {
   zcode: dir => `zcode://workspace/open?path=${encodeURIComponent(dir)}`
 }
 
+/** 真正起进程：fire-and-forget，同步抛错收敛成结果，异步 error 只记日志。 */
+const spawnAgent = (command: string, args: string[], cwd: string): AiLaunchResult => {
+  try {
+    const child = spawn(command, args, {
+      cwd,
+      detached: true,
+      stdio: 'ignore',
+      windowsHide: false
+    })
+    child.on('error', (err: ExecException) => log.error('ai.launch failed:', err))
+    child.unref()
+    return { ok: true }
+  } catch (err) {
+    log.error('ai.launch failed:', err)
+    return { ok: false, message: String(err instanceof Error ? err.message : err) }
+  }
+}
+
 /**
  * 探测桌面 app 进程是否已在运行。任何探测失败都按「未运行」处理——探测
  * 只是选启动通道的优化，绝不能反过来阻断既有 spawn 路径。
@@ -223,15 +241,25 @@ const commandPathFrom = (value: string): string => {
   return raw.split(/\s+/)[0] ?? ''
 }
 
-/** 注册表给的可能是目录、exe 路径或整条命令；统一收敛成真实 exe。 */
+/**
+ * 注册表给的可能是目录、exe 路径或整条命令；统一收敛成真实 exe。
+ * 无引号路径可能自带空格（如 `D:\Program Files\ZCode`），先整体试，
+ * 再退回首 token（`...\app.exe --flag` 形态），任一命中即可。
+ */
 const resolveExeCandidate = (value: string, exe: string): string => {
-  const candidate = expandEnvVars(commandPathFrom(value))
-  if (!candidate) return ''
-  if (path.basename(candidate).toLowerCase() === exe.toLowerCase() && fileExists(candidate)) {
-    return candidate
+  const raw = expandEnvVars(value.trim())
+  if (!raw) return ''
+  const quoted = commandPathFrom(raw)
+  const firstToken = raw.split(/\s+/)[0] ?? ''
+  const candidates = [...new Set([quoted, raw, firstToken].filter(Boolean))]
+  for (const candidate of candidates) {
+    if (path.basename(candidate).toLowerCase() === exe.toLowerCase() && fileExists(candidate)) {
+      return candidate
+    }
+    const nested = path.join(candidate, exe)
+    if (fileExists(nested)) return nested
   }
-  const nested = path.join(candidate, exe)
-  return fileExists(nested) ? nested : ''
+  return ''
 }
 
 /** Windows 常见安装根；ProgramW6432 覆盖 32 位进程视角下的 64 位目录。 */
@@ -279,13 +307,25 @@ const registryCandidates = (known: { dir: string; exe: string }, id: string): st
       '}'
     )
   }
+  // `Get-ItemProperty -ErrorAction SilentlyContinue` 在查不存在的键时会把
+  // PowerShell 的退出码置 1（即使 stdout 有正确结果）。execFileSync 因此抛错
+  // 并丢弃 stdout——实测 zcode 卸载项/协议命令全被吞，探测为「没探测到」。
+  // 末尾强制 exit 0；即便仍抛错，也从 err.stdout 兜底解析，不再整批丢弃。
+  lines.push('exit 0')
+  const parse = (out: unknown): string[] =>
+    String(out ?? '').split(/\r?\n/).map(s => s.trim()).filter(Boolean)
   try {
-    return execFileSync(
+    return parse(execFileSync(
       'powershell.exe',
       ['-NoProfile', '-NonInteractive', '-Command', lines.join('\n')],
       { stdio: 'pipe', timeout: 5000, windowsHide: true }
-    ).toString().split(/\r?\n/).map(s => s.trim()).filter(Boolean)
+    ))
   } catch (err) {
+    const stdout = (err as { stdout?: unknown }).stdout
+    if (stdout) {
+      log.debug('ai.detect: registry probe exited non-zero, using stdout')
+      return parse(stdout)
+    }
     log.debug('ai.detect: registry probe failed', err)
     return []
   }
@@ -1075,29 +1115,19 @@ export const registerAiHandlers = (): void => {
       ? WORKSPACE_DEEP_LINK[agentId]?.(cwd)
       : undefined
     if (deepLink) {
-      try {
-        // Electron 的 openExternal 返回 void：失败以异常抛出，成功即视为已交给运行实例。
-        await shell.openExternal(deepLink)
-        return { ok: true }
-      } catch (err) {
+      // 绝不 await：Windows 上 openExternal 经 ShellExecute/DDE 交给已运行的
+      // 单实例 app，可能长时间不 settle（user report: 浮窗点击卡死）。深链是
+      // 纯投递，投递结果无需回传 renderer；失败只记日志并回退 spawn。
+      // Promise.resolve 兜住同步抛错，.catch 兜住异步 reject，二者都不阻塞本 handler。
+      void Promise.resolve(shell.openExternal(deepLink)).catch(err => {
         log.error('ai.launch deep link failed, falling back to spawn:', err)
-      }
+        spawnAgent(detection.command, args, cwd)
+      })
+      return { ok: true }
     }
 
-    try {
-      const child = spawn(detection.command, args, {
-        cwd,
-        detached: true,
-        stdio: 'ignore',
-        windowsHide: false
-      })
-      child.on('error', (err: ExecException) => log.error('ai.launch failed:', err))
-      child.unref()
-      return { ok: true }
-    } catch (err) {
-      log.error('ai.launch failed:', err)
-      return { ok: false, message: String(err instanceof Error ? err.message : err) }
-    }
+    // 冷启动同样是 fire-and-forget（child.unref），不等待外部 app 退出。
+    return spawnAgent(detection.command, args, cwd)
   })
 
   // —— 简单轨 v0.5：站内问答（§4.5）——

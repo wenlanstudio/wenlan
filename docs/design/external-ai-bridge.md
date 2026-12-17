@@ -35,6 +35,20 @@
 >   点 Agent 完全没反应。`mt::ai::launch-external` 增加进程探测：已运行改走 OS
 >   协议深链 `zcode://workspace/open?path=<encoded dir>` 交给运行实例置前并打开
 >   目录；未运行保持原 spawn，深链失败回退 spawn（§5）。
+> - **v0.5.3（2026-12-17 注册表探测丢结果修复）**：用户实测「没探测到 ZCode、下拉
+>   选不中、Agent 按钮点不动」——本机 ZCode 装在 `D:\Program Files\ZCode\ZCode.exe`
+>   （不在环境变量安装根），只能靠注册表找回；但 `Get-ItemProperty
+-ErrorAction SilentlyContinue` 查不到键时把 PowerShell 退出码置 1，
+>   `execFileSync` 抛错且 `registryCandidates` 的 catch 丢弃了正确的 stdout。
+>   修法：脚本末尾 `exit 0`，catch 里从 `err.stdout` 兜底解析；无引号带空格
+>   路径（卸载项 `InstallLocation`）先整体试再退首 token（§5）。
+>
+> - **v0.5.2（2026-12-17 深链卡死修复）**：v0.5.1 的深链曾 `await shell.openExternal`，
+>   Windows 下 ShellExecute/DDE 把 URL 交给已运行的单实例 app 时可能长期不
+>   settle，导致 `launch-external` IPC 永不返回、浮窗 `busy` 永锁（用户实测
+>   「点击 zcode 卡死」）。深链改为 **fire-and-forget**：`Promise.resolve(...).catch()`
+>   只投递不等待，失败异步回退 spawn；spawn 抽成 `spawnAgent()` 同样不等待
+>   外部进程退出（§5）。
 >
 > - **v0.6（2026-12-13 词典化查词）**：浮层新增 `lookup` 意图与
 >   `mt::ai::lookup` 非流式严格 JSON 通道：LLM 生成「英文词 + 音标 + 词性 +
@@ -392,11 +406,23 @@ stdio: 'ignore' })` 拉起桌面 app；`{dir}` 占位符替换为工程根。
   由 OS 交给运行实例置前并打开目录；**未运行**保持原 `spawn`，冷启动行为不变。
   深链抛错（协议未注册等）回退 spawn；探测异常一律按「未运行」处理，绝不阻断
   冷启动。深链只对该 agent 生效，`dsh` / `codebuddy` / 自定义 agent 不受影响。
+- **深链必须 fire-and-forget（v0.5.2 修正）**：`shell.openExternal` 在 Windows 经
+  ShellExecute/DDE 交给已运行单实例时可能长期不 settle（实测「点击卡死」），
+  **绝不能 await**。投递用 `void Promise.resolve(shell.openExternal(url)).catch(...)`：
+  同步抛错/异步 reject 都只记日志+异步回退 spawn，handler 立即返回 `{ ok: true }`。
+  冷启动的 spawn 也抽成 `spawnAgent()` 统一 fire-and-forget（`child.unref()`）。
 - **已知限制：dsh 桌面版无目录参数**——`apps/desktop/src/main.ts` 唯一 argv
   是 `--updated`（升级标记），无 workspace argv / second-instance / deep link；
   工作目录取内部配置，Electron 在 Windows 下会重置 cwd。文览侧无解，设置页
   对 dsh 显示提示，`{dir}` 传参仅对按约定解析的 agent 生效。
 
+- **注册表探测的退出码陷阱（v0.5.3 修正）**：`Get-ItemProperty -ErrorAction
+SilentlyContinue` 查不存在的键会把 PowerShell 退出码置 1，即便 stdout 有
+  正确候选。`execFileSync` 因此抛错；catch **必须读 `err.stdout`** 兜底，
+  否则探测结果整批丢弃（表现：option disabled、Agent 按钮点不动）。脚本末尾
+  统一 `exit 0` 也可规避。注册表路径中无引号且带空格（如卸载项
+  `D:\Program Files\ZCode`）解析时先整体试、再退回首 token，别直接
+  `split(/\s+/)[0]`（会把 `D:\Program Files` 截成 `D:\Program`）。
 - **桌面版探测链（v0.2.1 重写，2026-12-04 实测）**：桌面 AI 均不在 PATH
   （本机 `command -v zcode/dsh/workbuddy` 全 NOT_FOUND，只有 codebuddy CLI 在
   npm-global）。真实位置：`%LOCALAPPDATA%\Programs\DeepSeek Harness\DeepSeek Harness.exe`、

@@ -298,7 +298,7 @@ describe('external AI bridge P0', () => {
     fs.unlinkSync(exe)
   })
 
-  it('ZCode deep link failure falls back to spawn', async() => {
+  it('ZCode deep link failure falls back to spawn (async, without blocking reply)', async() => {
     const exe = path.join(os.tmpdir(), 'zcode-fallback-test.exe')
     writeZcodePrefs(exe)
     hoisted.execFileSyncMock.mockReturnValue('"ZCode.exe","1234"')
@@ -307,7 +307,32 @@ describe('external AI bridge P0', () => {
     const targetDir = fs.mkdtempSync(path.join(os.tmpdir(), 'zcode-fb-'))
     const result = await launch({ sender: {} }, 'zcode', targetDir, false) as { ok: boolean }
     expect(result.ok).toBe(true)
-    expect(hoisted.spawnMock).toHaveBeenCalledWith(exe, ['--open-workspace', targetDir], expect.anything())
+    // 回退在 .catch 微任务里发生，handler 已先返回；等一拍再断言。
+    await vi.waitFor(() => {
+      expect(hoisted.spawnMock).toHaveBeenCalledWith(
+        exe, ['--open-workspace', targetDir], expect.anything()
+      )
+    })
+    fs.unlinkSync(exe)
+  })
+
+  it('ZCode deep link that never settles does NOT hang the launch IPC', async() => {
+    const exe = path.join(os.tmpdir(), 'zcode-hang-test.exe')
+    writeZcodePrefs(exe)
+    hoisted.execFileSyncMock.mockReturnValue('"ZCode.exe","1234"')
+    // 复现卡死根因：ShellExecute/DDE 交给已运行实例后 openExternal 永不 settle。
+    hoisted.openExternalMock.mockReturnValueOnce(new Promise<void>(() => { /* never resolves */ }))
+    const launch = await getHandler('mt::ai::launch-external')
+    const targetDir = fs.mkdtempSync(path.join(os.tmpdir(), 'zcode-hang-'))
+    const result = await Promise.race([
+      launch({ sender: {} }, 'zcode', targetDir, false) as Promise<{ ok: boolean }>,
+      new Promise<'TIMEOUT'>(resolve => setTimeout(() => resolve('TIMEOUT'), 200))
+    ])
+    expect(result).toEqual({ ok: true })
+    expect(hoisted.openExternalMock).toHaveBeenCalledWith(
+      `zcode://workspace/open?path=${encodeURIComponent(targetDir)}`
+    )
+    expect(hoisted.spawnMock).not.toHaveBeenCalled()
     fs.unlinkSync(exe)
   })
 
@@ -373,6 +398,30 @@ describe('external AI bridge P0', () => {
     const result = await withInstallRoots(
       fs.mkdtempSync(path.join(os.tmpdir(), 'ai-pf-empty-')),
       fs.mkdtempSync(path.join(os.tmpdir(), 'ai-local-empty-'))
+    )
+    expect(result[0]).toMatchObject({ id: 'zcode', command: exe, source: 'registry', available: true })
+  })
+
+  it('recovers ZCode from registry stdout when PowerShell exits non-zero', async() => {
+    // 实测本机：注册表脚本 stdout 有正确协议命令，但 -ErrorAction SilentlyContinue
+    // 让退出码变 1，execFileSync 抛错。旧实现 catch 丢弃 stdout ⇒ 探测不到 ⇒
+    // 浮层 option disabled、Agent 按钮点不动。
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-reg-nonzero-'))
+    const exe = path.join(dir, 'ZCode.exe')
+    fs.writeFileSync(exe, '')
+    hoisted.execFileSyncMock.mockImplementation((cmd: string) => {
+      if (cmd === 'powershell.exe') {
+        const err = new Error('Command failed: powershell.exe') as Error & { stdout: string; status: number }
+        err.stdout = `"${exe}" -- "%1"`
+        err.status = 1
+        throw err
+      }
+      throw new Error(`unexpected probe: ${cmd}`)
+    })
+    writeEmptyZcodePrefs()
+    const result = await withInstallRoots(
+      fs.mkdtempSync(path.join(os.tmpdir(), 'ai-pf-nonzero-')),
+      fs.mkdtempSync(path.join(os.tmpdir(), 'ai-local-nonzero-'))
     )
     expect(result[0]).toMatchObject({ id: 'zcode', command: exe, source: 'registry', available: true })
   })
