@@ -34,3 +34,9 @@ playwright-report/
 packages/desktop/resources/
 node_modules.broken/
 start-marktext.ps1
+
+# 本地实验目录（docx PoC、sandbox 等）与 Python 缓存，不进库
+/lab/
+packages/**/lab/
+__pycache__/
+*.pyc
