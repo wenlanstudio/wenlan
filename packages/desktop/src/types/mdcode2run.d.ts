@@ -157,4 +157,18 @@ declare module 'mdcode2run' {
   export function createEngine(opts: MdcodeEngineOptions): MdcodeEngine
 
   export function contractFail(error: string): Md2rRunResult
+
+  /** 预拉取 Maven 依赖组：备课阶段先解析下载，课堂mvn:<group>块即可秒跑。 */
+  export function prefetchMavenGroups(
+    config: Record<string, Record<string, unknown>>,
+    onChunk?: (group: string, info: { stream: string; text: string }) => void
+  ): Promise<{
+    results: Array<{
+      group: string
+      ok: boolean
+      cached?: boolean
+      count: number
+      error?: string
+    }>
+  }>
 }

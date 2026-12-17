@@ -1448,6 +1448,21 @@
       "hadoopHome": "Hadoop 目錄",
       "hadoopHomeNotes": "留空則使用系統環境變數 HADOOP_HOME。",
       "hadoopHomePlaceholder": "例如 D:/hadoop/hadoop-3.1.3"
+    },
+    "mavenGroups": {
+      "title": "Maven 依賴組",
+      "notes": "依組宣告 Maven 座標；用 mvn:<組名> 圍欄寫 Java 程式碼，自動載入該組依賴。",
+      "groupCol": "組名",
+      "coordsCol": "座標（每行一個）",
+      "add": "新增組",
+      "namePlaceholder": "如 hive",
+      "coordsPlaceholder": "org.apache.hive:hive-jdbc:3.1.3",
+      "empty": "尚未設定依賴組",
+      "prefetch": "預拉取全部",
+      "prefetching": "下載中...",
+      "prefetchOk": "預拉取完成",
+      "prefetchFail": "預拉取失敗",
+      "prefetchHint": "首次執行會下載依賴；上課前先預拉取，避免課堂等待。"
     }
   },
   "vocab": {

@@ -246,6 +246,7 @@ hadoop jar wc.jar WordCount input.txt output/
 | powershell | `powershell` `pwsh` `ps1`      | exec      | 本机 Windows PowerShell / PowerShell 7；不接远端、不接 job |
 | mysql    | `sql` `mysql`                    | session/query | 常驻连接，→ rows                  |
 | hive     | `hive` `hql` `hiveql` `sparksql` | session/query | Thrift 常驻会话，回退 beeline      |
+| maven    | `mvn:<组名>`（如 `mvn:hive`）    | eval（JShell）| 围栏里写 **Java 代码**，用该组 Maven 坐标解析的 classpath 执行 |
 | file     | 任意（标注 `file=` 决定）        | write     | 点 ▶ 只写自己这一个文件，不执行语言    |
 
 标签集可被引擎层 / 前言层配置覆盖：
@@ -257,6 +258,19 @@ code-exec:
 
 > 四个执行原型不是靠 lang 分的，是靠**形状**分：eval 常驻、exec 一次性、query 出行列、
 > write 写文件（file 块）、job 异步、tunnel 远端。lang 只是入口，最终路由看语言模块 + 旗标 + 块内容。
+
+### `mvn:<组名>` —— 自定义 Maven 依赖组（Java API 围栏）
+
+与 SQL 围栏正交：` ```hive ` 写 SQL 走 beeline/thrift；` ```mvn:hive ` 写 **Java 代码**
+（如 Hive JDBC API），用该组坐标解析出的 classpath 在常驻 JShell 里执行。标记前缀 `mvn:`
+是开放命名空间——组名由用户在设置里注册，不与内置族撞名，无需引擎改代码即可支持新技术。
+
+- 依赖组配在引擎层 `maven.GROUPS`（全局，秘密仍只走 config）；文档可用
+  `code-exec.maven.groups.<组名>` 整组覆盖（讲义自带版本，不含凭据）。
+- 组名只含字母数字下划线点横线；未注册的组在运行时给明确错误，不静默降级。
+- 每组独立会话与工作目录（key 带组名）——`mvn:hive` 的 jar 不会污染 `mvn:mysql`。
+- 首次解析走 `mvn dependency:build-classpath` 下载依赖并按坐标签名缓存；设置页「预拉取」
+  可批量提前下载，避免课堂现场等待。JDK 复用 `java.JAVA_HOME`，Maven 走 `MAVEN_HOME` → PATH。
 
 ### 本机 shell 的 Git Bash / WSL 选择（`shell.RUNTIME`）
 

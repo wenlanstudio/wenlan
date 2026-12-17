@@ -18,7 +18,7 @@ import type {
 /** 各族会被语言模块 / runner 消费的全部键。secrets 例外：任意占位符名都合法。 */
 export const ENGINE_CONFIG_SCHEMA: Record<string, readonly string[]> = {
   java: ['JAVA_HOME', 'CLASS_PATH', 'LANGS', 'TIMEOUT', 'MAX_OUTPUT_CHARS'],
-  maven: ['MAVEN_HOME'],
+  maven: ['MAVEN_HOME', 'GROUPS'],
   hadoop: ['HADOOP_HOME'],
   python: ['PYTHON_PATH', 'LANGS', 'DPI', 'TIMEOUT', 'MAX_OUTPUT_CHARS'],
   shell: [

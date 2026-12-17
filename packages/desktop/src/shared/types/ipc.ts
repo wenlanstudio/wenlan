@@ -67,6 +67,7 @@ import type {
   Md2rRunReport,
   Md2rRunResult,
   Md2rReloadEngineConfigResult,
+  Md2rPrefetchMavenResult,
   Md2rSetEngineConfigResult,
   Md2rSetTeacherTraceOpts,
   Md2rStepsOpts,
@@ -343,6 +344,12 @@ export interface IpcInvokeChannels {
   'mt::mdcode2run::reload-engine-config': {
     args: []
     ret: Md2rReloadEngineConfigResult
+  }
+  // 预拉取 Maven 依赖组：备课阶段先把 jar 下载到 ~/.m2，课堂 mvn:<group> 块即可秒跑。
+  // 输出流经 mt::mdcode2run::event 推送（family="maven-prefetch"）。
+  'mt::mdcode2run::prefetch-maven': {
+    args: []
+    ret: Md2rPrefetchMavenResult
   }
   // M2 一键导出的出片半边（取数在 renderer 经 deck 页面完成）。大位图走服务旁路
   // 落盘（/x），IPC 只传目录路径——数百 MB 过 invoke 会把进程挂死（真机教训）。

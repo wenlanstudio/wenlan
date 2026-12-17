@@ -1448,6 +1448,21 @@
       "hadoopHome": "Hadoop dizini",
       "hadoopHomeNotes": "Boş bırakırsanız sistem değişkeni HADOOP_HOME kullanılır.",
       "hadoopHomePlaceholder": "örn. D:/hadoop/hadoop-3.1.3"
+    },
+    "mavenGroups": {
+      "title": "Maven bağımlılık grupları",
+      "notes": "Grup başına Maven koordinatları bildirin. Bu bağımlılıklarla Java kodu yazmak için mvn:<grup> bloğu kullanın.",
+      "groupCol": "Grup adı",
+      "coordsCol": "Koordinatlar (satırda biri)",
+      "add": "Grup ekle",
+      "namePlaceholder": "örn. hive",
+      "coordsPlaceholder": "org.apache.hive:hive-jdbc:3.1.3",
+      "empty": "Henüz grup yapılandırılmadı",
+      "prefetch": "Tümünü önceden al",
+      "prefetching": "İndiriliyor...",
+      "prefetchOk": "Ön alma tamamlandı",
+      "prefetchFail": "Ön alma başarısız",
+      "prefetchHint": "İlk çalıştırmada jar'lar indirilir; dersten önce önceden alın."
     }
   },
   "vocab": {

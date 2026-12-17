@@ -1448,6 +1448,21 @@
       "hadoopHome": "Hadoop 目录",
       "hadoopHomeNotes": "留空则使用系统环境变量 HADOOP_HOME。",
       "hadoopHomePlaceholder": "例如 D:/hadoop/hadoop-3.1.3"
+    },
+    "mavenGroups": {
+      "title": "Maven 依赖组",
+      "notes": "按组声明 Maven 坐标；用 mvn:<组名> 围栏写 Java 代码，自动加载该组依赖。",
+      "groupCol": "组名",
+      "coordsCol": "坐标（每行一个）",
+      "add": "添加组",
+      "namePlaceholder": "如 hive",
+      "coordsPlaceholder": "org.apache.hive:hive-jdbc:3.1.3",
+      "empty": "尚未配置依赖组",
+      "prefetch": "预拉取全部",
+      "prefetching": "下载中...",
+      "prefetchOk": "预拉取完成",
+      "prefetchFail": "预拉取失败",
+      "prefetchHint": "首次运行会下载依赖；上课前先预拉取，避免课堂等待。"
     }
   },
   "vocab": {

@@ -1448,6 +1448,21 @@
       "hadoopHome": "Hadoop-map",
       "hadoopHomeNotes": "Laat leeg om de systeemvariabele HADOOP_HOME te gebruiken.",
       "hadoopHomePlaceholder": "bijv. D:/hadoop/hadoop-3.1.3"
+    },
+    "mavenGroups": {
+      "title": "Maven-afhankelijkheidsgroepen",
+      "notes": "Declareer Maven-coördinaten per groep. Gebruik een mvn:<groep>-blok om Java-code met die afhankelijkheden te schrijven.",
+      "groupCol": "Groepsnaam",
+      "coordsCol": "Coördinaten (één per regel)",
+      "add": "Groep toevoegen",
+      "namePlaceholder": "bijv. hive",
+      "coordsPlaceholder": "org.apache.hive:hive-jdbc:3.1.3",
+      "empty": "Nog geen groepen geconfigureerd",
+      "prefetch": "Alles voorladen",
+      "prefetching": "Downloaden...",
+      "prefetchOk": "Voorladen gereed",
+      "prefetchFail": "Voorladen mislukt",
+      "prefetchHint": "Bij de eerste run worden jars gedownload; laad vooraf voor de les."
     }
   },
   "vocab": {

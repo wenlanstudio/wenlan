@@ -1448,6 +1448,21 @@
       "hadoopHome": "Hadoop 홈",
       "hadoopHomeNotes": "비워 두면 시스템 환경 변수 HADOOP_HOME을 사용합니다.",
       "hadoopHomePlaceholder": "예: D:/hadoop/hadoop-3.1.3"
+    },
+    "mavenGroups": {
+      "title": "Maven 의존성 그룹",
+      "notes": "그룹별로 Maven 좌표를 선언합니다. mvn:<그룹> 펜스로 해당 의존성을 포함한 Java 코드를 작성하세요.",
+      "groupCol": "그룹 이름",
+      "coordsCol": "좌표 (한 줄에 하나)",
+      "add": "그룹 추가",
+      "namePlaceholder": "예: hive",
+      "coordsPlaceholder": "org.apache.hive:hive-jdbc:3.1.3",
+      "empty": "설정된 그룹이 없습니다",
+      "prefetch": "모두 미리 가져오기",
+      "prefetching": "다운로드 중...",
+      "prefetchOk": "미리 가져오기 완료",
+      "prefetchFail": "미리 가져오기 실패",
+      "prefetchHint": "첫 실행 시 jar 를 내려받습니다. 수업 전에 미리 가져오세요."
     }
   },
   "vocab": {

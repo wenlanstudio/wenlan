@@ -1448,6 +1448,21 @@
       "hadoopHome": "Répertoire Hadoop",
       "hadoopHomeNotes": "Laissez vide pour utiliser la variable système HADOOP_HOME.",
       "hadoopHomePlaceholder": "ex. D:/hadoop/hadoop-3.1.3"
+    },
+    "mavenGroups": {
+      "title": "Groupes de dépendances Maven",
+      "notes": "Déclarez les coordonnées Maven par groupe. Utilisez un bloc mvn:<groupe> pour écrire du Java avec ces dépendances.",
+      "groupCol": "Nom du groupe",
+      "coordsCol": "Coordonnées (une par ligne)",
+      "add": "Ajouter un groupe",
+      "namePlaceholder": "ex. hive",
+      "coordsPlaceholder": "org.apache.hive:hive-jdbc:3.1.3",
+      "empty": "Aucun groupe configuré",
+      "prefetch": "Tout précharger",
+      "prefetching": "Téléchargement...",
+      "prefetchOk": "Préchargement terminé",
+      "prefetchFail": "Échec du préchargement",
+      "prefetchHint": "Le premier lancement télécharge les jars ; préchargez avant le cours."
     }
   },
   "vocab": {

@@ -41,7 +41,10 @@ const LANGUAGES = {
   powershell: require("./languages/powershell"),
   mysql: require("./languages/mysql"),
   hive: require("./languages/hive"),
+  // mvn:<group>：用户自定义 Maven 依赖组，围栏里写 Java 代码（与 SQL 族正交）。
+  maven: require("./languages/maven"),
 }
+const MVN_FAMILY = "maven"
 
 /** 契约失败结果的标准形状（与 runners 的失败返回同构）。 */
 const contractFail = error => ({ ok: false, kind: "none", stdout: "", text: "", error })
@@ -89,15 +92,24 @@ const createEngine = ({ config = {}, techs = {}, courses = {}, documentPath = ""
     return baseMods.get(family)
   }
 
-  /** 语言标记 → 语言族。LANGS 在引擎配置层（config.<family>.LANGS），不在前言层。 */
+  /**
+   * 语言标记 → 语言族。LANGS 在引擎配置层（config.<family>.LANGS），不在前言层。
+   * `mvn:<group>` 是开放命名空间：前缀命中 maven 族，组名只用于会话隔离与依赖查找，
+   * 不在此处校验是否配置（那是 maven.checkRuntime 的事——让没配的组也能被 parse 看见）。
+   */
   const familyOf = lang => {
     const key = String(lang ?? "").toLowerCase()
     if (!key) return null
+    if (LANGUAGES.maven.isMvn(key)) return MVN_FAMILY
     for (const name of Object.keys(LANGUAGES)) {
       if (baseMod(name).langs.includes(key)) return name
     }
     return null
   }
+
+  /** mvn:<group> 的组名——会话/workdir key 带上它，各组互不污染。 */
+  const mvnGroupOf = (lang, family) =>
+    family === MVN_FAMILY ? LANGUAGES.maven.groupOf(lang) : ""
 
   /**
    * 执行模块：文档 front-matter 带 `preset: <课程名>` 时按六层解析
@@ -143,6 +155,10 @@ const createEngine = ({ config = {}, techs = {}, courses = {}, documentPath = ""
     const fm = precomputed.fm ?? frontMatterOf(md)
     const chapter = chapters.find(c => c.fences.includes(fence)) ?? null
     const docDir = documentDir || (documentPath ? path.dirname(documentPath) : "")
+    const mvnGroup = mvnGroupOf(fence.lang, family)
+    // mvn 的每组是独立的解释器世界：key 与 workdirKey 都带组名。JShell 的协议文件
+    // （.md-exec/java/）落在 workdir 里，两组共用目录会互相覆盖 classpath.txt。
+    const scope = mvnGroup ? `#mvn:${mvnGroup}` : ""
     return {
       family,
       lang: fence.lang,
@@ -154,12 +170,13 @@ const createEngine = ({ config = {}, techs = {}, courses = {}, documentPath = ""
       // 会话身份（DESIGN §4，2026-11-23 改）：文档路径 + 语言族 —— 一篇 md = 一个 notebook，
       // 全文档同语言共享一个常驻解释器/命名空间；章不再是变量/工作目录/journal 的边界。
       // workdirKey 全文档一份：解释器 cwd 与 file= 物化、expect=@ 核对同一目录。
+      // mvn:<group> 例外：组名进 key/workdirKey，各组独立（见上）。
       // fences/position 用全文档下标：setup 引导、stale 传播、重放区间随之覆盖全篇。
       // journal/trace 也是全文档单桶（n 全文档递增、无 ch 分片）；章只留在 parse() 的
       // 章清单里供 UI 跟随。sessionRun 消费 {key, workdirKey, chapter, fences, position, langs}。
       session: {
-        key: `${documentPath}#${family}`,
-        workdirKey: `${documentPath}`,
+        key: `${documentPath}#${family}${scope}`,
+        workdirKey: `${documentPath}${scope}`,
         docDir,
         chapter: chapter?.title ?? "",
         fences,
@@ -649,4 +666,22 @@ const createEngine = ({ config = {}, techs = {}, courses = {}, documentPath = ""
   return { events, parse, locate, run, replay, resetSession, dispose, config, journalOf, traceOf, traceEntries, setTeacherTrace, teacherTraceOf, localRuns, stepsOf, guardStep, traceLoad, replayTrace, runDocument, fillTodos, labReportOf, tracePath }
 }
 
-module.exports = { createEngine, contractFail }
+const { prefetchMavenGroups: _prefetchMavenGroups } = require("./runners/maven-deps")
+
+/**
+ * 预拉取 Maven 依赖组（设置页按钮）：首次解析要联网下载，备课阶段先跑一遍填缓存，
+ * 课堂上 mvn:<group> 块就能立刻跑。与任何文档实例无关，直接吃引擎层配置。
+ * @param {object} config 引擎层配置（含 maven.GROUPS / maven.MAVEN_HOME / java.JAVA_HOME）
+ * @param {function} [onChunk] (group, info) => void，Maven 输出流
+ */
+const prefetchMavenGroups = (config = {}, onChunk) => {
+  const maven = config.maven ?? {}
+  return _prefetchMavenGroups({
+    groups: maven.GROUPS ?? {},
+    mavenHome: String(maven.MAVEN_HOME ?? "").trim(),
+    jdkHome: String(config.java?.JAVA_HOME ?? "").trim() || null,
+    onChunk,
+  })
+}
+
+module.exports = { createEngine, contractFail, prefetchMavenGroups }

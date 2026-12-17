@@ -1448,6 +1448,21 @@
       "hadoopHome": "Hadoop ホーム",
       "hadoopHomeNotes": "空欄なら環境変数 HADOOP_HOME を使用します。",
       "hadoopHomePlaceholder": "例: D:/hadoop/hadoop-3.1.3"
+    },
+    "mavenGroups": {
+      "title": "Maven 依存グループ",
+      "notes": "グループごとに Maven 座標を宣言します。mvn:<グループ> フェンスで依存を含む Java コードを書けます。",
+      "groupCol": "グループ名",
+      "coordsCol": "座標（1行に1つ）",
+      "add": "グループを追加",
+      "namePlaceholder": "例: hive",
+      "coordsPlaceholder": "org.apache.hive:hive-jdbc:3.1.3",
+      "empty": "グループは未設定です",
+      "prefetch": "すべて事前取得",
+      "prefetching": "ダウンロード中...",
+      "prefetchOk": "事前取得完了",
+      "prefetchFail": "事前取得失敗",
+      "prefetchHint": "初回実行で jar を取得します。授業前に事前取得してください。"
     }
   },
   "vocab": {

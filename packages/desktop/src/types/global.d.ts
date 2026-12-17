@@ -45,6 +45,7 @@ import type {
   Md2rLabReport,
   Md2rLabReportOpts,
   Md2rParseResult,
+  Md2rPrefetchMavenResult,
   Md2rRunReport,
   Md2rRunResult,
   Md2rReloadEngineConfigResult,
@@ -496,6 +497,7 @@ declare global {
       getEngineConfig(): Promise<Md2rGetEngineConfigResult>
       setEngineConfig(patch: Md2rEngineConfigPatch): Promise<Md2rSetEngineConfigResult>
       reloadEngineConfig(): Promise<Md2rReloadEngineConfigResult>
+      prefetchMaven(): Promise<Md2rPrefetchMavenResult>
       onEvent(listener: (event: Md2rEvent) => void): () => void
     }
     process: ProcessShim

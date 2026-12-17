@@ -425,6 +425,8 @@ const mdcode2runAPI = {
   setEngineConfig: (patch: Md2rEngineConfigPatch) =>
     invoke('mt::mdcode2run::set-engine-config', patch),
   reloadEngineConfig: () => invoke('mt::mdcode2run::reload-engine-config'),
+  // 预拉取 Maven 依赖组（备课阶段下载 jar）；Maven 输出经 onEvent 推送。
+  prefetchMaven: () => invoke('mt::mdcode2run::prefetch-maven'),
   onEvent: (listener: (event: Md2rEvent) => void): (() => void) =>
     ipcWrapper.on('mt::mdcode2run::event', (_event, payload) => listener(payload))
 }

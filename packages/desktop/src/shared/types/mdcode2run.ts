@@ -458,3 +458,21 @@ export interface Md2rReloadEngineConfigResult {
   /** 被重建的文档引擎数；0 表示当前没有打开的文档。 */
   count: number
 }
+
+/** 预拉取一个 Maven 依赖组的结果（首轮解析下载 jar，之后走本地仓库）。 */
+export interface Md2rMavenPrefetchResult {
+  group: string
+  ok: boolean
+  /** 命中缓存（本次没有跑 Maven）。 */
+  cached?: boolean
+  /** 该组坐标数。 */
+  count: number
+  error?: string
+}
+
+/** 预拉取所有 Maven 依赖组（设置页按钮：备课阶段先把 jar 下载好）。 */
+export interface Md2rPrefetchMavenResult {
+  ok: boolean
+  results: Md2rMavenPrefetchResult[]
+  error?: string
+}

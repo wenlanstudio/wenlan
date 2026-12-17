@@ -33,6 +33,7 @@ import type {
   Md2rLabReport,
   Md2rLabReportOpts,
   Md2rParseResult,
+  Md2rPrefetchMavenResult,
   Md2rProjectFile,
   Md2rRunDocumentOpts,
   Md2rRunReport,
@@ -59,6 +60,7 @@ import {
   mrHadoopHome,
   mrJdkHome,
   mrMavenHome,
+  prefetchMaven,
   reloadEngineConfigs,
   resolveEngineConfig,
   saveEngineProfile,
@@ -408,6 +410,9 @@ const reloadEngineConfigHandler = (): Md2rReloadEngineConfigResult => ({
   count: reloadEngineConfigs()
 })
 
+/** 预拉取 Maven 依赖组：备课阶段下载 jar，课堂 mvn:<group> 块秒跑。 */
+const prefetchMavenHandler = async (): Promise<Md2rPrefetchMavenResult> => prefetchMaven()
+
 export const registerMdcode2runHandlers = (): void => {
   // 引擎事件 → 定向推给 watcher（fromId 可能为 null：销毁竞态，跳过即静默丢帧）
   setEventSink((event: Md2rEvent, watcherIds: number[]): void => {
@@ -435,6 +440,7 @@ export const registerMdcode2runHandlers = (): void => {
   ipcMain.handle('mt::mdcode2run::get-engine-config', getEngineConfigHandler)
   ipcMain.handle('mt::mdcode2run::set-engine-config', setEngineConfigHandler)
   ipcMain.handle('mt::mdcode2run::reload-engine-config', reloadEngineConfigHandler)
+  ipcMain.handle('mt::mdcode2run::prefetch-maven', prefetchMavenHandler)
 
   // watcher 离场：webContents 销毁（关窗/reload）→ 从所有引擎摘掉该 watcher。
   app.on('web-contents-created', (_event, contents) => {

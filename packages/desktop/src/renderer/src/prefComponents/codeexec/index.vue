@@ -55,6 +55,13 @@
       </template>
     </compound>
 
+    <!-- Maven 依赖组：mvn:<组名> 围栏写 Java，动态注册执行器（无内置对应族）。 -->
+    <maven-groups
+      :key="configVersion"
+      v-model="mavenGroups"
+      class="mvn-section"
+    />
+
     <!-- 落盘位置与「引擎认了什么」：面板只管自己那几族，外族 / 未知键照旧点名。 -->
     <div class="config-block">
       <div class="notes config-status">
@@ -111,6 +118,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Compound from '../common/compound/index.vue'
 import FieldRow from './fieldRow.vue'
+import MavenGroups from './mavenGroups.vue'
 import {
   PANEL_FIELD_GROUPS,
   type ConfigFieldGroup
@@ -131,6 +139,11 @@ for (const group of PANEL_FIELD_GROUPS) {
   for (const field of group.fields) fields[field.key] = ''
   form[group.family] = fields
 }
+
+/** Maven 依赖组：组名 → 坐标文本（多行）；落盘在 maven.GROUPS。 */
+const mavenGroups = ref<Record<string, string>>({})
+/** 配置加载/保存后递增，重挂载依赖组面板以回填外部值。 */
+const configVersion = ref(0)
 
 const saved = ref<Md2rEngineConfig>({})
 const summary = ref<Md2rConfigSummary>({ loaded: [], issues: [] })
@@ -178,15 +191,21 @@ const loadedText = computed(() =>
   summary.value.loaded.map((item) => `${item.family}(${item.count})`).join(' · ')
 )
 
-const dirty = computed(() =>
-  PANEL_FIELD_GROUPS.some((group) =>
+const dirty = computed(() => {
+  const fieldsDirty = PANEL_FIELD_GROUPS.some((group) =>
     group.fields.some(
       (field) =>
         (form[group.family]?.[field.key] ?? '') !==
         asString(saved.value[group.family]?.[field.key])
     )
   )
-)
+  if (fieldsDirty) return true
+  const savedGroups = saved.value.maven?.GROUPS
+  const savedMap = savedGroups && typeof savedGroups === 'object' && !Array.isArray(savedGroups)
+    ? savedGroups
+    : {}
+  return JSON.stringify(mavenGroups.value) !== JSON.stringify(savedMap)
+})
 
 const issueText = (issue: Md2rConfigIssue): string => {
   if (issue.kind === 'unknownKey') {
@@ -220,6 +239,12 @@ const applyResult = (res: {
       )
     }
   }
+  const groups = saved.value.maven?.GROUPS
+  mavenGroups.value = groups && typeof groups === 'object' && !Array.isArray(groups)
+    ? Object.fromEntries(Object.entries(groups).map(([k, v]) => [k, asString(v)]))
+    : {}
+  // 子组件只在挂载时读 props；配置来源变了就换 key 让它重建本地 rows。
+  configVersion.value++
 
   const fillDetected = (
     family: string,
@@ -277,6 +302,14 @@ const buildPatch = (): Md2rEngineConfigPatch => {
         family[field.key] = value
       }
     }
+  }
+  // Maven 依赖组：整段对象写入 maven.GROUPS（有差异才写，避免无谓落盘）。
+  const savedGroups = saved.value.maven?.GROUPS
+  const savedMap = savedGroups && typeof savedGroups === 'object' && !Array.isArray(savedGroups)
+    ? savedGroups
+    : {}
+  if (JSON.stringify(mavenGroups.value) !== JSON.stringify(savedMap)) {
+    patch.maven = { ...(patch.maven ?? {}), GROUPS: mavenGroups.value }
   }
   return patch
 }

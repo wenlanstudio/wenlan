@@ -1448,6 +1448,21 @@
       "hadoopHome": "Каталог Hadoop",
       "hadoopHomeNotes": "Оставьте пустым, чтобы использовать системную переменную HADOOP_HOME.",
       "hadoopHomePlaceholder": "например, D:/hadoop/hadoop-3.1.3"
+    },
+    "mavenGroups": {
+      "title": "Группы зависимостей Maven",
+      "notes": "Объявите координаты Maven для каждой группы. Используйте блок mvn:<группа> для Java-кода с этими зависимостями.",
+      "groupCol": "Имя группы",
+      "coordsCol": "Координаты (по одной в строке)",
+      "add": "Добавить группу",
+      "namePlaceholder": "напр. hive",
+      "coordsPlaceholder": "org.apache.hive:hive-jdbc:3.1.3",
+      "empty": "Группы не настроены",
+      "prefetch": "Загрузить все заранее",
+      "prefetching": "Загрузка...",
+      "prefetchOk": "Предзагрузка завершена",
+      "prefetchFail": "Ошибка предзагрузки",
+      "prefetchHint": "При первом запуске скачиваются jar; загрузите заранее до урока."
     }
   },
   "vocab": {

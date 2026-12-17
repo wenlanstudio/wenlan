@@ -1448,6 +1448,21 @@
       "hadoopHome": "Hadoop-Verzeichnis",
       "hadoopHomeNotes": "Leer lassen, um die Systemvariable HADOOP_HOME zu verwenden.",
       "hadoopHomePlaceholder": "z. B. D:/hadoop/hadoop-3.1.3"
+    },
+    "mavenGroups": {
+      "title": "Maven-Abhängigkeitsgruppen",
+      "notes": "Maven-Koordinaten pro Gruppe deklarieren. Mit einem mvn:<Gruppe>-Block Java-Code mit diesen Abhängigkeiten schreiben.",
+      "groupCol": "Gruppenname",
+      "coordsCol": "Koordinaten (eine pro Zeile)",
+      "add": "Gruppe hinzufügen",
+      "namePlaceholder": "z. B. hive",
+      "coordsPlaceholder": "org.apache.hive:hive-jdbc:3.1.3",
+      "empty": "Noch keine Gruppen konfiguriert",
+      "prefetch": "Alle vorladen",
+      "prefetching": "Wird heruntergeladen...",
+      "prefetchOk": "Vorladen abgeschlossen",
+      "prefetchFail": "Vorladen fehlgeschlagen",
+      "prefetchHint": "Beim ersten Lauf werden Jars geladen; vor dem Unterricht vorladen."
     }
   },
   "vocab": {

@@ -39,6 +39,15 @@ describe('mdcode2run 配置摘要', () => {
     ])
   })
 
+  it('maven.GROUPS 整段被认，组内自定义组名不算未知键', () => {
+    const summary = describeEngineConfig({
+      maven: { MAVEN_HOME: 'D:/maven', GROUPS: { hive: 'org.apache.hive:hive-jdbc:3.1.3' } }
+    })
+    expect(summary.loaded.find((item) => item.family === 'maven')?.count).toBe(2)
+    expect(summary.issues).toEqual([])
+    expect(ENGINE_CONFIG_SCHEMA.maven).toContain('GROUPS')
+  })
+
   it('secrets 任意占位符名都不算未知键', () => {
     const summary = describeEngineConfig({
       secrets: { CLUSTER_HOST: 'node0', ANY_NEW_NAME: 'x' }

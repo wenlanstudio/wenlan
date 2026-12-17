@@ -16,7 +16,7 @@
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
-import { createEngine, type MdcodeEngine, type MdcodeRunResultRaw } from 'mdcode2run'
+import { createEngine, prefetchMavenGroups, type MdcodeEngine, type MdcodeRunResultRaw } from 'mdcode2run'
 import type {
   Md2rEngineConfigPatch,
   Md2rEvent,
@@ -176,6 +176,37 @@ export const saveEngineProfile = (
     const message = error instanceof Error ? error.message : String(error)
     console.warn(`[mdcode2run] 配置写回失败：${file}`, error)
     return { ok: false, error: message }
+  }
+}
+
+/**
+ * 预拉取全部 Maven 依赖组（设置页按钮）。吃 resolveEngineConfig 的当前值，
+ * Maven 的每条输出经 eventSink 推给所有 watcher（family="maven-prefetch"），
+ * 让面板能显示下载进度；无 watcher 时也照跑（事件丢帧无害）。
+ */
+export const prefetchMaven = async (): Promise<{
+  ok: boolean
+  results: Array<{ group: string; ok: boolean; cached?: boolean; count: number; error?: string }>
+  error?: string
+}> => {
+  try {
+    const config = resolveEngineConfig()
+    const { results } = await prefetchMavenGroups(config, (group, info) => {
+      eventSink?.(
+        {
+          docPath: '',
+          type: 'chunk',
+          family: 'maven-prefetch',
+          line: -1,
+          stream: info.stream,
+          text: `[${group}] ${info.text}`,
+        },
+        [...new Set([...entries.values()].flatMap(e => [...e.watchers]))]
+      )
+    })
+    return { ok: results.every(r => r.ok), results }
+  } catch (error) {
+    return { ok: false, results: [], error: error instanceof Error ? error.message : String(error) }
   }
 }
 
