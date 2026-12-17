@@ -59,3 +59,9 @@
 .job-run-btn {
   display: none !important;
 }
+
+/* 游客试玩角标（/editor/?guest=1）：与保存状态并排，强调色区分 */
+.wenlan-web-status .guest-badge {
+  color: #2f6d4f;
+  font-weight: 600;
+}

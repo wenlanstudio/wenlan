@@ -1,5 +1,6 @@
 import { createPlatformPath } from '../../desktop/src/common/filesystem/platformPath'
 import { hostRequest, isEmbedded } from './host'
+import { GUEST_DOC_CONTENT, GUEST_DOC_ID, GUEST_DOC_TITLE, guestMode, readGuestDraft, writeGuestDraft } from './demo-doc'
 
 /** ADR-29 ⑩：浏览器版只通过打开 / 保存 / 列出三个操作使用文档；W3b 起带目录树字段 */
 export interface DocumentInfo {
@@ -41,7 +42,23 @@ const flat = (doc: { id: string | number, title: string, updatedAt?: string }): 
  */
 const useHost = isEmbedded()
 
+/** 游客态文档（2026-12-17）：独立打开 + ?guest=1。单文档、零后端，
+ *  改动写 localStorage 草稿（demo-doc.ts），清数据或「重置示例」才回原稿。 */
+const guestInfo = (): DocumentInfo => ({
+  id: GUEST_DOC_ID,
+  title: GUEST_DOC_TITLE,
+  parentId: '0',
+  sort: 0,
+  isDir: false,
+  updatedAt: readGuestDraft()?.savedAt,
+})
+const guestContent = (): DocumentContent => ({
+  ...guestInfo(),
+  content: readGuestDraft()?.content ?? GUEST_DOC_CONTENT,
+})
+
 export async function listDocuments(): Promise<DocumentInfo[]> {
+  if (guestMode()) return [guestInfo()]
   if (useHost) return await hostRequest<DocumentInfo[]>('list')
   const response = await fetch('/api/documents')
   if (!response.ok) throw new Error(`列出文档失败：${response.status}`)
@@ -50,6 +67,8 @@ export async function listDocuments(): Promise<DocumentInfo[]> {
 }
 
 export async function openDocument(id: string): Promise<DocumentContent> {
+  // 游客态不认文档号：任何 id 都落到演示稿（防 ?doc= 越权也顺手成立）
+  if (guestMode()) return guestContent()
   if (useHost) return await hostRequest<DocumentContent>('open', { id })
   const response = await fetch(`/api/documents/${encodeURIComponent(id)}`)
   if (!response.ok) throw new Error(`打开文档失败：${response.status}`)
@@ -58,6 +77,7 @@ export async function openDocument(id: string): Promise<DocumentContent> {
 }
 
 export async function saveDocument(id: string, patch: { title?: string, content?: string }): Promise<string> {
+  if (guestMode()) return writeGuestDraft(patch.content ?? guestContent().content)
   if (useHost) {
     const data = await hostRequest<{ savedAt: string }>('save', { id, ...patch })
     return data.savedAt
@@ -73,6 +93,7 @@ export async function saveDocument(id: string, patch: { title?: string, content?
 }
 
 export async function createDocument(parentId?: string): Promise<DocumentContent> {
+  if (guestMode()) return guestContent() // 游客态没有「新建」：保守回落演示稿
   if (useHost) return await hostRequest<DocumentContent>('create', { parentId })
   const response = await fetch('/api/documents', { method: 'POST' })
   if (!response.ok) throw new Error(`新建文档失败：${response.status}`)
@@ -82,18 +103,19 @@ export async function createDocument(parentId?: string): Promise<DocumentContent
 
 /** 新建目录（W3b）：只有文枢网页宿主提供，独立打开的开发态接口不支持 */
 export async function createFolder(name: string, parentId?: string): Promise<DocumentInfo> {
-  if (!useHost) throw new Error('目录树只在文枢网页中可用')
+  if (guestMode() || !useHost) throw new Error('目录树只在文枢网页中可用')
   return await hostRequest<DocumentInfo>('create-folder', { name, parentId })
 }
 
 /** 移动文档或目录（W3b）：环检测与归属校验在文枢服务端 */
 export async function moveDocument(id: string, parentId: string, sort?: number): Promise<DocumentInfo> {
-  if (!useHost) throw new Error('目录树只在文枢网页中可用')
+  if (guestMode() || !useHost) throw new Error('目录树只在文枢网页中可用')
   return await hostRequest<DocumentInfo>('move', { id, parentId, sort })
 }
 
 /** 删除文档：嵌入时由文枢网页代调（开发态 /api 不提供删除，独立打开时按失败处理） */
 export async function deleteDocument(id: string): Promise<void> {
+  if (guestMode()) throw new Error('游客模式只有一篇演示稿，删不得')
   if (useHost) {
     await hostRequest<boolean>('delete', { id })
     return

@@ -5,6 +5,7 @@
 import './bridge'
 import { bootstrapDocument, emit, requestManualSave } from './bridge'
 import { createDocument } from './documents'
+import { guestMode, resetGuestDemo } from './demo-doc'
 import { hostNotify, isEmbedded } from './host'
 import { isPreferencesOpen } from './preferences-state'
 import './web-ui.css'
@@ -25,11 +26,15 @@ if (embedded) {
 } else {
   const status = document.createElement('div')
   status.className = 'wenlan-web-status'
-  status.innerHTML = '<span class="state">未保存</span><button class="save" type="button">保存</button><button class="new" type="button">新建</button>'
+  status.innerHTML = guestMode()
+    // 游客试玩（2026-12-17）：改动写本机草稿，角标常驻提示；保存回执仍走 .state
+    ? '<span class="guest-badge">游客模式 · 改动存本机</span><span class="state"></span><button class="reset" type="button">↺ 重置示例</button>'
+    : '<span class="state">未保存</span><button class="save" type="button">保存</button><button class="new" type="button">新建</button>'
   document.body.appendChild(status)
 
   const state = status.querySelector('.state') as HTMLSpanElement
   status.querySelector('.save')?.addEventListener('click', () => { void requestManualSave() })
+  status.querySelector('.reset')?.addEventListener('click', () => resetGuestDemo())
   status.querySelector('.new')?.addEventListener('click', async () => {
     const doc = await createDocument()
     window.location.search = `?type=editor&udp=/web-user&wid=1&doc=${encodeURIComponent(doc.id)}`
