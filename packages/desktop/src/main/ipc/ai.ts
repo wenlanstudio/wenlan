@@ -279,16 +279,25 @@ const registryCandidates = (known: { dir: string; exe: string }, id: string): st
       '}'
     )
   }
+  let out: string
   try {
-    return execFileSync(
+    out = execFileSync(
       'powershell.exe',
       ['-NoProfile', '-NonInteractive', '-Command', lines.join('\n')],
       { stdio: 'pipe', timeout: 5000, windowsHide: true }
-    ).toString().split(/\r?\n/).map(s => s.trim()).filter(Boolean)
+    ).toString()
   } catch (err) {
-    log.debug('ai.detect: registry probe failed', err)
-    return []
+    // PowerShell 5.1 在部分注册表键不存在时会以退出码 1 结束，但 stdout 里
+    // 仍可能包含已找到的安装目录或协议命令；直接丢弃会导致 ZCode 等桌面
+    // Agent 探测失败。
+    const stdout = (err as { stdout?: Buffer | string } | null)?.stdout
+    out = stdout == null ? '' : String(stdout)
+    if (!out.trim()) {
+      log.debug('ai.detect: registry probe failed', err)
+      return []
+    }
   }
+  return out.split(/\r?\n/).map(line => line.trim()).filter(Boolean)
 }
 
 const detectOne = (agent: ExternalAgent): ExternalAgentDetection => {
