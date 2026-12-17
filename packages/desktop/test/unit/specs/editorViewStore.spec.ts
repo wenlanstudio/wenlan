@@ -146,22 +146,39 @@ describe('editorView selection model', () => {
     expect(store.leafSelection).toEqual(['flow'])
   })
 
-  it('clicking a leaf dismisses the active top view (mutual exclusion, state kept)', () => {
+  it('top views are two-slot too: blocked while a full split is up (2026-12-17 convention)', () => {
     const store = useEditorViewStore()
     store.toggleLeaf('present')
-    store.toggleTopView('table')
-    expect(store.topView).toBe('table')
-    expect(store.editorLens).toBe('table')
-    expect(store.sliderDuty).toBe('flow-width')
-    expect(store.leafSelection).toEqual(['flow', 'present']) // 挂起不丢
-
-    store.toggleLeaf('column') // 点叶 → 回叶世界（已满两叶，column 点不动）
-    expect(store.topView).toBeNull()
+    store.toggleLeaf('slide') // 选满两叶（slide 点不动，仍是 flow+present）
     expect(store.leafSelection).toEqual(['flow', 'present'])
 
-    store.toggleLeaf('present') // 先摘一片，column 才进得来
-    store.toggleLeaf('column')
-    expect(store.leafSelection).toEqual(['flow', 'column'])
+    // 「最多两片」约定约束顶级视图：满员时 本/表/图/码 都点不动——先摘一片
+    for (const tv of TOP_VIEWS) {
+      store.toggleTopView(tv)
+      expect(store.topView).toBeNull()
+    }
+
+    store.toggleLeaf('present') // 摘一片 → ['flow']
+    store.toggleTopView('table')
+    expect(store.topView).toBe('table')
+    expect(store.leafSelection).toEqual(['flow']) // 一叶+一顶视图 = 两亮
+
+    store.toggleTopView('code') // 顶视图之间可互换（仍两亮）
+    expect(store.topView).toBe('code')
+
+    store.toggleLeaf('slide') // 点叶 → 顶视图收，叶世界照常
+    expect(store.topView).toBeNull()
+    expect(store.leafSelection).toEqual(['flow', 'slide'])
+  })
+
+  it('persisted 顶级视图+两叶 的三亮旧态被净化：丢顶视图保叶组', () => {
+    localStorage.setItem(
+      'marktext-editor-view',
+      JSON.stringify({ v: 2, leaves: ['flow', 'present'], topView: 'source', rightRatio: 0.45 })
+    )
+    const store = useEditorViewStore()
+    expect(store.leafSelection).toEqual(['flow', 'present'])
+    expect(store.topView).toBeNull()
   })
 
   it('toggling 本 (source) twice returns to the leaves', () => {
@@ -250,9 +267,9 @@ describe('editorView selection model', () => {
 
   it('enterFlowEditor keeps a selection that already has flow, dropping only the top view', () => {
     const store = useEditorViewStore()
-    store.toggleLeaf('slide') // ['flow', 'slide']
-    store.toggleTopView('table')
-    expect(store.topView).toBe('table')
+    // 挂起态（两叶+顶视图）如今只能由旧持久化恢复产生——实时交互守卫已拦。
+    store.leafSelection = ['flow', 'slide']
+    store.topView = 'table'
     store.enterFlowEditor()
     expect(store.leafSelection).toEqual(['flow', 'slide'])
     expect(store.topView).toBeNull()
@@ -504,8 +521,9 @@ describe('「示」 immersive fullscreen presentation', () => {
 
   it('restores the previous leaves and top view on exit', () => {
     const store = useEditorViewStore()
-    store.toggleLeaf('present')
-    store.toggleTopView('source')
+    // 挂起态由直接赋值构造（实时交互守卫已拦两叶+顶视图的新进入）。
+    store.leafSelection = ['flow', 'present']
+    store.topView = 'source'
     store.enterPresentImmersive()
     expect(store.topView).toBeNull()
 

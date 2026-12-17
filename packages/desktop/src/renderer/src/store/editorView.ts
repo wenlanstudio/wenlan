@@ -112,12 +112,15 @@ const loadPersisted = (): EditorViewState | null => {
     if (Array.isArray(obj.leaves)) {
       const leaves = obj.leaves.filter(isLeaf)
       if (leaves.length >= 1) {
-        // 一次性归位（见 STORAGE_VERSION）：旧数据无 v，'code' 是旧「本」。
+          // 一次性归位（见 STORAGE_VERSION）：旧数据无 v，'code' 是旧「本」。
         const rawTopView =
           obj.v === STORAGE_VERSION ? obj.topView : obj.topView === 'code' ? 'source' : obj.topView
+          // 「最多两片」净化：旧守卫缺失时代可能存下 顶级视图+两叶 的三亮状态，
+          // 载入时丢顶视图保叶组（叶是用户亲手配的搭配，顶视图是顺手一开）。
+        const keptLeaves = sanitizeLeaves(leaves.slice(-2))
         return {
-          leaves: sanitizeLeaves(leaves.slice(-2)),
-          topView: isTopView(rawTopView) ? rawTopView : null,
+          leaves: keptLeaves,
+          topView: isTopView(rawTopView) && keptLeaves.length <= 1 ? rawTopView : null,
           rightRatio: clampRatio(obj.rightRatio)
         }
       }
@@ -414,6 +417,10 @@ export const useEditorViewStore = defineStore('editorView', () => {
   }
 
   const toggleTopView = (tv: TopView): void => {
+    // 「最多两片」约定同样约束顶级视图（2026-12-17）：叶已选满两片时，本/表/
+    // 图/码也算一片——先摘一片才能开。此前无守卫，分屏中点「本」会出现
+    // 本+文+页 三处同亮（顶级视图与叶互斥的挂起语义只保状态，不保亮灯数）。
+    if (topView.value === null && leafSelection.value.length >= 2) return
     topView.value = topView.value === tv ? null : tv
     persist()
     syncToPreferences()
@@ -503,6 +510,12 @@ export const useEditorViewStore = defineStore('editorView', () => {
     (isSource) => {
       const currentlySource = isSourceMode.value
       if (isSource && !currentlySource) {
+        // 菜单/偏好进源码模式走同一条「最多两片」约束：叶满两片时不进，
+        // 勾选回弹（SET_MODE 会再触发本 watch，false 分支为空操作，无环）。
+        if (leafSelection.value.length >= 2) {
+          preferencesStore.SET_MODE({ type: 'sourceCode', checked: false })
+          return
+        }
         topView.value = 'source'
         persist()
       } else if (!isSource && currentlySource) {
