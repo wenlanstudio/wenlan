@@ -23,6 +23,7 @@ import { useMainStore } from '.'
 import { t } from '../i18n'
 import { debouncedSendBufferedState, sendBufferedState } from './bufferedState'
 import { substituteDiagramFences } from '@/util/pandocDiagramExport'
+import { formatToJson, parseFormatSpec } from '@/util/formatSpec'
 import type {
   IFileState,
   FileNotification,
@@ -1775,7 +1776,16 @@ export const useEditorStore = defineStore('editor', {
         texMathSingleBackslash: preferencesStore.texMathSingleBackslash === true,
         texMathDoubleBackslash: preferencesStore.texMathDoubleBackslash === true,
         title: this.documentTitle,
-        pathname
+        pathname,
+        // docx 走 FormatSpec → reference.docx；其它 pandoc 目标忽略此字段。
+        // 未声明 format → undefined：main 走原始 pandoc 导出，不套论文排版。
+        formatSpec:
+          target === 'docx'
+            ? (() => {
+                const spec = parseFormatSpec(markdown)
+                return spec ? formatToJson(spec) : undefined
+              })()
+            : undefined
       })
     },
 

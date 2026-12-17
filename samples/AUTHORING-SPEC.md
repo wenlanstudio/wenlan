@@ -81,12 +81,43 @@ theme: lecture
 | `stepLines`      | `true` / `false`            | `false`   | 放映时代码块逐行步进                                                             |
 | `semicolons`     | `false`                     | 开        | 只有写 `false` 才关闭「全角分号短句自动转列表」                                  |
 
-### 1.2 纸面
+### 1.2 纸面与文档格式
 
-| 键           | 取值                            | 默认 | 说明                                         |
-| ------------ | ------------------------------- | ---- | -------------------------------------------- |
-| `paper`      | `a4` / `letter`                 | `a4` | 纸型。键名必须小写 `paper`，值不分大小写     |
-| `paperTheme` | `academic` / `liber` / `thesis` | 无   | 纸面主题，只改字体、字号等排版，不改纸张尺寸 |
+| 键           | 取值                      | 默认             | 说明                                                                                                                                       |
+| ------------ | ------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `paper`      | `a4` / `letter`           | `a4`             | 纸型。键名必须小写 `paper`，值不分大小写                                                                                                   |
+| `format`     | `thesis` 或 `format:` 覆盖块 | 无（原始样式）   | 文档格式 spec。写了才启用论文排版层，页视图 / PDF / docx 三处同一份 spec；不写就保持文览原始（MarkText 时代）样式，docx 也不套论文排版。未知预设回退 `thesis` |
+| `paperTheme` | `thesis`                  | 无               | 旧键，仍认（只作用于页视图）；新文档只写 `format`，两者同现时 `format` 优先                                                                |
+
+`format:` 覆盖块（`preset` 可省，默认 `thesis`；未写的属性继承预设）：
+
+```yaml
+format:
+  preset: thesis
+  body:
+    font-size: 14pt        # 预设 12pt
+    line-height: 1.6       # 预设 1.5
+  h1:
+    font-size: 18pt
+  caption:
+    font-size: 11pt
+  table:
+    border-top: 2pt solid #000
+    border-bottom: 0.5pt solid #000
+```
+
+| 槽           | 预设                                                 | 可覆盖属性（CSS 属性名，值用 CSS 值）                                     |
+| ------------ | ---------------------------------------------------- | ------------------------------------------------------------------------- |
+| `body`       | 宋体小四 12pt、1.5 倍行距、首行 2 字符               | `font-family` `font-size` `line-height` `text-indent` `color` `margin`    |
+| `h1`–`h4`    | h1 黑体 16pt 居中；h2 14pt；h3/h4 12pt               | `font-family` `font-size` `font-weight` `text-align` `text-indent` `margin` |
+| `table`      | 表文 10.5pt 居中；顶/底线 1.5pt、栏目线 0.75pt       | `font-size` `text-align` `border-top` `border-bottom`                     |
+| `caption`    | 10.5pt 居中不缩进                                    | `font-size` `text-align` `text-indent`                                    |
+| `blockquote` | 两侧缩进 2em、无左边线                               | `margin` `text-indent` `border-left`                                      |
+| `code`       | 10.5pt                                               | `font-size`                                                               |
+
+- `text-indent: 2ch` 的语义是「2 个字符」：CSS 侧编译为 `2em`，docx 侧写 `w:firstLineChars="200"`。
+- docx 目前只映射 `font-family` `font-size` `font-weight` `line-height` `text-indent` `text-align` `margin` 与表格 `border-*`；`color`、链接颜色、脚注字号、h5/h6 仅页视图/PDF 生效。
+- 导出带 `format` 的 docx 需要 pandoc、Python 3 + python-docx、以及与 pandoc 主.次版本匹配的 pandoc-crossref（或用 `WENLAN_PANDOC_CROSSREF` 指定路径）；详见 `samples/08-thesis/README.md`。
 
 ### 1.3 执行环境
 
@@ -387,6 +418,6 @@ JSON 字段：
 | 怎么用断言核对运行结果           | `samples/05-assert/`  |
 | MapReduce 整篇讲义怎么组织       | `samples/06-mrjob/`   |
 | 用 Maven 跑普通 Java 工程        | `samples/07-maven/`   |
-| 写本科毕业论文、套论文排版       | `samples/08-thesis/`  |
+| 写本科毕业论文、套论文排版、导出 docx | `samples/08-thesis/`（说明见其 `README.md`，最小覆盖示例 `format-demo.md`） |
 
 样例只是示例，不是规范。样例和本文件冲突时，以本文件为准，并提示用户修正样例。

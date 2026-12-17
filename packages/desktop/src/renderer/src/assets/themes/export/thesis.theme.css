@@ -10,49 +10,49 @@
  *   - 图/表题（figure > figcaption）：五号居中，置于图下/表下；
  *   - 链接正文中黑色不带下划线（纸质论文惯例），引用块去左边线、两侧缩进。
  *
+ * 单一真相源 = frontmatter `format`（util/formatSpec.ts）。本文件**所有**排版值
+ * 都写成 `var(--fmt-<slot>-<prop>, <预设默认值>)`：format 覆盖项经
+ * applyFormatVars() 内联挂到容器（或 PDF 的 .markdown-body 变量块），页视图 /
+ * 栏投影 / 打印导出三处同拍；没声明覆盖项时回落到这里的预设默认值，视觉与
+ * THESIS_PRESET 逐键一致（test/unit/specs/format-spec.spec.ts 有契约测试，
+ * 预设里多出一个键却没有对应 var 消费点会直接红）。
+ *
  * 几何边界（硬约定，勿在本主题动）：纸面边距 20/15mm 与页容量
  * (页高−40mm) 是「屏显页数 = printToPDF 页数」的物理前提（paperLens.css
  * 头注 / paperPagination.ts measurePaperBlocksV2）。本主题只改排版层——
  * 字体/字号/行距/边距类 margin——屏测与打印两侧吃同一份值，等价性不破。
  *
- * 两个作用域，值经 --thesis-* 变量单源：
+ * 两个作用域：
  *   - `.markdown-body`：打印/导出链（pdf.ts getCssForOptions 按序追加在
  *     github-css 之后，同特异性靠源序取胜——此组禁用 !important，别破坏
  *     「导出字号覆写在主题之后」的级联约定）；
  *   - `.paper-theme-thesis`：文视图纸面投影（paperProjection.vue 按
- *     frontmatter `paperTheme: thesis` 挂类；须压过 paperLens.css 的块度量
- *     与 muya 外观变量——此组显式 !important，是主题层的合法越权）。
+ *     frontmatter `format` 挂类；须压过 paperLens.css 的块度量与 muya 外观
+ *     变量——此组显式 !important，是主题层的合法越权）。
  * 屏/打两侧改值必须同拍：改这里就是改两边。
  */
 
 .markdown-body,
 .paper-theme-thesis {
-  --thesis-serif: 'SimSun', 'Songti SC', 'STSong', 'Noto Serif CJK SC', 'Source Han Serif SC',
-    serif, 'Apple Color Emoji', 'Segoe UI Emoji';
   --thesis-hei: 'SimHei', 'Heiti SC', 'STHeiti', 'Noto Sans CJK SC', 'Source Han Sans SC',
     'Microsoft YaHei', sans-serif;
-  --thesis-ink: #000;
+  --thesis-ink: var(--fmt-body-color, #000);
   --thesis-rule: #000; /* 三线表线色 */
-  --thesis-body-size: 12pt; /* 小四 */
-  --thesis-h1-size: 16pt; /* 三号 */
-  --thesis-h2-size: 14pt; /* 四号 */
-  --thesis-h3-size: 12pt; /* 小四 */
-  --thesis-small-size: 10.5pt; /* 五号：表文/题注/代码/脚注 */
-  --thesis-line-height: 1.5;
 }
 
 /* ============ 打印 / 导出链（.markdown-body）============ */
 
 .markdown-body {
-  font-family: var(--thesis-serif);
-  font-size: var(--thesis-body-size);
-  line-height: var(--thesis-line-height);
+  font-family: var(--fmt-body-font-family, 'SimSun'), 'Songti SC', 'STSong',
+    'Noto Serif CJK SC', 'Source Han Serif SC', serif, 'Apple Color Emoji', 'Segoe UI Emoji';
+  font-size: var(--fmt-body-font-size, 12pt);
+  line-height: var(--fmt-body-line-height, 1.5);
   color: var(--thesis-ink);
 }
 
 .markdown-body p {
-  margin: 0 0 0;
-  text-indent: 2em;
+  margin: var(--fmt-body-margin, 0 0 0);
+  text-indent: var(--fmt-body-text-indent, 2em);
 }
 
 .markdown-body h1,
@@ -61,34 +61,44 @@
 .markdown-body h4,
 .markdown-body h5,
 .markdown-body h6 {
-  font-family: var(--thesis-hei);
-  font-weight: bold;
+  font-family: var(--fmt-h1-font-family, 'SimHei'), var(--thesis-hei);
+  font-weight: var(--fmt-h1-font-weight, bold);
   color: var(--thesis-ink);
   border-bottom: none;
   padding-bottom: 0;
 }
 
 .markdown-body h1 {
-  font-size: var(--thesis-h1-size);
-  text-align: center;
-  margin: 24pt 0 18pt;
+  font-size: var(--fmt-h1-font-size, 16pt);
+  text-align: var(--fmt-h1-text-align, center);
+  text-indent: var(--fmt-h1-text-indent, 0);
+  margin: var(--fmt-h1-margin, 24pt 0 18pt);
 }
 
 .markdown-body h2 {
-  font-size: var(--thesis-h2-size);
-  margin: 18pt 0 12pt;
+  font-family: var(--fmt-h2-font-family, 'SimHei'), var(--thesis-hei);
+  font-size: var(--fmt-h2-font-size, 14pt);
+  font-weight: var(--fmt-h2-font-weight, bold);
+  text-indent: var(--fmt-h2-text-indent, 0);
+  margin: var(--fmt-h2-margin, 18pt 0 12pt);
 }
 
 .markdown-body h3 {
-  font-size: var(--thesis-h3-size);
-  margin: 12pt 0 6pt;
+  font-family: var(--fmt-h3-font-family, 'SimHei'), var(--thesis-hei);
+  font-size: var(--fmt-h3-font-size, 12pt);
+  font-weight: var(--fmt-h3-font-weight, bold);
+  text-indent: var(--fmt-h3-text-indent, 0);
+  margin: var(--fmt-h3-margin, 12pt 0 6pt);
 }
 
 .markdown-body h4,
 .markdown-body h5,
 .markdown-body h6 {
-  font-size: var(--thesis-body-size);
-  margin: 12pt 0 6pt;
+  font-family: var(--fmt-h4-font-family, 'SimHei'), var(--thesis-hei);
+  font-size: var(--fmt-h4-font-size, 12pt);
+  font-weight: var(--fmt-h4-font-weight, bold);
+  text-indent: var(--fmt-h4-text-indent, 0);
+  margin: var(--fmt-h4-margin, 12pt 0 6pt);
 }
 
 .markdown-body ul,
@@ -105,16 +115,16 @@
 /* 三线表：顶/底粗线、栏目细线，无竖线无斑马纹；表文五号居中 */
 .markdown-body table {
   border-collapse: collapse;
-  font-size: var(--thesis-small-size);
+  font-size: var(--fmt-table-font-size, 10.5pt);
 }
 
 .markdown-body table td,
 .markdown-body table th {
   border: none;
-  border-top: 0.75pt solid var(--thesis-rule);
-  border-bottom: 0.75pt solid var(--thesis-rule);
+  border-top: var(--fmt-table-border-bottom, 0.75pt solid #000);
+  border-bottom: var(--fmt-table-border-bottom, 0.75pt solid #000);
   padding: 2pt 6pt;
-  text-align: center;
+  text-align: var(--fmt-table-text-align, center);
   background: none;
 }
 
@@ -124,12 +134,12 @@
 }
 
 .markdown-body table thead tr {
-  border-top: 1.5pt solid var(--thesis-rule);
-  border-bottom: 0.75pt solid var(--thesis-rule);
+  border-top: var(--fmt-table-border-top, 1.5pt solid #000);
+  border-bottom: var(--fmt-table-border-bottom, 0.75pt solid #000);
 }
 
 .markdown-body table tbody tr:last-child {
-  border-bottom: 1.5pt solid var(--thesis-rule);
+  border-bottom: var(--fmt-table-border-top, 1.5pt solid #000);
 }
 
 /* 图/表题：五号居中（题注随图，muya 导出链同构） */
@@ -138,16 +148,21 @@
 }
 
 .markdown-body figure > figcaption {
-  text-align: center;
-  font-size: var(--thesis-small-size);
+  text-align: var(--fmt-caption-text-align, center);
+  text-indent: var(--fmt-caption-text-indent, 0);
+  font-size: var(--fmt-caption-font-size, 10.5pt);
   color: var(--thesis-ink);
 }
 
 .markdown-body blockquote {
-  border: none;
-  margin: 0 2em;
+  border-left: var(--fmt-blockquote-border-left, none);
+  margin: var(--fmt-blockquote-margin, 0 2em);
   padding: 0;
   color: var(--thesis-ink);
+}
+
+.markdown-body blockquote p {
+  text-indent: var(--fmt-blockquote-text-indent, 0);
 }
 
 .markdown-body hr {
@@ -156,7 +171,7 @@
 }
 
 .markdown-body pre {
-  font-size: var(--thesis-small-size);
+  font-size: var(--fmt-code-font-size, 10.5pt);
   background: #f7f7f7;
   border: 0.75pt solid #d9d9d9;
   border-radius: 0;
@@ -164,7 +179,7 @@
 
 .markdown-body footnotes,
 .markdown-body .footnotes {
-  font-size: var(--thesis-small-size);
+  font-size: 10.5pt;
 }
 
 /* ============ 文视图纸面（.paper-theme-thesis）============ */
@@ -173,13 +188,16 @@
    在挂类节点之内，同一组选择器两侧命中——几何账目天然一致。 */
 
 .paper-theme-thesis .mu-container {
-  font-family: var(--thesis-serif) !important;
+  font-family: var(--fmt-body-font-family, 'SimSun'), 'Songti SC', 'STSong',
+    'Noto Serif CJK SC', 'Source Han Serif SC', serif, 'Apple Color Emoji', 'Segoe UI Emoji' !important;
+  font-size: var(--fmt-body-font-size, 12pt) !important;
+  line-height: var(--fmt-body-line-height, 1.5) !important;
   color: var(--thesis-ink) !important;
 }
 
 .paper-theme-thesis .mu-container p {
-  margin: 0 0 0 !important;
-  text-indent: 2em !important;
+  margin: var(--fmt-body-margin, 0 0 0) !important;
+  text-indent: var(--fmt-body-text-indent, 2em) !important;
 }
 
 .paper-theme-thesis .mu-container h1,
@@ -188,34 +206,44 @@
 .paper-theme-thesis .mu-container h4,
 .paper-theme-thesis .mu-container h5,
 .paper-theme-thesis .mu-container h6 {
-  font-family: var(--thesis-hei) !important;
-  font-weight: bold !important;
+  font-family: var(--fmt-h1-font-family, 'SimHei'), var(--thesis-hei) !important;
+  font-weight: var(--fmt-h1-font-weight, bold) !important;
   color: var(--thesis-ink) !important;
   border-bottom: none !important;
   padding-bottom: 0 !important;
 }
 
 .paper-theme-thesis .mu-container h1 {
-  font-size: var(--thesis-h1-size) !important;
-  text-align: center !important;
-  margin: 24pt 0 18pt !important;
+  font-size: var(--fmt-h1-font-size, 16pt) !important;
+  text-align: var(--fmt-h1-text-align, center) !important;
+  text-indent: var(--fmt-h1-text-indent, 0) !important;
+  margin: var(--fmt-h1-margin, 24pt 0 18pt) !important;
 }
 
 .paper-theme-thesis .mu-container h2 {
-  font-size: var(--thesis-h2-size) !important;
-  margin: 18pt 0 12pt !important;
+  font-family: var(--fmt-h2-font-family, 'SimHei'), var(--thesis-hei) !important;
+  font-size: var(--fmt-h2-font-size, 14pt) !important;
+  font-weight: var(--fmt-h2-font-weight, bold) !important;
+  text-indent: var(--fmt-h2-text-indent, 0) !important;
+  margin: var(--fmt-h2-margin, 18pt 0 12pt) !important;
 }
 
 .paper-theme-thesis .mu-container h3 {
-  font-size: var(--thesis-h3-size) !important;
-  margin: 12pt 0 6pt !important;
+  font-family: var(--fmt-h3-font-family, 'SimHei'), var(--thesis-hei) !important;
+  font-size: var(--fmt-h3-font-size, 12pt) !important;
+  font-weight: var(--fmt-h3-font-weight, bold) !important;
+  text-indent: var(--fmt-h3-text-indent, 0) !important;
+  margin: var(--fmt-h3-margin, 12pt 0 6pt) !important;
 }
 
 .paper-theme-thesis .mu-container h4,
 .paper-theme-thesis .mu-container h5,
 .paper-theme-thesis .mu-container h6 {
-  font-size: var(--thesis-body-size) !important;
-  margin: 12pt 0 6pt !important;
+  font-family: var(--fmt-h4-font-family, 'SimHei'), var(--thesis-hei) !important;
+  font-size: var(--fmt-h4-font-size, 12pt) !important;
+  font-weight: var(--fmt-h4-font-weight, bold) !important;
+  text-indent: var(--fmt-h4-text-indent, 0) !important;
+  margin: var(--fmt-h4-margin, 12pt 0 6pt) !important;
 }
 
 .paper-theme-thesis .mu-container ul,
@@ -230,7 +258,7 @@
 }
 
 .paper-theme-thesis .mu-container .mu-table {
-  font-size: var(--thesis-small-size) !important;
+  font-size: var(--fmt-table-font-size, 10.5pt) !important;
 }
 
 .paper-theme-thesis .mu-container .mu-table table,
@@ -243,10 +271,10 @@
 .paper-theme-thesis .mu-container td,
 .paper-theme-thesis .mu-container th {
   border: none !important;
-  border-top: 0.75pt solid var(--thesis-rule) !important;
-  border-bottom: 0.75pt solid var(--thesis-rule) !important;
+  border-top: var(--fmt-table-border-bottom, 0.75pt solid #000) !important;
+  border-bottom: var(--fmt-table-border-bottom, 0.75pt solid #000) !important;
   padding: 2pt 6pt !important;
-  text-align: center !important;
+  text-align: var(--fmt-table-text-align, center) !important;
   background: none !important;
 }
 
@@ -258,13 +286,13 @@
 
 .paper-theme-thesis .mu-container .mu-table thead tr,
 .paper-theme-thesis .mu-container thead tr {
-  border-top: 1.5pt solid var(--thesis-rule) !important;
-  border-bottom: 0.75pt solid var(--thesis-rule) !important;
+  border-top: var(--fmt-table-border-top, 1.5pt solid #000) !important;
+  border-bottom: var(--fmt-table-border-bottom, 0.75pt solid #000) !important;
 }
 
 .paper-theme-thesis .mu-container .mu-table tbody tr:last-child,
 .paper-theme-thesis .mu-container tbody tr:last-child {
-  border-bottom: 1.5pt solid var(--thesis-rule) !important;
+  border-bottom: var(--fmt-table-border-top, 1.5pt solid #000) !important;
 }
 
 .paper-theme-thesis .mu-container figure:not(.mu-table) {
@@ -272,16 +300,21 @@
 }
 
 .paper-theme-thesis .mu-container figure > figcaption {
-  text-align: center !important;
-  font-size: var(--thesis-small-size) !important;
+  text-align: var(--fmt-caption-text-align, center) !important;
+  text-indent: var(--fmt-caption-text-indent, 0) !important;
+  font-size: var(--fmt-caption-font-size, 10.5pt) !important;
   color: var(--thesis-ink) !important;
 }
 
 .paper-theme-thesis .mu-container blockquote {
-  border: none !important;
-  margin: 0 2em !important;
+  border-left: var(--fmt-blockquote-border-left, none) !important;
+  margin: var(--fmt-blockquote-margin, 0 2em) !important;
   padding: 0 !important;
   color: var(--thesis-ink) !important;
+}
+
+.paper-theme-thesis .mu-container blockquote p {
+  text-indent: var(--fmt-blockquote-text-indent, 0) !important;
 }
 
 .paper-theme-thesis .mu-container hr {
@@ -290,7 +323,7 @@
 }
 
 .paper-theme-thesis .mu-container pre {
-  font-size: var(--thesis-small-size) !important;
+  font-size: var(--fmt-code-font-size, 10.5pt) !important;
   background: #f7f7f7 !important;
   border: 0.75pt solid #d9d9d9 !important;
   border-radius: 0 !important;

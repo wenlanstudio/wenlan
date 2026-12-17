@@ -224,7 +224,7 @@ const isBatchFile = (
 ): boolean => platform === 'win32' && /\.(bat|cmd)$/i.test(command.trim())
 
 const resolve = async(): Promise<string | null> => {
-  const override = process.env.MARKTEXT_PANDOC
+  const override = process.env.WENLAN_PANDOC
   // Naming a batch file is as unusable as naming one that is not there.
   if (override && isBatchFile(override)) return null
   return resolveCommand(pandocCommand, {
@@ -325,6 +325,12 @@ export interface PandocToFileOptions {
   /** Reader used to parse `input`; see `getPandocReader`. */
   reader?: string
   metadata?: Record<string, string>
+  /**
+   * Extra raw arguments appended before `-o`, for docx filters and switches that
+   * carry no value (`--filter`, `--number-sections`, `-M chapters`, `--reference-doc`).
+   * Each string is passed verbatim to spawn — no shell, no splitting by us.
+   */
+  extraArgs?: string[]
 }
 
 export interface PandocToFileResult {
@@ -346,13 +352,15 @@ pandoc.toFile = async(
       reader = getPandocReader({ superSubScript: false }),
       metadata = {},
       resourcePath,
-      mirrorMedia
+      mirrorMedia,
+      extraArgs = []
     } = options
     const option = ['-f', reader, '-t', to, '-s']
     // pandoc splits `--metadata` on the first colon only, so "Q3: plan" survives.
     for (const [key, value] of Object.entries(metadata)) {
       if (value) option.push(`--metadata=${key}:${value}`)
     }
+    option.push(...extraArgs)
     if (mirrorMedia) {
       // `--extract-media=.` copies every image pandoc can read — an absolute link
       // included — to the output's folder and rewrites the link to match.

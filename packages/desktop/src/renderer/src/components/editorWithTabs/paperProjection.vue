@@ -54,6 +54,7 @@ import {
 // 面 + 投影面），.markdown-body 组在应用 DOM 里无宿主（惰性）。挂类必须
 // 发生在量测前（fragment 开头），主题的排版值才进分页账目。
 import '@/assets/themes/export/thesis.theme.css'
+import { applyFormatVars } from '@/util/formatSpec'
 
 const props = defineProps<{
   markdown: string
@@ -304,6 +305,9 @@ const fragment = (): void => {
   const thesis = parsePaperTheme(props.markdown ?? '') === 'thesis'
   root.classList.toggle('paper-theme-thesis', thesis)
   deckEl.classList.toggle('paper-theme-thesis', thesis)
+  // format 覆盖项：量测面与投影面同拍写 --fmt-* 变量（与挂类同序，先于量测）。
+  applyFormatVars(root, props.markdown ?? '')
+  applyFormatVars(deckEl, props.markdown ?? '')
 
   const m = measurePaperBlocksV2(container, geometry)
   // 量测竞态由 rebuild 的世代号守卫负责（过期 fragment 不跑）；这里**不因

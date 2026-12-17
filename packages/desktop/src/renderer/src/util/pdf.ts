@@ -10,6 +10,7 @@ import academicTheme from '@/assets/themes/export/academic.theme.css?inline'
 import liberTheme from '@/assets/themes/export/liber.theme.css?inline'
 import thesisTheme from '@/assets/themes/export/thesis.theme.css?inline'
 import { deepClone } from '../util'
+import { formatToCssVars, type FormatSpec } from './formatSpec'
 import { sanitize, EXPORT_DOMPURIFY_CONFIG } from '../util/dompurify'
 
 export interface PdfCssOptions {
@@ -25,6 +26,8 @@ export interface PdfCssOptions {
   showFrontMatter?: boolean
   theme?: string
   headerFooterFontSize?: number
+  /** frontmatter `format` 的最终 spec：与页视图同源，覆盖项经 --fmt-* 变量落地。 */
+  formatSpec?: FormatSpec
   [key: string]: unknown
 }
 
@@ -41,7 +44,8 @@ export const getCssForOptions = async(options: PdfCssOptions): Promise<string> =
     autoNumberingHeadings,
     showFrontMatter,
     theme,
-    headerFooterFontSize
+    headerFooterFontSize,
+    formatSpec
   } = options
   const isPrintable = type !== 'styledHtml'
 
@@ -96,6 +100,12 @@ export const getCssForOptions = async(options: PdfCssOptions): Promise<string> =
         }
       }
     }
+  }
+
+  // format 覆盖项：紧跟在主题 CSS 之后、导出设置字号覆写之前。主题 CSS 的全部
+  // 排版值都是 var(--fmt-*)，此处给出最终 spec 的变量表——页视图/PDF 同源。
+  if (formatSpec) {
+    output += formatToCssVars(formatSpec, '.markdown-body')
   }
 
   // Font options. Emitted AFTER the theme CSS so the "Overwrite theme font"

@@ -220,4 +220,11 @@ export interface PandocExportPayload {
   texMathGfm: boolean
   texMathSingleBackslash: boolean
   texMathDoubleBackslash: boolean
+        /**
+         * docx 专用：frontmatter 的 FormatSpec JSON（renderer 侧 parseFormatSpec +
+         * formatToJson 产出）。main 据此生成 reference.docx；未声明 format 时
+         * 省略（走 pandoc 默认模板，原始样式）。其它 pandoc 目标无此字段。
+         * crossref 由 main 侧探测（Node 进程），不占 payload。
+         */
+  formatSpec?: string
 }

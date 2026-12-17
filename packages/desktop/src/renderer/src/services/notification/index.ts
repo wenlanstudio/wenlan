@@ -49,6 +49,8 @@ export interface NotifyOptions {
   message?: string
   type?: NotificationType
   showConfirm?: boolean
+  /** 点通知本体是否关闭；false 时只能点 ×（常驻错误提示用）。默认 true。 */
+  dismissOnClick?: boolean
   /** 自定义操作按钮（如「打开文件位置」）；按钮点击不冒泡到通知的关闭逻辑。 */
   actions?: NotifyAction[]
 }
@@ -78,7 +80,8 @@ const notification: NotificationService = {
     message = '',
     type = 'primary', // primary, error, warning or info
     showConfirm = false,
-    actions = []
+    actions = [],
+    dismissOnClick = true
   }: NotifyOptions): Promise<void> {
     let rs: (() => void) | undefined
     let rj: (() => void) | undefined
@@ -210,7 +213,7 @@ const notification: NotificationService = {
       setTimeout(() => {
         noticeContainer.removeEventListener('mousemove', mousemoveHandler)
         noticeContainer.removeEventListener('mouseleave', mouseleaveHandler)
-        target.removeEventListener('click', clickHandler)
+        if (dismissOnClick) target.removeEventListener('click', clickHandler)
         close.removeEventListener('click', closeHandler)
         actionCleanups.forEach((cleanup) => cleanup())
         noticeContainer.remove()
@@ -225,7 +228,7 @@ const notification: NotificationService = {
 
     noticeContainer.addEventListener('mousemove', mousemoveHandler)
     noticeContainer.addEventListener('mouseleave', mouseleaveHandler)
-    target.addEventListener('click', clickHandler)
+    if (dismissOnClick) target.addEventListener('click', clickHandler)
     close.addEventListener('click', closeHandler)
 
     setTimeout(() => {

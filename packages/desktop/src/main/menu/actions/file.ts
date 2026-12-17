@@ -1,4 +1,8 @@
 import { rename as fsRename } from 'fs-extra'
+import { execFile } from 'child_process'
+import { promisify } from 'util'
+import fs from 'fs'
+import os from 'os'
 import path from 'path'
 import {
   BrowserWindow,
@@ -26,12 +30,130 @@ import pandoc, {
   getPandocReader,
   getReaderExtensions,
   listLinkedMedia,
+  resolvePandocCommand,
   shouldMirrorMedia
 } from '../../utils/pandoc'
 import { t, getCurrentLanguage } from '../../i18n'
+import {
+  checkCrossref,
+  crossrefInstallGuide,
+  docxReaderFrom,
+  parsePandocVersion
+} from '../../utils/crossref'
 import type { PandocExportPayload, TabOptions, UnsavedFile } from '@shared/types/files'
 
+const execFileAsync = promisify(execFile)
+
 type Win = BrowserWindow | null | undefined
+
+/**
+ * docx 导出的资源目录。`static/` 受版本控制且由 electron-builder extraResources
+ * 拷到 <resources>/static/；不能放 `resources/docx`——那个目录被 .gitignore 整体
+ * 排除，是 md2slides 构建产物的位置，源文件放进去既进不了 git 也会被清掉。
+ * base reference.docx 从 pandoc --print-default-data-file 现场生成（不内置，
+ * 避免分发 GPL 资产）。
+ */
+const DOCX_RESOURCE_DIR = path.join(
+  app.isPackaged ? process.resourcesPath : app.getAppPath(),
+  'static',
+  'docx'
+)
+
+interface DocxPipeline {
+  referencePath: string
+  extraArgs: string[]
+  cleanup: () => void
+}
+
+/**
+ * 组装 docx 专用 pandoc 参数：FormatSpec → reference.docx + crossref 校验。
+ * 缺 python / crossref / pandoc 时用明确报错挡住，不静默降级成裸 docx。
+ * 只在文档声明了 `format` 时调用（未声明走 pandoc 默认模板 = 原始样式）。
+ */
+const prepareDocxPipeline = async(formatSpec: string): Promise<DocxPipeline> => {
+  const pandocCommand = (await resolvePandocCommand()).command
+  if (!pandocCommand) throw new Error('docx 导出需要 pandoc，请先在设置页安装/指定 pandoc')
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wenlan-docx-'))
+  const cleanup = (): void => {
+    try {
+      fs.rmSync(tmpDir, { recursive: true, force: true })
+    } catch {
+      // best effort
+    }
+  }
+  const fail = (message: string): never => {
+    cleanup()
+    throw new Error(message)
+  }
+
+  const buildScript = path.join(DOCX_RESOURCE_DIR, 'build_reference.py')
+  const cslPath = path.join(DOCX_RESOURCE_DIR, 'gb7714-2015-numeric.csl')
+  const crossrefYaml = path.join(DOCX_RESOURCE_DIR, 'crossref-zh.yaml')
+  const tocFilter = path.join(DOCX_RESOURCE_DIR, 'strip-toc-placeholder.lua')
+  if (
+    !fs.existsSync(buildScript) ||
+    !fs.existsSync(cslPath) ||
+    !fs.existsSync(crossrefYaml) ||
+    !fs.existsSync(tocFilter)
+  ) {
+    fail('docx 导出资源缺失（build_reference.py / CSL / crossref 配置 / TOC filter）')
+  }
+
+  // 1. pandoc 版本 → 生成默认 reference.docx → 用 FormatSpec 改样式
+  const { stdout: pandocVersionOut } = await execFileAsync(pandocCommand, ['--version'])
+  const pandocVersion = parsePandocVersion(pandocVersionOut)
+  const basePath = path.join(tmpDir, 'reference.docx')
+  await execFileAsync(pandocCommand, ['-o', basePath, '--print-default-data-file', 'reference.docx'])
+
+  const spec = formatSpec
+  const specPath = path.join(tmpDir, 'format.json')
+  fs.writeFileSync(specPath, spec, 'utf-8')
+  const referencePath = path.join(tmpDir, 'reference-built.docx')
+  // Windows 的 Microsoft Store stub `python.exe` 只会弹商店，不会真跑；按
+  // matplotlib 探测链的同款顺序试候选，第一个能 import docx 的才用它。
+  const pyArgs = [buildScript, '--format', specPath, '--base', basePath, '--out', referencePath]
+  const candidates: Array<{ command: string; args: string[] }> = process.platform === 'win32'
+    ? [{ command: 'py', args: ['-3'] }, { command: 'python3', args: [] }, { command: 'python', args: [] }]
+    : [{ command: 'python3', args: [] }, { command: 'python', args: [] }]
+  let built = false
+  let lastError = ''
+  for (const candidate of candidates) {
+    try {
+      await execFileAsync(candidate.command, [...candidate.args, ...pyArgs], { timeout: 30000 })
+      built = true
+      break
+    } catch (error) {
+      lastError = error instanceof Error ? error.message : String(error)
+    }
+  }
+  if (!built) {
+    fail(`docx 排版需要 Python 3 与 python-docx（pip install python-docx）：${lastError}`)
+  }
+
+  // 2. crossref 探测 + 版本校验。与 pandoc 的 WENLAN_PANDOC 同构：用户可以用
+  // 环境变量指向自装的 crossref，不内置二进制（GPL 合规）。
+  const crossref = await checkCrossref(
+    pandocVersion,
+    process.env.WENLAN_PANDOC_CROSSREF,
+    pandocCommand
+  )
+  if (!crossref.command || !crossref.matched) {
+    fail(crossrefInstallGuide(pandocVersion, crossref.info))
+  }
+
+  const extraArgs = [
+    '--number-sections',
+    '-M', 'chapters',
+    '--filter', crossref.command!,
+    '-M', `crossrefYaml=${crossrefYaml}`,
+    '--lua-filter', tocFilter,
+    '--toc',
+    '--citeproc',
+    '--csl', cslPath,
+    '--reference-doc', referencePath
+  ]
+  return { referencePath, extraArgs, cleanup }
+}
 
 interface PageOptions {
   pageSize?: string
@@ -225,17 +347,34 @@ const handlePandocExport = async(e: IpcMainEvent, payload: PandocExportPayload):
     const linksMedia = formatLinksMedia(format.target)
     const media = linksMedia ? await listLinkedMedia(markdown, reader) : []
 
-    const { warnings } = await pandoc.toFile(format.target, filePath, markdown, {
-      cwd: sourceDir,
-      resourcePath: sourceDir,
-      mirrorMedia: linksMedia && shouldMirrorMedia(media, sourceDir, filePath),
-      reader,
-      // Only EPUB takes a title, for its title page; `lang` is the app's, not the spawn locale.
-      metadata: {
-        ...(format.target === 'epub3' ? { title: title || stem } : {}),
-        lang: getPandocLanguage(getCurrentLanguage())
-      }
-    })
+    // docx 且声明了 format：FormatSpec → reference.docx + crossref 全套参数。
+    // 未声明 format 的普通文档不套论文排版——docx 走 pandoc 默认模板（原始样式，
+    // 也不要求装 python-docx / crossref）。其它格式零改动。
+    const docx =
+      format.target === 'docx' && payload.formatSpec
+        ? await prepareDocxPipeline(payload.formatSpec)
+        : null
+    // crossref 的 `{#fig:id}` 只有 markdown reader 解析成带 id 的 Figure；gfm reader
+    // 把它当字面文本。只改 docx 的 reader，保留用户的扩展开关。
+    const effectiveReader = docx ? docxReaderFrom(reader) : reader
+    let warnings = ''
+    try {
+      const result = await pandoc.toFile(format.target, filePath, markdown, {
+        cwd: sourceDir,
+        resourcePath: sourceDir,
+        mirrorMedia: linksMedia && shouldMirrorMedia(media, sourceDir, filePath),
+        reader: effectiveReader,
+        // Only EPUB takes a title, for its title page; `lang` is the app's, not the spawn locale.
+        metadata: {
+          ...(format.target === 'epub3' ? { title: title || stem } : {}),
+          lang: getPandocLanguage(getCurrentLanguage())
+        },
+        extraArgs: docx?.extraArgs
+      })
+      warnings = result.warnings
+    } finally {
+      docx?.cleanup()
+    }
 
     // Exit code 0 is not a clean conversion: an image pandoc could not fetch becomes its
     // alt text with a warning. The summary is the guard — a lone newline is truthy but
@@ -262,7 +401,11 @@ const handlePandocExport = async(e: IpcMainEvent, payload: PandocExportPayload):
     win.webContents.send('mt::show-notification', {
       title: t('editor.export.failed', { type: format.label }),
       type: 'error',
-      message: summarizePandocWarnings(ERROR_MSG) || escapeNotificationText(ERROR_MSG)
+      message: summarizePandocWarnings(ERROR_MSG) || escapeNotificationText(ERROR_MSG),
+      // 常驻：导出失败信息（如缺 pandoc-crossref / 版本不匹配）要留够时间照做，
+      // 与映导出 PPTX 的通知同交互——用户主动关闭；且只能点 × 关，避免点正文误消。
+      time: 0,
+      dismissOnClick: false
     })
   }
 }

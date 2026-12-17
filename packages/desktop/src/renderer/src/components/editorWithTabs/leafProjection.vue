@@ -36,6 +36,7 @@ import { usePreferencesStore } from '@/store/preferences'
 import { buildMuyaViewOptions } from '@/util/muyaViewOptions'
 import { getMuyaLocale } from '@/util/muyaLocale'
 import { parsePaperTheme } from '@/util/paperPagination'
+import { applyFormatVars } from '@/util/formatSpec'
 import {
   POSITION_SYNC_ENABLED,
   blockIndexToLine,
@@ -96,6 +97,7 @@ const applyMarkdown = (): void => {
     'paper-theme-thesis',
     parsePaperTheme(props.markdown ?? '') === 'thesis'
   )
+  applyFormatVars(muya.value?.domNode as HTMLElement | null, props.markdown ?? '')
 }
 
 // —— 锚服务接线（§6.0/§6.3）——

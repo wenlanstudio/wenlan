@@ -1,4 +1,5 @@
 import { cutLinesFitting, countFittingPrefix, type LineCut } from '@/vendor/md2slides/layout-core'
+import { FORMAT_PRESETS } from './formatSpec'
 
 /**
  * 纸面叶（paper）分页测量 —— 视图模型 §5 / M2。
@@ -63,15 +64,33 @@ export const parsePaperGeometry = (markdown: string): PaperGeometry => {
 }
 
 /**
- * frontmatter `paperTheme: <名>` → 声明的纸面主题名（如 `thesis`）；未声明
- * = null。纸面主题只动排版层（字体/字号/标题/表格），不动纸面几何——
- * 屏显与打印两侧吃同一份主题 CSS（assets/themes/export/thesis.theme.css）
- *，「屏显页数 = printToPDF 页数」的等价性不因主题而破。
+ * frontmatter `format: <名>` → 声明的纸面主题名；**未声明 = null（原始样式）**。
+ * 与 docx 侧 parseFormatSpec 严格对齐：同一份普通文档，没写 format 就都不套
+ * 论文排版（页视图不挂主题类、docx 用 pandoc 默认模板）。
+ * 写了 `format:` 块但没写 preset → 按 thesis（与 parseFormatSpec 一致）；
+ * 未知预设也回退 thesis。`paperTheme` 是旧键，仍认它（存量文档不改就失效太伤）；
+ * 两者同现时 format 优先——与出现顺序无关，新键的优先级固定高于旧键。
+ * 纸面主题只动排版层（字体/字号/标题/表格），不动纸面几何——屏显与打印两侧
+ * 吃同一份主题 CSS，「屏显页数 = printToPDF 页数」的等价性不因主题而破。
  */
 export const parsePaperTheme = (markdown: string): string | null => {
   const fm = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(markdown ?? '')
-  const theme = fm ? /^paperTheme:\s*['"]?([A-Za-z0-9_-]+)['"]?\s*$/m.exec(fm[1]) : null
-  return theme?.[1]?.toLowerCase() ?? null
+  if (!fm) return null
+  const block = fm[1]
+  // format 两种形态都先于 paperTheme 找，位置不参与优先级。
+  if (/^format\s*:/m.test(block)) {
+    const name =
+      /^format:\s*['"]?([A-Za-z0-9_-]+)['"]?\s*$/m.exec(block)?.[1] ??
+      /^format:\s*\r?\n(?:\s+.*\r?\n)*?\s+preset:\s*['"]?([A-Za-z0-9_-]+)['"]?\s*$/m.exec(block)?.[1] ??
+      'thesis'
+    const lower = name.toLowerCase()
+    // 与 parseFormatSpec 一致：未知预设回退 thesis，不让两侧各自解释。
+    return lower in FORMAT_PRESETS ? lower : 'thesis'
+  }
+  const legacy = /^paperTheme:\s*['"]?([A-Za-z0-9_-]+)['"]?\s*$/m.exec(block)?.[1]
+  if (!legacy) return null
+  const lower = legacy.toLowerCase()
+  return lower in FORMAT_PRESETS ? lower : 'thesis'
 }
 
 export interface PaperBlockBox {

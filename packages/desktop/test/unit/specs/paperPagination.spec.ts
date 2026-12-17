@@ -591,12 +591,31 @@ describe('paper geometry from frontmatter (view-model §5 / M3)', () => {
   }, 30_000)
 })
 
-describe('paper theme from frontmatter (paperTheme)', () => {
-  it('reports the declared theme, null when silent or malformed', () => {
+describe('paper theme from frontmatter (format / paperTheme)', () => {
+  it('无声明 → null：不套论文主题，保持原始样式', () => {
     expect(parsePaperTheme('')).toBeNull()
     expect(parsePaperTheme('---\ntitle: x\n---\nbody')).toBeNull()
     expect(parsePaperTheme('---\ntheme: lecture\n---\nbody')).toBeNull()
+  })
+
+  it('paperTheme 旧键仍认（存量文档）', () => {
     expect(parsePaperTheme('---\npaperTheme: thesis\n---\nbody')).toBe('thesis')
     expect(parsePaperTheme('---\npaperTheme: "Thesis"\n---\nbody')).toBe('thesis')
+  })
+
+  it('format 简写与 format.preset 与 paperTheme 等价（新文档只写 format）', () => {
+    expect(parsePaperTheme('---\nformat: thesis\n---\nbody')).toBe('thesis')
+    expect(parsePaperTheme('---\nformat: "Thesis"\n---\nbody')).toBe('thesis')
+    expect(parsePaperTheme('---\nformat:\n  preset: thesis\n  body:\n    font-size: 12pt\n---\nbody')).toBe('thesis')
+    expect(parsePaperTheme('---\nformat:\n  body:\n    font-size: 12pt\n---\nbody')).toBe('thesis')
+  })
+
+  it('format 优先于 paperTheme（固定优先级，不看出现顺序）', () => {
+    expect(parsePaperTheme('---\nformat: thesis\npaperTheme: academic\n---\nbody')).toBe('thesis')
+    expect(parsePaperTheme('---\npaperTheme: academic\nformat: thesis\n---\nbody')).toBe('thesis')
+  })
+
+  it('未知预设回退 thesis，与 parseFormatSpec 一致', () => {
+    expect(parsePaperTheme('---\nformat: nonexistent\n---\nbody')).toBe('thesis')
   })
 })

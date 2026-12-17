@@ -160,6 +160,7 @@ import { guessClipboardFilePath } from '@/util/clipboard'
 import { dataURLToFile } from '@/util/dataURLToFile'
 import { getCssForOptions, getHtmlToc, type PdfCssOptions, type HtmlTocOptions } from '@/util/pdf'
 import { parsePaperTheme } from '@/util/paperPagination'
+import { applyFormatVars, parseFormatSpec } from '@/util/formatSpec'
 import {
   getTocHeadingScrollTop,
   resolveTocHeadingElement,
@@ -583,6 +584,8 @@ const applyPaperTheme = (): void => {
     'paper-theme-thesis',
     parsePaperTheme(props.markdown ?? '') === 'thesis'
   )
+  // format 覆盖项（font-size 等）走 --fmt-* 变量内联挂容器，主题 CSS 用 var() 消费。
+  applyFormatVars(container, props.markdown ?? '')
 }
 
 watch(
@@ -1705,9 +1708,13 @@ const handleExport = async (options: unknown) => {
   const muya = editor.value
   if (!muya) return
 
-  const extraCss = await getCssForOptions(opts as unknown as PdfCssOptions)
-  const htmlToc = getHtmlToc(muya.getTOC(), opts as unknown as HtmlTocOptions)
   const markdown = muya.getMarkdown()
+  const formatSpec = parseFormatSpec(markdown)
+  const extraCss = await getCssForOptions({
+    ...(opts as unknown as PdfCssOptions),
+    ...(formatSpec ? { formatSpec } : {})
+  })
+  const htmlToc = getHtmlToc(muya.getTOC(), opts as unknown as HtmlTocOptions)
   const header = (opts.header ?? null) as HeaderFooterPart | null
   const footer = (opts.footer ?? null) as HeaderFooterPart | null
 
