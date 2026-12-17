@@ -19,6 +19,7 @@
   "projectsRoot": "",
   "lastOpenedFolder": "",
   "aiAutoSpec": false,
+  "aiConciseReplies": true,
   "devMode": false,
   "treePathExcludePatterns": [
     "**/node_modules/**",

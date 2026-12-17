@@ -146,6 +146,7 @@ export interface PreferencesState {
   /** Selection bubble / command palette 的默认 agent；不可用时回退第一个可用项。 */
   defaultAgentId: string
   aiAutoSpec: boolean
+  aiConciseReplies: boolean
   /** 站内问答 provider（非秘密字段）；key 由 main 存 keytar。 */
   aiProvider: AiProviderConfig
 }
@@ -191,6 +192,7 @@ export const usePreferencesStore = defineStore('preferences', {
     externalAgents: DEFAULT_AGENTS.map(a => ({ ...a, args: [...a.args] })),
     defaultAgentId: 'zcode',
     aiAutoSpec: false,
+    aiConciseReplies: true,
     aiProvider: { ...DEFAULT_AI_PROVIDER },
     restoreLayoutState: true,
     defaultDirectoryToOpen: '',

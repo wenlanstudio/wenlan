@@ -552,6 +552,11 @@
     "type": "boolean",
     "default": false
   },
+  "aiConciseReplies": {
+    "description": "General--Keep in-app AI answers concise: core points only, in plain easy-to-understand language.--internal",
+    "type": "boolean",
+    "default": true
+  },
   "aiProvider": {
     "description": "General--In-app AI chat provider (non-secret fields only; API key is stored in the OS keychain).--internal",
     "type": "object",

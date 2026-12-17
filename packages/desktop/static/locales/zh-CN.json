@@ -1614,7 +1614,9 @@
     },
     "resetDefault": "恢复默认",
     "autoSpec": "自动生成 AI 规范",
-    "autoSpecHint": "首次 AI 对话时自动创建 AGENTS.md / CLAUDE.md，不再逐次确认。"
+    "autoSpecHint": "首次 AI 对话时自动创建 AGENTS.md / CLAUDE.md，不再逐次确认。",
+    "conciseReplies": "精简回答",
+    "conciseRepliesHint": "每次回复只给核心要点，用通俗易懂的话简短作答，不写长篇大论。"
   },
   "project": {
     "courseBadge": "课程工程",

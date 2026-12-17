@@ -40,6 +40,11 @@ const build = async(payload: AiAskPayload) => {
   return buildAskMessages(payload, SPEC)
 }
 
+const buildWithConcise = async(payload: AiAskPayload, concise: boolean) => {
+  const { buildAskMessages } = await import('../../../src/main/ipc/ai')
+  return buildAskMessages(payload, SPEC, concise)
+}
+
 describe('chat ask stance contract', () => {
   it('reader intents (explain/ask/translate) never attach the spec', async() => {
     for (const intent of ['explain', 'ask'] as const) {
@@ -74,6 +79,25 @@ describe('chat ask stance contract', () => {
     const messages = await build({ intent: 'explain', selection: 'Follower / Leader', text: '' })
     expect(messages[0].content).toContain('先给结论，再分步说明')
     expect(messages[0].content).toContain('先按内容解释')
+  })
+
+  it('concise answer instruction applies to reader chat intents when enabled', async() => {
+    const explain = await buildWithConcise({ intent: 'explain', selection: 'Follower', text: '' }, true)
+    const ask = await buildWithConcise({ intent: 'ask', selection: 'Follower', text: '' }, true)
+    const custom = await buildWithConcise({ intent: 'custom', selection: '', text: '解释一下三次握手' }, true)
+    const translate = await buildWithConcise({ intent: 'translate', selection: 'hello', text: '' }, true)
+    expect(explain[0].content).toContain('每次回复只给核心要点')
+    expect(ask[0].content).toContain('每次回复只给核心要点')
+    expect(custom[0].content).toContain('每次回复只给核心要点')
+    // 翻译有固定输出契约，不吃精简回答指令
+    expect(translate[0].content).not.toContain('每次回复只给核心要点')
+  })
+
+  it('concise answer instruction can be disabled globally', async() => {
+    const explain = await buildWithConcise({ intent: 'explain', selection: 'Follower', text: '' }, false)
+    const custom = await buildWithConcise({ intent: 'custom', selection: '', text: '解释一下三次握手' }, false)
+    expect(explain[0].content).not.toContain('每次回复只给核心要点')
+    expect(custom[0].content).not.toContain('每次回复只给核心要点')
   })
 
   it('rewrite keeps the author stance: spec attached + markdown source fence', async() => {

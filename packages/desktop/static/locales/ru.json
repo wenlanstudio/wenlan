@@ -1614,7 +1614,9 @@
     },
     "resetDefault": "Сбросить настройки по умолчанию",
     "autoSpec": "Auto-create AI spec",
-    "autoSpecHint": "On the first AI conversation, create AGENTS.md / CLAUDE.md without asking again."
+    "autoSpecHint": "On the first AI conversation, create AGENTS.md / CLAUDE.md without asking again.",
+    "conciseReplies": "Concise answers",
+    "conciseRepliesHint": "Core points only, in plain easy-to-understand language; no long essays."
   },
   "project": {
     "courseBadge": "Course Project",

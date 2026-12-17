@@ -19,6 +19,12 @@
           :bool="Boolean(preferences.aiProvider.enabled)"
           :on-change="onChatEnabledChange"
         />
+        <bool
+          :description="t('aiPref.conciseReplies')"
+          :notes="t('aiPref.conciseRepliesHint')"
+          :bool="preferences.aiConciseReplies !== false"
+          :on-change="onConciseRepliesChange"
+        />
         <!-- 供给模式（P1）：文枢供给 = 登录即用、服务器送额度；自带 key = 本机直连 -->
         <!-- data-pref-anchor：右栏 wenshu 芯片直达本行（切换供给方式的第一落点）。 -->
         <cur-select
@@ -393,6 +399,10 @@ const onDefaultChange = (value: string | number | boolean): void => {
 
 const onAutoSpecChange = (value: boolean): void => {
   preferences.SET_SINGLE_PREFERENCE({ type: 'aiAutoSpec', value })
+}
+
+const onConciseRepliesChange = (value: boolean): void => {
+  preferences.SET_SINGLE_PREFERENCE({ type: 'aiConciseReplies', value: Boolean(value) })
 }
 
 const onLabelChange = (agent: ExternalAgent, value: string): void => {

@@ -130,6 +130,18 @@ const readAgents = (): ExternalAgent[] => {
   return DEFAULT_AGENTS.map(a => ({ ...a }))
 }
 
+const readConciseReplies = (): boolean => {
+  try {
+    const prefsPath = path.join(app.getPath('userData'), 'preferences.json')
+    if (!fs.existsSync(prefsPath)) return true
+    const all = JSON.parse(fs.readFileSync(prefsPath, 'utf8')) as Record<string, unknown>
+    return typeof all.aiConciseReplies === 'boolean' ? all.aiConciseReplies : true
+  } catch (err) {
+    log.debug('ai.readConciseReplies failed, using defaults:', err)
+    return true
+  }
+}
+
 const fileExists = (p: string): boolean => {
   try {
     return fs.statSync(p).isFile()
@@ -279,16 +291,25 @@ const registryCandidates = (known: { dir: string; exe: string }, id: string): st
       '}'
     )
   }
+  let out = ''
   try {
-    return execFileSync(
+    out = execFileSync(
       'powershell.exe',
       ['-NoProfile', '-NonInteractive', '-Command', lines.join('\n')],
       { stdio: 'pipe', timeout: 5000, windowsHide: true }
-    ).toString().split(/\r?\n/).map(s => s.trim()).filter(Boolean)
+    ).toString()
   } catch (err) {
-    log.debug('ai.detect: registry probe failed', err)
-    return []
+    // PowerShell 5.1 在部分注册表键不存在时会以退出码 1 结束，但 stdout 里
+    // 仍可能包含已找到的安装目录或协议命令；直接丢弃会导致 ZCode 等桌面
+    // Agent 探测失败。
+    const stdout = (err as { stdout?: Buffer | string } | null)?.stdout
+    out = stdout == null ? '' : String(stdout)
+    if (!out.trim()) {
+      log.debug('ai.detect: registry probe failed', err)
+      return []
+    }
   }
+  return out.split(/\r?\n/).map(line => line.trim()).filter(Boolean)
 }
 
 const detectOne = (agent: ExternalAgent): ExternalAgentDetection => {
@@ -333,6 +354,10 @@ const INTENT_INSTRUCTIONS: Record<AiTaskIntent, string> = {
   lookup: '把选区中的英文词查成标准词典词条：英文词、音标、词性、中文释义与英文例句；只输出结构化词条，不写作文、不解释语法。',
   custom: ''
 }
+
+/** 全局精简回答开关（偏好 aiConciseReplies，默认开启）：只给核心要点、通俗易懂、不写长篇。 */
+const CHAT_CONCISE_INSTRUCTION =
+  '回答要求：每次回复只给核心要点，用简短、通俗易懂的话直接作答；不要长篇大论、铺垫或重复，能用少量要点说清就不写长段落。'
 
 /**
  * 站内问答意图 → system 指令。立场契约：立场由意图决定，不由模型猜——
@@ -400,9 +425,15 @@ const writeTaskFile = (payload: AiWriteTaskPayload): AiWriteTaskResult => {
   const dir = resolveRootForAi(requestedDir)
   const wenlanDir = path.join(dir, '.wenlan')
   const taskPath = path.join(wenlanDir, 'ai-task.md')
-  const instruction = payload.intent === 'custom'
+  let instruction = payload.intent === 'custom'
     ? (payload.customText || '（用户未填写自定义意图）')
     : INTENT_INSTRUCTIONS[payload.intent]
+  if (
+    readConciseReplies() &&
+    (payload.intent === 'explain' || payload.intent === 'ask' || payload.intent === 'custom')
+  ) {
+    instruction = `${instruction}\n\n${CHAT_CONCISE_INSTRUCTION}`
+  }
   const now = new Date()
   const execContext = payload.execContext
   const frontmatter = [
@@ -651,7 +682,11 @@ const chatCompletionsUrl = (baseURL: string): string => {
  * 选区包裹同样分立场：读者用裸围栏（去掉 ```markdown 的源码暗示），
  * 作者保留 markdown 围栏。
  */
-export const buildAskMessages = (payload: AiAskPayload, spec: string): Array<{ role: 'system' | 'user' | 'assistant'; content: string }> => {
+export const buildAskMessages = (
+  payload: AiAskPayload,
+  spec: string,
+  conciseAnswers: boolean = readConciseReplies()
+): Array<{ role: 'system' | 'user' | 'assistant'; content: string }> => {
   const intent = payload.intent || 'ask'
   const instruction = CHAT_INTENT_INSTRUCTIONS[intent]
   const system = [
@@ -659,6 +694,9 @@ export const buildAskMessages = (payload: AiAskPayload, spec: string): Array<{ r
     '使用简洁的 markdown，必要时给代码块；不要声称能写回文档。',
     instruction
   ]
+  if (conciseAnswers && (intent === 'explain' || intent === 'ask' || intent === 'custom')) {
+    system.push('', CHAT_CONCISE_INSTRUCTION)
+  }
   const needsSpec =
     intent === 'rewrite' ||
     (intent === 'custom' && SYNTAX_HINT_RE.test(String(payload.text || '')))
