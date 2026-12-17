@@ -16,7 +16,7 @@ const HOST_SOURCE = 'wenshu-web'
 
 export type HostOp =
   | 'list' | 'open' | 'create' | 'save' | 'delete' | 'export' | 'auth' | 'logout'
-  | 'create-folder' | 'move' | 'list-tenants'
+  | 'create-folder' | 'move' | 'list-tenants' | 'auth-request' | 'send-sms'
 
 interface Pending {
   resolve: (value: unknown) => void
@@ -37,6 +37,9 @@ const TIMEOUT_MS: Record<HostOp, number> = {
   'list-tenants': 15000,
   'create-folder': 30000,
   move: 30000,
+  // 账户自助（绑换手机号/改密码/读资料）与绑定验证码：常规接口量级
+  'auth-request': 30000,
+  'send-sms': 30000,
 }
 
 const pending = new Map<string, Pending>()

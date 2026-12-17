@@ -558,7 +558,16 @@ const electron = fallback({
       authListeners.add(listener)
       return () => authListeners.delete(listener)
     },
-    request: async () => ({ code: 0, data: undefined }),
+    request: async (req: { url: string, method?: string, data?: unknown }) => {
+      // 账户自助接口（读资料/绑换手机号/改密码）由文枢网页代发——凭证在父页面。
+      // 返回形状与桌面版一致：{ ok, data?, error? }（账户页按 res.ok / res.error 消费）。
+      if (!isEmbedded()) return { ok: false, error: '请在文枢网页使用账户功能' }
+      try {
+        return { ok: true, data: await hostRequest('auth-request', req) }
+      } catch (error) {
+        return { ok: false, error: error instanceof Error ? error.message : String(error) }
+      }
+    },
     // 浏览器版不持有文枢凭证：学校目录由父页面代查（host op），不再返回空数组。
     listTenants: async (): Promise<WebTenantInfo[]> => {
       if (!isEmbedded()) return []
@@ -570,8 +579,23 @@ const electron = fallback({
     },
     login: async () => ({ code: 1 }),
     // 短信登录/注册/找回在网页版由文枢网页承载，文览 iframe 不直接调用。
-    // fallback 代理已补同形空实现，这里显式给出，返回「不可用」而不是 undefined。
-    sendSmsCode: async () => ({ ok: false, error: '请在文枢网页完成登录' }),
+    // 账户页的绑定/换绑验证码（scene 22/23）是例外：经文枢网页代发（auth op 同源）。
+    sendSmsCode: async (args?: { mobile?: string, scene?: number }) => {
+      if (!isEmbedded()) return { ok: false, error: '请在文枢网页完成登录' }
+      try {
+        await hostRequest('send-sms', { mobile: args?.mobile, scene: args?.scene })
+        return { ok: true }
+      } catch (error) {
+        return { ok: false, error: error instanceof Error ? error.message : String(error) }
+      }
+    },
+    // 绑定/换绑成功后账户页刷新资料镜像（桌面版由 main 实现；web 版重拉 auth op）。
+    refreshProfile: async () => {
+      if (!isEmbedded()) return
+      try {
+        setAuthState(await hostRequest<WebAuthState>('auth'))
+      } catch { /* 父页面尚未就绪：保持现态，账号栏会在下次 onStateChanged 更新 */ }
+    },
     // 滑块校验同属登录流程，由文枢网页承载；给明确的不可用结果而非 undefined。
     verifyCaptcha: async () => ({ ok: false, error: '请在文枢网页完成登录' }),
     smsLogin: async () => ({ ok: false, error: '请在文枢网页完成登录' }),

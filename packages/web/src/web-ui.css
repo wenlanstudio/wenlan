@@ -49,3 +49,13 @@
   color: var(--editorColor, #333);
   background: var(--sideBarItemHoverBgColor, rgba(0, 0, 0, 0.05));
 }
+
+/* ── 云文档不支持代码执行（2026-12-17 裁决：服务器扛不住多人跑代码）──
+ * 隐藏围栏 ▶（muya .mu-code-run）与执行面板的运行按钮（.run-btn / .job-run-btn）。
+ * 桌面版不受影响：本文件只在 web 构建加载。transport 层 bridge.ts 本就不实现
+ * 执行通道，这里是把「点了没反应」的死按钮从 UI 上摘掉。 */
+.mu-code-run,
+.run-btn,
+.job-run-btn {
+  display: none !important;
+}
