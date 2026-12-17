@@ -13,6 +13,7 @@ import { execFile } from 'child_process'
 import path from 'path'
 import { promisify } from 'util'
 import { resolveCommand } from './resolveCommand'
+import type { PandocReaderExtensions } from './pandoc'
 
 const execFileAsync = promisify(execFile)
 
@@ -94,16 +95,74 @@ export const readCrossrefVersion = async(command: string): Promise<string> => {
 }
 
 /**
- * docx 导出必须用的 reader：crossref 的 `{#fig:id}` 只有 pandoc 的 `markdown`
- * reader 解析成带 id 的 Figure，gfm reader 把它当字面文本（3.8.3 实测，
- * `gfm+attr_list` 也不行）。保留用户偏好的 +/- 扩展，剥掉 gfm 特有的
- * `tex_math_gfm`（markdown reader 不认这个名字）。
+ * 论文与 crossref 写作依赖的 pandoc-markdown 扩展：`{.unnumbered}`、`{#fig:id}`、
+ * `Table: 题注 {#tbl:id}`、带属性的围栏代码、隐式图（Figure 节点）、文献引用。gfm
+ * 默认一个都不开，`markdown` 默认全开；从 gfm 切到 markdown 时若只换 reader 名，
+ * 这些会被 markdown 自己的默认保留，但 getPandocReader 的反斜杠数学支路会按 gfm
+ * 默认把它们逐个 `-` 掉，所以这里显式钉成开。
  */
-export const docxReaderFrom = (reader: string): string => {
-  if (!/^gfm/.test(reader)) return reader
-  // gfm 列出的是 `+tex_math_gfm`（默认开）/ `-tex_math_gfm`（用户关），两种都要剥；
-  // markdown reader 根本没有这个扩展名，留下任何一个 pandoc 都会拒绝整个 reader。
-  const flags = reader.slice(3).replace(/[+-]?tex_math_gfm/g, '')
+const DOCX_MARKDOWN_ON = [
+  'header_attributes',
+  'table_attributes',
+  'table_captions',
+  'fenced_code_attributes',
+  'fenced_code_blocks',
+  'backtick_code_blocks',
+  'link_attributes',
+  'inline_code_attributes',
+  'implicit_figures',
+  'citations',
+  'intraword_underscores',
+  'escaped_line_breaks'
+] as const
+
+/** gfm reader 有、而 markdown reader 根本没有的扩展名——留在 reader 上 pandoc 会拒收。 */
+const GFM_ONLY_EXTENSIONS = new Set(['tex_math_gfm', 'attributes', 'alerts', 'sourcepos'])
+
+/**
+ * docx 导出必须用的 reader：crossref 的 `{#fig:id}`、`{.unnumbered}` 只有 pandoc 的
+ * `markdown` reader 解析成带 id 的 Figure / unnumbered Header，gfm reader 把它们当
+ * 字面文本（3.8.3 实测，`gfm+attr_list` 也不行）。
+ *
+ * 难点在于把 gfm（或已是 gfm 形态的 markdown）上的「扩展开关」原样搬过来：gfm 的
+ * 默认值与 markdown 的默认值几十项不同（smart、fenced_divs、footnotes 之外还有
+ * 表格/引用/列表语法），直接裸 `markdown` 或直接改前缀都会悄悄改变解析结果，进而
+ * 让 `{.unnumbered}` 失效、标题被编号、分节全错。给了两份 `--list-extensions` 时
+ * 就逐项对齐：显式旗标优先，否则用原 reader 的默认，再叠加 DOCX_MARKDOWN_ON 的
+ * 强制开启；没给（pandoc 列不出来）则保守处理，只剥 gfm 专属名。
+ */
+export const docxReaderFrom = (
+  reader: string,
+  extensions?: PandocReaderExtensions | null
+): string => {
+  const match = /^(gfm|markdown)(?![a-z_])/.exec(reader)
+  if (!match) return reader
+  const base = match[1] as 'gfm' | 'markdown'
+  const explicit = new Map<string, boolean>()
+  for (const flag of reader.slice(base.length).matchAll(/([+-])([a-z0-9_]+)/g)) {
+    explicit.set(flag[2], flag[1] === '+')
+  }
+
+  if (!extensions) {
+    if (base === 'markdown') return reader
+    let flags = ''
+    for (const [name, on] of explicit) {
+      if (!GFM_ONLY_EXTENSIONS.has(name)) flags += `${on ? '+' : '-'}${name}`
+    }
+    return `markdown${flags}`
+  }
+
+  const forced = new Set<string>(DOCX_MARKDOWN_ON)
+  const baseDefaults = base === 'gfm' ? extensions.gfm : extensions.markdown
+  let flags = ''
+  for (const [name, markdownDefault] of extensions.markdown) {
+    let want: boolean
+    if (forced.has(name)) want = true
+    else if (explicit.has(name)) want = explicit.get(name)!
+    else want = baseDefaults.get(name) ?? false
+    if (want && !markdownDefault) flags += `+${name}`
+    if (!want && markdownDefault) flags += `-${name}`
+  }
   return `markdown${flags}`
 }
 

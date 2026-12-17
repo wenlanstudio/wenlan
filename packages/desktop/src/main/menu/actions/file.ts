@@ -352,6 +352,7 @@ const handlePandocExport = async(e: IpcMainEvent, payload: PandocExportPayload):
     filePath = chosen
     // The reader is built once the export is certain: naming `tex_math_gfm` needs pandoc
     // to have answered `--list-extensions`, and a cancelled dialog should not pay for it.
+    const extensions = await getReaderExtensions()
     const reader = getPandocReader(
       {
         superSubScript: superSubScript === true,
@@ -361,7 +362,7 @@ const handlePandocExport = async(e: IpcMainEvent, payload: PandocExportPayload):
         texMathSingleBackslash: texMathSingleBackslash === true,
         texMathDoubleBackslash: texMathDoubleBackslash === true
       },
-      await getReaderExtensions()
+      extensions
     )
     // The plain-text writers keep images as links, so the pictures are mirrored along.
     const linksMedia = formatLinksMedia(format.target)
@@ -374,9 +375,9 @@ const handlePandocExport = async(e: IpcMainEvent, payload: PandocExportPayload):
       format.target === 'docx' && payload.formatSpec
         ? await prepareDocxPipeline(payload.formatSpec)
         : null
-    // crossref 的 `{#fig:id}` 只有 markdown reader 解析成带 id 的 Figure；gfm reader
-    // 把它当字面文本。只改 docx 的 reader，保留用户的扩展开关。
-    const effectiveReader = docx ? docxReaderFrom(reader) : reader
+    // crossref 的 `{#fig:id}`、`{.unnumbered}` 只有 markdown reader 解析；gfm reader
+    // 把它们当字面文本。只改 docx 的 reader，扩展开关仍按 gfm 的默认对齐（见 docxReaderFrom）。
+    const effectiveReader = docx ? docxReaderFrom(reader, extensions) : reader
     let warnings = ''
     try {
       const result = await pandoc.toFile(format.target, filePath, markdown, {

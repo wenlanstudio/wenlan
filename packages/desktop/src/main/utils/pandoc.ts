@@ -117,6 +117,14 @@ export const getPandocReader = (
           return texMathSingleBackslash
         case 'tex_math_double_backslash':
           return texMathDoubleBackslash
+        // gfm 的列表里没有这些名字，是因为它们在 commonmark 核心里恒开；markdown
+        // 把它们列为可关的扩展。缺省按 `-` 处理会把围栏代码块、词内下划线、行尾
+        // 反斜杠硬换行全解析坏，所以按 gfm 的真实行为钉成开。
+        case 'fenced_code_blocks':
+        case 'backtick_code_blocks':
+        case 'intraword_underscores':
+        case 'escaped_line_breaks':
+          return true
         default:
           return extensions?.gfm.get(name) ?? false
       }

@@ -193,6 +193,34 @@ describe('pandoc export', () => {
     ).toBe('markdown-tex_math_dollars+tex_math_double_backslash')
   })
 
+  // The commonmark core features have no name in gfm's listing, but markdown gates them
+  // too: a backslash-math reader told to "follow gfm" must not switch them off.
+  it('a backslash-math reader keeps the gfm-core syntaxes markdown gates', () => {
+    const ext: PandocReaderExtensions = {
+      gfm: new Map([
+        ['footnotes', true],
+        ['fenced_code_blocks', true],
+        ['intraword_underscores', true],
+        ['escaped_line_breaks', true],
+        ['smart', false]
+      ]),
+      markdown: new Map([
+        ['footnotes', true],
+        ['fenced_code_blocks', true],
+        ['intraword_underscores', true],
+        ['escaped_line_breaks', true],
+        ['tex_math_single_backslash', false],
+        ['smart', true]
+      ])
+    }
+    const reader = getPandocReader({ superSubScript: false, texMathSingleBackslash: true }, ext)
+    expect(reader).toContain('+tex_math_single_backslash')
+    expect(reader).not.toContain('-fenced_code_blocks')
+    expect(reader).not.toContain('-intraword_underscores')
+    expect(reader).not.toContain('-escaped_line_breaks')
+    expect(reader).toContain('-smart')
+  })
+
   // pandoc ships no `zh`/`zh-CN`/`zh-TW`, and an unresolvable `lang` warns on every export (#5379).
   it('spells the Chinese region as the script subtag pandoc carries', () => {
     expect(getPandocLanguage('zh-CN')).toBe('zh-Hans')

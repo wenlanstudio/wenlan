@@ -25,7 +25,7 @@ vi.mock('electron', () => ({
   dialog: { showSaveDialog },
   BrowserWindow: { fromWebContents, getAllWindows: () => [] },
   shell: { openExternal: vi.fn(), openPath: vi.fn() },
-  app: { getPath: () => '/tmp', getVersion: () => '0.0.0' }
+  app: { getPath: () => '/tmp', getVersion: () => '0.0.0', isPackaged: false, getAppPath: () => '/tmp/app' }
 }))
 
 vi.mock('electron-log', () => ({ default: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }))
