@@ -113,6 +113,46 @@ describe('format spec 编译输出', () => {
     for (const slot of FORMAT_SLOTS) expect(json.styles[slot]).toBeDefined()
   })
 
+  it('cover 块：解析顶层缩进映射（去引号、未知名保留），未声明时无 cover 字段', () => {
+    const md = `---
+title: 论文
+format: thesis
+cover:
+  school: 信阳师范大学
+  college: "计算机与信息技术学院"
+  advisor: '李四 教授'
+  custom-key: 自定义
+---
+正文`
+    const spec = parseFormatSpec(md)!
+    expect(spec.cover).toEqual({
+      school: '信阳师范大学',
+      college: '计算机与信息技术学院',
+      advisor: '李四 教授',
+      'custom-key': '自定义'
+    })
+    expect(parseFormatSpec('---\nformat: thesis\n---\n正文')!.cover).toBeUndefined()
+  })
+
+  it('空 cover 块（无缩进子项）不产生 cover 字段', () => {
+    const spec = parseFormatSpec('---\nformat: thesis\ncover:\n---\n正文')!
+    expect(spec.cover).toBeUndefined()
+  })
+
+  it('paper 只认顶层键：letter / a4 归一，未写为 undefined（docx 侧兜底 a4）', () => {
+    expect(parseFormatSpec('---\npaper: Letter\nformat: thesis\n---\n正文')!.paper).toBe('letter')
+    expect(parseFormatSpec('---\npaper: a4\nformat: thesis\n---\n正文')!.paper).toBe('a4')
+    expect(parseFormatSpec('---\nformat: thesis\n---\n正文')!.paper).toBeUndefined()
+  })
+
+  it('formatToJson 带上 cover 与 paper，供 finish_docx.py 消费', () => {
+    const md = '---\npaper: a4\nformat: thesis\ncover:\n  school: X大学\n---\n正文'
+    const json = JSON.parse(formatToJson(parseFormatSpec(md)!))
+    expect(json.paper).toBe('a4')
+    expect(json.cover).toEqual({ school: 'X大学' })
+    expect(json.styles.body['font-size']).toBe('12pt')
+  })
+
   it('splitFontFamily 拆分并去空', () => {
     expect(splitFontFamily('Times New Roman, SimSun')).toEqual(['Times New Roman', 'SimSun'])
     expect(splitFontFamily('  SimHei  ')).toEqual(['SimHei'])

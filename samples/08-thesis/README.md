@@ -61,8 +61,30 @@ format:
 
 - 键名用 CSS 属性名，值用 CSS 值；`text-indent: 2ch` 语义是「2 个字符」——CSS 侧编译为 `2em`，docx 侧写 `w:firstLineChars="200"`。
 - `format` 的未知预设回退 `thesis`；旧键 `paperTheme: thesis` 仍认，但新文档只写 `format`。
-- `color`、链接颜色、脚注字号、h5/h6 目前只影响页视图/PDF，docx 侧未映射。
-- docx 当前映射的属性：`font-family` `font-size` `font-weight` `line-height` `text-indent` `text-align` `margin` `border-top/bottom`（三线表）。
+- 链接颜色、脚注字号、h5/h6 目前只影响页视图/PDF，docx 侧未映射。
+- docx 当前映射的属性：`font-family` `font-size` `font-weight` `color` `line-height` `text-indent` `text-align` `margin` `border-top/bottom`（三线表）。`color` 不写时标题等样式会显式去掉 pandoc 默认模板的主题色（原来 h1/h2 是蓝色）。
+
+## 封面、页码与目录（docx）
+
+声明 `format` 的 docx 导出会按论文规范自动做收尾（`static/docx/finish_docx.py`）：
+
+- **分节页码**：封面一节不编页码；摘要 / Abstract / 目录一节用罗马数字（i、ii…）；正文一节用阿拉伯数字从 1 重新起算。页脚居中放 PAGE 域。
+- **目录**：`[TOC]` 仍只给页视图/PDF 用；docx 的目录由 pandoc 生成、自动挪到 Abstract 之后、正文第一章之前，标题「目　录」独立成页。导出时写入 `w:updateFields`，Word 打开会自动刷新页码；没刷新就 Ctrl+A → F9。
+- **章节另起一页**：每个一级标题（各章、参考文献、致谢）都从新页开始。
+- **封面学校字段**：frontmatter 顶层 `cover:` 块（缩进映射，键序即显示顺序）：
+
+```yaml
+cover:
+  school: 信阳师范大学          # 置顶成校名大字（黑体 22pt 居中）
+  college: 计算机与信息技术学院  # 学院：…
+  major: 计算机科学与技术        # 专业：…
+  class: 2022 级 1 班           # 班级：…
+  student-id: 2022012345        # 学号：…
+  advisor: 李四 教授             # 指导教师：…
+```
+
+`cover` 只配合 `format` 生效；`school` 不打标签，其余键按「学院 / 专业 / 班级 / 学号 / 指导教师」译成「标签：值」排在作者与日期之间，未登记的键原样输出「键：值」。没写 `cover` 时封面仍只有 `title` / `subtitle` / `author` / `date` 四段。
+- **纸型**：`paper: a4`（缺省）或 `paper: letter` 同步到 docx 页面设置（pandoc 默认模板不带纸型，不补会按 Letter 出纸）；页边距用 Word 常规值（上下 2.54cm、左右 3.18cm）。
 
 ## 导出 docx 需要的前置
 
@@ -94,7 +116,7 @@ format:
 
 ## 常见问题
 
-- **`format-demo.md` 里为什么没有颜色覆盖？** 颜色目前只映射到页视图，不进 docx；为避免演示出现「屏幕变了、Word 没变」的假象，示例只用了两边都支持的属性。
+- **`format-demo.md` 里为什么没有颜色覆盖？** `color` 现已双向映射（页视图/PDF 与 docx 都用），但该示例只演示字号/行距/线宽等最常见覆盖项，没放颜色项。
 - **mermaid / plantuml / echarts 围栏导出 docx 后变成代码块？** 这是预期：这些图只在页视图渲染。导出前换成真实截图并配 `{#fig:id}`。
-- **页码/封面字段**：目前页码全程连续，封面只有题目/副标题/作者/日期；分节页码（封面无码、摘要罗马、正文从 1）与学校指定封面字段需 Word 后处理（P3 尚未做）。
+- **页码/封面字段没按学校要求来？** 分节页码（封面无码 / 摘要罗马 / 正文从 1）与 `cover:` 封面字段已自动生成（见上节）；`cover:` 只认预置的学院/专业/班级/学号/指导教师与校名，其余学校专属项（如「学位类别」「密级」）先用未登记键原样输出，或导出后按学校模板微调。
 - **论文模板里 `paper` / `headingDivider` / `paginate` / `header`**：那些是放映与纸面几何配置，和 `format` 正交，见 `samples/AUTHORING-SPEC.md`。

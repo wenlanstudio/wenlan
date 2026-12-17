@@ -105,6 +105,34 @@ def apply_table_borders(style_el, props):
             child.set(qn("w:color"), "000000")
 
 
+# OOXML rPr 子元素的模式顺序（子集，够用即可）；乱序写 Word 有时容错、有时直接当损坏。
+_RPR_ORDER = (
+    "rStyle", "rFonts", "b", "bCs", "i", "iCs", "caps", "smallCaps", "strike",
+    "dstrike", "outline", "shadow", "emboss", "imprint", "noProof", "snapToGrid",
+    "vanish", "webHidden", "color", "spacing", "w", "kern", "position", "sz",
+    "szCs", "highlight", "u", "effect", "bdr", "shd", "fitText", "vertAlign",
+    "rtl", "cs", "em", "lang", "eastAsianLayout", "specVanish", "oMath",
+)
+
+
+def _rpr_child(rpr, tag):
+    """按 rPr 模式顺序取/插子元素（不会把 w:color 追加到 w:sz 后面）。"""
+    el = rpr.find(qn(tag))
+    if el is not None:
+        return el
+    el = rpr.makeelement(qn(tag), {})
+    local = tag.split(":")[1]
+    idx = _RPR_ORDER.index(local) if local in _RPR_ORDER else len(_RPR_ORDER)
+    for child in list(rpr):
+        clocal = child.tag.split("}")[1]
+        cidx = _RPR_ORDER.index(clocal) if clocal in _RPR_ORDER else len(_RPR_ORDER)
+        if cidx > idx:
+            child.addprevious(el)
+            return el
+    rpr.append(el)
+    return el
+
+
 def apply_style(style_el, props):
     """把一个 slot 的 CSS 属性字典写进 w:style 的 rPr/pPr。"""
     rpr = style_el.get_or_add_rPr()
@@ -114,7 +142,7 @@ def apply_style(style_el, props):
     family = props.get("font-family", "")
     fonts = [f.strip() for f in family.split(",") if f.strip()]
     if fonts:
-        rf = _get_or_add(rpr, "w:rFonts")
+        rf = _rpr_child(rpr, "w:rFonts")
         cjk = next((f for f in fonts if _is_cjk_name(f)), None)
         latin = next((f for f in fonts if not _is_cjk_name(f)), None)
         # 只有 CJK 字体（如标题 SimHei）时，西文槽不显式设值——保留 pandoc
@@ -129,13 +157,29 @@ def apply_style(style_el, props):
             rf.attrib.pop(qn("w:eastAsiaTheme"), None)
         rf.attrib.pop(qn("w:cstheme"), None)
 
+    # 颜色：写了 color 就落到 w:color；没写就删掉 pandoc 默认模板带进来的主题色
+    # （h1/h2 默认是强调蓝 accent1），让标题继承正文黑——论文标题不该是蓝的。
+    if "color" in props:
+        hexv = str(props["color"]).strip().lstrip("#")
+        if re.fullmatch(r"[0-9A-Fa-f]{3}", hexv):
+            hexv = "".join(c * 2 for c in hexv)
+        if re.fullmatch(r"[0-9A-Fa-f]{6}", hexv):
+            color_el = _rpr_child(rpr, "w:color")
+            color_el.set(qn("w:val"), hexv.upper())
+            for attr in ("themeColor", "themeShade", "themeTint"):
+                color_el.attrib.pop(qn("w:" + attr), None)
+    else:
+        stale = rpr.find(qn("w:color"))
+        if stale is not None:
+            rpr.remove(stale)
+
     size = _pt_to_half_points(props.get("font-size")) if "font-size" in props else None
     if size is not None:
-        _get_or_add(rpr, "w:sz").set(qn("w:val"), str(size))
-        _get_or_add(rpr, "w:szCs").set(qn("w:val"), str(size))
+        _rpr_child(rpr, "w:sz").set(qn("w:val"), str(size))
+        _rpr_child(rpr, "w:szCs").set(qn("w:val"), str(size))
 
     if "font-weight" in props and str(props["font-weight"]).lower() in ("bold", "700"):
-        _get_or_add(rpr, "w:b")
+        _rpr_child(rpr, "w:b")
 
     if "line-height" in props:
         m = re.fullmatch(r"([\d.]+)", str(props["line-height"]).strip())
@@ -169,6 +213,25 @@ def _is_cjk_name(name):
     return any(k in upper for k in ("simsun", "simhei", "songti", "heiti", "sthei", "cjk", "yahei", "kai", "fangsong", "宋", "黑", "楷"))
 
 
+def clean_toc_heading(doc):
+    """目录标题（TOC Heading 样式）回归 h1 观感：pandoc 默认模板给它盖了
+    accent1 蓝、取消加粗、主题字体。清掉这些覆盖，让它纯粹继承 Heading 1
+    （黑体三号居中——h1 预设改了什么，目录标题跟着变）。"""
+    style_el = next(
+        (s._element for s in doc.styles if s.name == "TOC Heading" or s.style_id == "TOCHeading"),
+        None,
+    )
+    if style_el is None:
+        return
+    rpr = style_el.find(qn("w:rPr"))
+    if rpr is None:
+        return
+    for tag in ("w:color", "w:b", "w:bCs", "w:rFonts"):
+        el = rpr.find(qn(tag))
+        if el is not None:
+            rpr.remove(el)
+
+
 def build_reference(format_path, base_path, out_path):
     with open(format_path, "r", encoding="utf-8") as fh:
         spec = json.load(fh)
@@ -198,6 +261,7 @@ def build_reference(format_path, base_path, out_path):
             if slot == "table":
                 apply_table_borders(style_el, props)
 
+    clean_toc_heading(doc)
     doc.save(out_path)
     return out_path
 

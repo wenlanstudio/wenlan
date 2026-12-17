@@ -62,7 +62,29 @@ const DOCX_RESOURCE_DIR = path.join(
 interface DocxPipeline {
   referencePath: string
   extraArgs: string[]
+  /** pandoc 写出成品后的收尾（分节页码 / TOC 位置 / 封面字段 / 域更新），原地改。 */
+  finish: (outPath: string) => Promise<void>
   cleanup: () => void
+}
+
+/** Windows 的 Microsoft Store stub `python.exe` 只会弹商店，不会真跑；按
+ * matplotlib 探测链的同款顺序试候选，第一个能跑通的才用它。 */
+const pythonCandidates = (): Array<{ command: string; args: string[] }> =>
+  process.platform === 'win32'
+    ? [{ command: 'py', args: ['-3'] }, { command: 'python3', args: [] }, { command: 'python', args: [] }]
+    : [{ command: 'python3', args: [] }, { command: 'python', args: [] }]
+
+const runPythonScript = async(scriptArgs: string[], timeout = 30000): Promise<void> => {
+  let lastError = ''
+  for (const candidate of pythonCandidates()) {
+    try {
+      await execFileAsync(candidate.command, [...candidate.args, ...scriptArgs], { timeout })
+      return
+    } catch (error) {
+      lastError = error instanceof Error ? error.message : String(error)
+    }
+  }
+  throw new Error(lastError)
 }
 
 /**
@@ -87,16 +109,18 @@ const prepareDocxPipeline = async(formatSpec: string): Promise<DocxPipeline> => 
   }
 
   const buildScript = path.join(DOCX_RESOURCE_DIR, 'build_reference.py')
+  const finishScript = path.join(DOCX_RESOURCE_DIR, 'finish_docx.py')
   const cslPath = path.join(DOCX_RESOURCE_DIR, 'gb7714-2015-numeric.csl')
   const crossrefYaml = path.join(DOCX_RESOURCE_DIR, 'crossref-zh.yaml')
   const tocFilter = path.join(DOCX_RESOURCE_DIR, 'strip-toc-placeholder.lua')
   if (
     !fs.existsSync(buildScript) ||
+    !fs.existsSync(finishScript) ||
     !fs.existsSync(cslPath) ||
     !fs.existsSync(crossrefYaml) ||
     !fs.existsSync(tocFilter)
   ) {
-    fail('docx 导出资源缺失（build_reference.py / CSL / crossref 配置 / TOC filter）')
+    fail('docx 导出资源缺失（build_reference.py / finish_docx.py / CSL / crossref 配置 / TOC filter）')
   }
 
   // 1. pandoc 版本 → 生成默认 reference.docx → 用 FormatSpec 改样式
@@ -109,24 +133,10 @@ const prepareDocxPipeline = async(formatSpec: string): Promise<DocxPipeline> => 
   const specPath = path.join(tmpDir, 'format.json')
   fs.writeFileSync(specPath, spec, 'utf-8')
   const referencePath = path.join(tmpDir, 'reference-built.docx')
-  // Windows 的 Microsoft Store stub `python.exe` 只会弹商店，不会真跑；按
-  // matplotlib 探测链的同款顺序试候选，第一个能 import docx 的才用它。
-  const pyArgs = [buildScript, '--format', specPath, '--base', basePath, '--out', referencePath]
-  const candidates: Array<{ command: string; args: string[] }> = process.platform === 'win32'
-    ? [{ command: 'py', args: ['-3'] }, { command: 'python3', args: [] }, { command: 'python', args: [] }]
-    : [{ command: 'python3', args: [] }, { command: 'python', args: [] }]
-  let built = false
-  let lastError = ''
-  for (const candidate of candidates) {
-    try {
-      await execFileAsync(candidate.command, [...candidate.args, ...pyArgs], { timeout: 30000 })
-      built = true
-      break
-    } catch (error) {
-      lastError = error instanceof Error ? error.message : String(error)
-    }
-  }
-  if (!built) {
+  try {
+    await runPythonScript([buildScript, '--format', specPath, '--base', basePath, '--out', referencePath])
+  } catch (error) {
+    const lastError = error instanceof Error ? error.message : String(error)
     fail(`docx 排版需要 Python 3 与 python-docx（pip install python-docx）：${lastError}`)
   }
 
@@ -152,7 +162,17 @@ const prepareDocxPipeline = async(formatSpec: string): Promise<DocxPipeline> => 
     '--csl', cslPath,
     '--reference-doc', referencePath
   ]
-  return { referencePath, extraArgs, cleanup }
+  // 3. 收尾：pandoc 不管版式结构（分节页码、TOC 位置、封面字段、域更新），
+  // 在成品上原地补。specPath 仍在 tmpDir 里（cleanup 之前有效）。
+  const finish = async(outPath: string): Promise<void> => {
+    try {
+      await runPythonScript([finishScript, '--docx', outPath, '--format', specPath])
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error)
+      throw new Error(`docx 收尾处理失败（分节页码 / 目录 / 封面）：${detail}`)
+    }
+  }
+  return { referencePath, extraArgs, finish, cleanup }
 }
 
 interface PageOptions {
@@ -372,6 +392,7 @@ const handlePandocExport = async(e: IpcMainEvent, payload: PandocExportPayload):
         extraArgs: docx?.extraArgs
       })
       warnings = result.warnings
+      if (docx) await docx.finish(filePath)
     } finally {
       docx?.cleanup()
     }

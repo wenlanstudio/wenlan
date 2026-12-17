@@ -67,6 +67,7 @@ theme: lecture
 | `subtitle`       | 文本                        | 无        | 封面副标题                                                                       |
 | `author`         | 文本                        | 无        | 封面作者                                                                         |
 | `date`           | 文本                        | 无        | 封面日期，原样显示                                                               |
+| `cover`          | 缩进映射（见下）            | 无        | docx 封面学校字段，仅配合 `format` 生效：`school` 置顶成校名大字，其余按 学院/专业/班级/学号/指导教师 译成「标签：值」，键序即显示顺序；未登记键原样输出「键：值」 |
 | `datetime`       | 文本                        | 无        | `date` 的别名；两个都写时 `date` 优先                                            |
 | `book`           | 文本                        | 无        | 书名或课程名，显示在页眉左侧；没写时用 `title`                                   |
 | `header`         | `true` / `false` / `"文本"` | `true`    | 页眉。文本里可用变量 `%book` `%title` `%author` `%date` `%page` `%total` `%path` |
@@ -116,7 +117,20 @@ format:
 | `code`       | 10.5pt                                               | `font-size`                                                               |
 
 - `text-indent: 2ch` 的语义是「2 个字符」：CSS 侧编译为 `2em`，docx 侧写 `w:firstLineChars="200"`。
-- docx 目前只映射 `font-family` `font-size` `font-weight` `line-height` `text-indent` `text-align` `margin` 与表格 `border-*`；`color`、链接颜色、脚注字号、h5/h6 仅页视图/PDF 生效。
+- docx 目前映射 `font-family` `font-size` `font-weight` `color` `line-height` `text-indent` `text-align` `margin` 与表格 `border-*`；`color` 不写时标题等样式显式去掉 pandoc 默认主题色（h1/h2 原为蓝色）；链接颜色、脚注字号、h5/h6 仅页视图/PDF 生效。
+- 声明 `format` 的 docx 收尾（`static/docx/finish_docx.py`）：分节页码（封面不编、摘要/目录罗马数字、正文从 1）、目录挪到正文前且标题「目　录」独立成页、每个一级标题另起一页、`cover:` 封面字段、`paper:`（a4/letter，缺省 a4）同步纸型（页边距按 Word 常规）、写 `w:updateFields` 让 Word 打开自动刷新目录域。
+
+`cover:` 块（顶层缩进映射，只配合 `format` 生效；键序即封面显示顺序）：
+
+```yaml
+cover:
+  school: 信阳师范大学          # 置顶成校名大字，不打标签
+  college: 计算机与信息技术学院  # 学院：…
+  major: 计算机科学与技术        # 专业：…
+  class: 2022 级 1 班           # 班级：…
+  student-id: 2022012345        # 学号：…
+  advisor: 李四 教授             # 指导教师：…
+```
 - 导出带 `format` 的 docx 需要 pandoc、Python 3 + python-docx、以及与 pandoc 主.次版本匹配的 pandoc-crossref（或用 `WENLAN_PANDOC_CROSSREF` 指定路径）；详见 `samples/08-thesis/README.md`。
 
 ### 1.3 执行环境

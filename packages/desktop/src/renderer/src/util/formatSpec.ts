@@ -43,7 +43,26 @@ export interface FormatSpec {
   /** 预设名（thesis 等），无预设声明时也是 'thesis'（默认）。 */
   name: string
   styles: FormatStyles
+  /**
+   * 封面附加字段（frontmatter 顶层 `cover:` 块，键值均字符串）。仅 docx 收尾用：
+   * `school` 置顶成校名大字，其余按 COVER_LABELS 译成「标签：值」排在作者与日期之间。
+   */
+  cover?: Record<string, string>
+  /** 纸型（frontmatter 顶层的 `paper:`；docx 收尾据此设 w:pgSz，未写按 a4）。 */
+  paper?: 'a4' | 'letter'
 }
+
+/**
+ * 封面字段键 → 中文标签（与 AUTHORING-SPEC §1.1 的表一致）。
+ * `school` 不在此表：它单独作封面上方校名大字，不打「标签：」。
+ */
+export const COVER_LABELS: Readonly<Record<string, string>> = Object.freeze({
+  college: '学院',
+  major: '专业',
+  class: '班级',
+  'student-id': '学号',
+  advisor: '指导教师'
+})
 
 const FRONT_REG = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/
 
@@ -191,6 +210,32 @@ const parseFormatBlock = (
 }
 
 /**
+ * 解析 frontmatter 顶层的 `cover:` 块（缩进一层的 key: value 映射）。
+ * 只认显式缩进写法：`cover:` 行无行内值，下面的属性行缩进更深。
+ * 空值/无内容返回 undefined；未知键也保留（docx 侧按「原键：值」原样输出，不报错）。
+ */
+const parseCoverBlock = (lines: string[]): Record<string, string> | undefined => {
+  const out: Record<string, string> = {}
+  for (let i = 0; i < lines.length; i++) {
+    const raw = lines[i]
+    if (!raw.trim() || indentOf(raw) !== 0) continue
+    const m = /^cover\s*:\s*(.*)$/.exec(raw.trim())
+    if (!m || unquote(m[1])) continue
+    for (let j = i + 1; j < lines.length; j++) {
+      const sub = lines[j]
+      if (!sub.trim()) continue
+      if (indentOf(sub) === 0) break
+      const kv = /^([A-Za-z][\w-]*)\s*:\s*(.*)$/.exec(sub.trim())
+      if (!kv) continue
+      const value = unquote(kv[2])
+      if (value) out[kv[1]] = value
+    }
+    break
+  }
+  return Object.keys(out).length ? out : undefined
+}
+
+/**
  * 从 markdown 全文解析出最终 FormatSpec；**未声明 `format` 返回 null**，表示走
  * 文览原始（MarkText 时代）样式：页视图不挂论文主题类、docx 用 pandoc 默认
  * reference.docx，不套论文排版。显式写了 `format:`（含未知预设）才套预设，
@@ -228,7 +273,16 @@ export const parseFormatSpec = (markdown: string): FormatSpec | null => {
       const patch = overrides[slot]
       if (patch) Object.assign(styles[slot], patch)
     }
-    return { name, styles }
+    const spec: FormatSpec = { name, styles }
+    const cover = parseCoverBlock(lines)
+    if (cover) spec.cover = cover
+    // 只认顶层的 paper 键（与 paperPagination 同口径：值不分大小写）
+    const topPaper = lines.find((l) => indentOf(l) === 0 && /^paper\s*:/.test(l.trim()))
+    if (topPaper) {
+      const value = unquote(topPaper.trim().replace(/^paper\s*:\s*/, '')).toLowerCase()
+      if (value) spec.paper = value === 'letter' ? 'letter' : 'a4'
+    }
+    return spec
   }
   return null
 }
