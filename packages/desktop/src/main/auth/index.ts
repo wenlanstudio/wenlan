@@ -105,6 +105,8 @@ class AuthManager {
   private accessToken: string | null = null
   private refreshToken: string | null = null
   private expiresAt: string | null = null
+  /** 并发 401 共用一次刷新，避免 refresh token 轮换时互相顶掉。 */
+  private refreshTask: Promise<boolean> | null = null
   private tenantId: number | null = null
   private user: WenshuUser | null = null
   private roles: string[] = []
@@ -598,9 +600,18 @@ class AuthManager {
     if (!this.refreshToken) {
       return false
     }
+    if (!this.refreshTask) {
+      this.refreshTask = this.performRefresh().finally(() => {
+        this.refreshTask = null
+      })
+    }
+    return this.refreshTask
+  }
+
+  private async performRefresh(): Promise<boolean> {
     try {
       const resp = await this.rawRequest(
-        `/system/auth/refresh-token?refreshToken=${encodeURIComponent(this.refreshToken)}`,
+        `/system/auth/refresh-token?refreshToken=${encodeURIComponent(this.refreshToken!)}`,
         'POST',
         undefined,
         { anonymous: true }
@@ -617,6 +628,18 @@ class AuthManager {
       // 刷新失败 → 保持现状，下次请求再触发
     }
     return false
+  }
+
+  /**
+   * main 内部非 auth.request 通道（SSE / 专用 fetch）遇到 401 时手动刷新 token。
+   * 返回新的 access token；失败返回 null（调用方按登录态失效处理）。
+   */
+  async refreshAccessToken(): Promise<string | null> {
+    await this.init()
+    if (await this.tryRefresh()) {
+      return this.accessToken
+    }
+    return null
   }
 
   private async persist(): Promise<void> {
