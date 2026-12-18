@@ -10,10 +10,12 @@
  */
 
 import { execFile } from 'child_process'
+import fs from 'fs'
 import path from 'path'
 import { promisify } from 'util'
 import { resolveCommand } from './resolveCommand'
 import type { PandocReaderExtensions } from './pandoc'
+import type { CrossrefCheckInfo } from '@shared/types/crossref'
 
 const execFileAsync = promisify(execFile)
 
@@ -50,37 +52,83 @@ export const versionsMatch = (pandocVersion: string | null, builtWith: string | 
 
 let found: Promise<string | null> | undefined
 
+/** 设置页配置的路径懒读 source（与 graphviz/plantuml 同款 DI，改完不必重启）。 */
+let pathSource: (() => string) | null = null
+
+export const setCrossrefPathSource = (source: () => string): void => {
+  pathSource = source
+}
+
+/** 用户在设置页填的路径，空串表示没有配置。 */
+export const configuredCrossrefPath = (): string => String(pathSource?.() ?? '')
+
+/**
+ * 用户把 override（设置页路径 / WENLAN_PANDOC_CROSSREF）填成 pandoc 安装目录是
+ * 很自然的写法——WENLAN_PANDOC 填的是 pandoc.exe，crossref 却常被写成「它所在的
+ * 目录」。resolveCommand 只认可执行文件，目录会被判成「未找到」并回退到让用户
+ * 重装。这里在目录内补全 pandoc-crossref(.exe)，把 override 归一成候选列表。
+ *
+ * 纯函数：stat 可注入，好单测；stat 失败（不存在/无权限）时按原路径走，让
+ * resolveCommand 给出「不可用」的结论，不擅自回退自动探测。
+ */
+export const crossrefOverrideCandidates = (
+  override: string,
+  stat: (p: string) => { isDirectory(): boolean } = fs.statSync
+): string[] => {
+  const value = override.trim().replace(/^["']+|["']+$/g, '')
+  if (!value) return []
+  try {
+    if (stat(value).isDirectory()) {
+      return [
+        path.join(value, 'pandoc-crossref.exe'),
+        path.join(value, 'pandoc-crossref')
+      ]
+    }
+  } catch {
+    // 不是目录（或不可 stat）：按原值交给 resolveCommand 判定
+  }
+  return [value]
+}
+
 /**
  * 解析 crossref 可执行文件路径。命中记忆，未命中不记忆（用户装了立刻能探测到）。
- * override 走 WENLAN_PANDOC_CROSSREF，与 pandoc 的 WENLAN_PANDOC 同构。
+ *
+ * override（设置页路径 → WENLAN_PANDOC_CROSSREF）每次现算且不写自动探测的
+ * 缓存：用户改了路径要立刻生效，清空后要回到自动探测，不能被上一次的
+ * override 结果钉住。override 仍然是指令——只在它指向的路径（含目录内的
+ * crossref）里找，找不到就报缺失，不会偷偷用 PATH 里的另一个二进制。
  */
 export const findCrossref = async(
   override?: string,
   pandocCommand?: string | null
 ): Promise<string | null> => {
   if (override) {
-    found = resolveCommand('pandoc-crossref', { override })
-  } else {
-    // 除了固定安装目录，也查「当前实际使用的 pandoc.exe 同目录」——用户把
-    // crossref 放到 pandoc 旁边是最自然的位置，而 pandoc 可能来自 conda 等
-    // 非默认目录（PATH 顺序决定的），固定目录兜不住。
-    const beside =
-      pandocCommand && path.isAbsolute(pandocCommand)
-        ? [
-            path.join(path.dirname(pandocCommand), 'pandoc-crossref.exe'),
-            path.join(path.dirname(pandocCommand), 'pandoc-crossref')
-          ]
-        : []
-    found ??= resolveCommand('pandoc-crossref', {
-      preferred: [
-        ...beside,
-        'C:\\Program Files\\pandoc-crossref\\pandoc-crossref.exe',
-        'C:\\Program Files\\Pandoc\\pandoc-crossref.exe'
-      ]
-    })
+    for (const candidate of crossrefOverrideCandidates(override)) {
+      const command = await resolveCommand('pandoc-crossref', { override: candidate })
+      if (command) return command
+    }
+    return null
   }
+
+  // 除了固定安装目录，也查「当前实际使用的 pandoc.exe 同目录」——用户把
+  // crossref 放到 pandoc 旁边是最自然的位置，而 pandoc 可能来自 conda 等
+  // 非默认目录（PATH 顺序决定的），固定目录兜不住。
+  const beside =
+    pandocCommand && path.isAbsolute(pandocCommand)
+      ? [
+        path.join(path.dirname(pandocCommand), 'pandoc-crossref.exe'),
+        path.join(path.dirname(pandocCommand), 'pandoc-crossref')
+      ]
+      : []
+  found ??= resolveCommand('pandoc-crossref', {
+    preferred: [
+      ...beside,
+      'C:\\Program Files\\pandoc-crossref\\pandoc-crossref.exe',
+      'C:\\Program Files\\Pandoc\\pandoc-crossref.exe'
+    ]
+  })
   const command = await found
-  if (!command && !override) found = undefined
+  if (!command) found = undefined
   return command
 }
 
@@ -203,7 +251,7 @@ export const crossrefInstallGuide = (
   } else {
     lines.push('2) 解压出 pandoc-crossref，放到 PATH（如 /usr/local/bin）中')
   }
-  lines.push('3) 或设环境变量 WENLAN_PANDOC_CROSSREF 指向 pandoc-crossref 完整路径，然后重启文览再导出。')
+  lines.push('3) 或在「设置 → 常规 → Pandoc 转换」中指定 pandoc-crossref 完整路径。')
   return lines.join('\n')
 }
 
@@ -220,4 +268,32 @@ export const checkCrossref = async(
   if (!command) return { command: null, info: { crossrefVersion: null, builtWithPandoc: null }, matched: false }
   const info = parseCrossrefVersion(await readCrossrefVersion(command))
   return { command, info, matched: versionsMatch(pandocVersion, info.builtWithPandoc) }
+}
+
+/**
+ * 设置页「重新检测」的完整结果：pandoc 版本 + crossref 探测 + 匹配结论 +
+ * 失败时的安装指引，一次 IPC 拿齐。UI 不用自己拼版本/指引逻辑。
+ */
+export const checkCrossrefFull = async(
+  pandocCommand: string | null,
+  override?: string
+): Promise<CrossrefCheckInfo> => {
+  let pandocVersion: string | null = null
+  if (pandocCommand) {
+    try {
+      const { stdout, stderr } = await execFileAsync(pandocCommand, ['--version'], { timeout: 10000 })
+      pandocVersion = parsePandocVersion(String(stdout || stderr || ''))
+    } catch {
+      pandocVersion = null
+    }
+  }
+  const check = await checkCrossref(pandocVersion, override, pandocCommand)
+  return {
+    command: check.command,
+    crossrefVersion: check.info.crossrefVersion,
+    builtWithPandoc: check.info.builtWithPandoc,
+    matched: check.matched,
+    pandocVersion,
+    guide: check.command && check.matched ? '' : crossrefInstallGuide(pandocVersion, check.info)
+  }
 }

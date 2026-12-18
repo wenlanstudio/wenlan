@@ -92,7 +92,7 @@
           mode="panel"
           :markdown="markdown"
         />
-        <paper-projection
+        <page-leaf-host
           v-else-if="rightLeaf === 'page'"
           :key="`page-${rightLeaf}`"
           :markdown="markdown"
@@ -114,7 +114,7 @@
       />
       <!-- 全屏页叶（A″）：只读真分片预览占满编辑区；活引擎留在收起的
            pane-left 里供养 bus 服务（isPaperFullscreen）。 -->
-      <paper-projection
+      <page-leaf-host
         v-if="isPaperFullscreen && !isCodeFile"
         :markdown="markdown"
       />
@@ -135,7 +135,7 @@ import ColumnsDiagnostics from './columnsDiagnostics.vue'
 import SourceCode from './sourceCode.vue'
 import DeckPane from './deckPane.vue'
 import LeafProjection from './leafProjection.vue'
-import PaperProjection from './paperProjection.vue'
+import PageLeafHost from './pageLeafHost.vue'
 import TabNotifications from './notifications.vue'
 import CodeFile from './codeFile.vue'
 
@@ -286,6 +286,19 @@ const startDrag = (ev: PointerEvent): void => {
   cursor: col-resize;
   background: transparent;
   position: relative;
+}
+
+/* 常驻 1px 灰线：分屏边界平时也要可辨，不能只在 hover 时才显形。
+   用 --editorColor30（主题定义的浅灰，深浅主题自适应）纺锤高亮在
+   ::after，hover 时叠在这条常驻线之上。 */
+.divider::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--editorColor30);
 }
 
 /* 与三栏拖拽手柄同一套纺锤高亮：2px 薄荷绿，中段最粗最浓、两端沿椭圆

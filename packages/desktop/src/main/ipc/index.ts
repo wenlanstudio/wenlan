@@ -18,6 +18,7 @@ import { registerMdcode2runHandlers } from './mdcode2run'
 import { registerAuthHandlers } from './auth'
 import { registerTeachingSocketHandlers } from './teachingSocket'
 import { registerProjectHandlers } from './project'
+import { registerOfficeHandlers } from './office'
 
 export const registerSandboxIpcHandlers = (): void => {
   registerBootInfo()
@@ -40,4 +41,5 @@ export const registerSandboxIpcHandlers = (): void => {
   registerAuthHandlers()
   registerTeachingSocketHandlers()
   registerProjectHandlers()
+  registerOfficeHandlers()
 }

@@ -31,7 +31,9 @@ export const FORMAT_SLOTS = [
   'table',
   'caption',
   'blockquote',
-  'code'
+  'code',
+  'bibliography',
+  'keyword'
 ] as const
 
 export type FormatSlot = (typeof FORMAT_SLOTS)[number]
@@ -39,10 +41,63 @@ export type FormatSlot = (typeof FORMAT_SLOTS)[number]
 /** slot → CSS 属性名 → 值。属性名保留 CSS 拼写，两个后端各自翻译。 */
 export type FormatStyles = Record<FormatSlot, Record<string, string>>
 
+/**
+ * 页面几何（`format:` 块下的 `page:` 子块）。属性名沿用 CSS 拼写，值带单位
+ * （cm/mm/pt/in），docx 收尾换算成 twips 写进 w:pgMar；header-text 由收尾
+ * 写进正文节页眉。只服务 docx 链——纸面视图/PDF 仍按 paper 声明与各自
+ * 默认边距，不在本次接线范围（见 view-model §5 的已知裂缝）。
+ */
+export interface PageSpec {
+  'margin-top'?: string
+  'margin-right'?: string
+  'margin-bottom'?: string
+  'margin-left'?: string
+  gutter?: string
+  'header-distance'?: string
+  'footer-distance'?: string
+  'header-text'?: string
+  /**
+   * 摘要节页码：none（默认，不显示页码）/ upperRoman（大写罗马，从 I 起）。
+   * 摘要节始终写 pgNumType，便于目录节在其后连续编号——只是 none 不放页码域。
+   */
+  'abstract-page-number'?: 'none' | 'upperRoman'
+  /**
+   * 目录节是否继承摘要节的罗马页码（'true' 默认 / 'false' 从 I 重起）。
+   * 摘要未启用页码时该开关无意义，目录一律从 I 起。字符串值与 page 块其它键一致。
+   */
+  'toc-continue-abstract'?: string
+  /**
+   * 是否启用 Word 的「奇偶页不同」页眉（'true' / 'false' 默认关）。
+   * 开启后节从页码 1 重起时 Word 会插空白页来对齐奇偶，默认改由同一条
+   * 页眉同时显示题目与章名，保证前置页无页眉且正文无空白页。
+   */
+  'alternate-header'?: string
+}
+
+/** 中文与西文之间空格的处理（`format:` 块下的 `typography:` 子块）。 */
+export interface TypographySpec {
+  /** keep（默认）= 原样保留；remove = 删除中文与英文/数字块之间的空格。 */
+  'cjk-latin-space'?: 'keep' | 'remove'
+}
+
+/** 图/表题注编号（`format:` 块下的 `crossref:` 子块）。 */
+export interface CrossrefSpec {
+  /** chapter = 每章独立编号（图 3-2）；global = 全文顺序编号（图 2）。默认 chapter。 */
+  numbering?: 'chapter' | 'global'
+  /** 章标题对应的 markdown 级别，默认 2（模板里 `#` 是题目、`##` 是章）。 */
+  'chapter-level'?: number
+}
+
 export interface FormatSpec {
   /** 预设名（thesis 等），无预设声明时也是 'thesis'（默认）。 */
   name: string
   styles: FormatStyles
+  /** 图/表自动编号配置；未声明时按每章编号。 */
+  crossref?: CrossrefSpec
+  /** 中英混排空格处理；未声明时保留原样。 */
+  typography?: TypographySpec
+  /** 页面几何覆盖项；未声明时 finish_docx.py 用 Word 常规值兜底。 */
+  page?: PageSpec
   /**
    * 封面附加字段（frontmatter 顶层 `cover:` 块，键值均字符串）。仅 docx 收尾用：
    * `school` 置顶成校名大字，其余按 COVER_LABELS 译成「标签：值」排在作者与日期之间。
@@ -70,6 +125,10 @@ const indentOf = (line: string): number => /^\s*/.exec(line)?.[0].length ?? 0
 
 const unquote = (value: string): string => {
   const v = value.trim()
+  // 纯行内注释（`page:  # 说明`）按空值处理，让容器行仍被识别。
+  // 必须放在引号分支前：带引号的 `'#000'` 是颜色值，不是注释；
+  // `1.5pt solid #000` 这类值以非 # 开头，也不会命中这里。
+  if (v.startsWith('#')) return ''
   if (v.length >= 2 && ((v[0] === '"' && v.at(-1) === '"') || (v[0] === "'" && v.at(-1) === "'"))) {
     return v.slice(1, -1)
   }
@@ -99,6 +158,7 @@ export const THESIS_PRESET: FormatStyles = {
     'font-size': '12pt',
     'line-height': '1.5',
     'text-indent': '2ch',
+    'text-align': 'justify',
     color: '#000',
     margin: '0'
   },
@@ -114,6 +174,7 @@ export const THESIS_PRESET: FormatStyles = {
     'font-family': 'SimHei',
     'font-size': '14pt',
     'font-weight': 'bold',
+    'text-align': 'center',
     'text-indent': '0',
     margin: '18pt 0 12pt'
   },
@@ -128,19 +189,24 @@ export const THESIS_PRESET: FormatStyles = {
     'font-family': 'SimHei',
     'font-size': '12pt',
     'font-weight': 'bold',
+    // pandoc 默认 reference.docx 的 Heading 4 带斜体，四级标题必须正体
+    'font-style': 'normal',
     'text-indent': '0',
     margin: '12pt 0 6pt'
   },
   table: {
     'font-size': '10.5pt',
     'text-align': 'center',
+    'width': '100%',
     'border-top': '1.5pt solid #000',
     'border-bottom': '0.75pt solid #000'
   },
   caption: {
     'font-size': '10.5pt',
     'text-align': 'center',
-    'text-indent': '0'
+    'text-indent': '0',
+    // pandoc 默认 Caption 是斜体，论文图题/表题要正体
+    'font-style': 'normal'
   },
   blockquote: {
     margin: '0 2em',
@@ -149,6 +215,21 @@ export const THESIS_PRESET: FormatStyles = {
   },
   code: {
     'font-size': '10.5pt'
+  },
+  // citeproc 已在 [n] 后插入制表符（CSL second-field-align="flush"），但
+  // pandoc 默认 Bibliography 样式是空的、继承 Normal 的首行缩进——这里显式
+  // 用字符单位钉成悬挂，方向与正文相反；tab-stop 给制表符一个固定落点。
+  bibliography: {
+    'font-size': '10.5pt',
+    'line-height': '1.25',
+    'text-indent': '0',
+    hanging: '2ch',
+    'tab-stop': '2ch'
+  },
+  // 关键词段是摘要下的独立行，不吃正文首行缩进；标签黑体由 finish_docx.py
+  // 对固定前缀 run 设置（pandoc 没有对应的官方 styleId）。
+  keyword: {
+    'text-indent': '0'
   }
 }
 
@@ -160,16 +241,30 @@ export const FORMAT_PRESETS: Readonly<Record<string, FormatStyles>> = Object.fre
 const isSlot = (key: string): key is FormatSlot =>
   (FORMAT_SLOTS as readonly string[]).includes(key)
 
-/** 解析 `format:` 起始的多行块，返回预设名 + 逐 slot 覆盖项。 */
+interface ParsedFormatBlock {
+  preset: string | null
+  overrides: Partial<FormatStyles>
+  page?: PageSpec
+  crossref?: CrossrefSpec
+  typography?: TypographySpec
+}
+
+/** 解析 `format:` 起始的多行块，返回预设名、逐 slot 覆盖项与 page 几何。 */
 const parseFormatBlock = (
   lines: string[],
   start: number,
   baseIndent: number
-): { preset: string | null; overrides: Partial<FormatStyles> } => {
+): ParsedFormatBlock => {
   const overrides: Partial<FormatStyles> = {}
+  const page: PageSpec = {}
   let preset: string | null = null
   let currentSlot: FormatSlot | null = null
-  let slotIndent = -1
+  let inPage = false
+  let inCrossref = false
+  let inTypography = false
+  const crossref: CrossrefSpec = {}
+  const typography: TypographySpec = {}
+  let containerIndent = -1
 
   for (let i = start + 1; i < lines.length; i++) {
     const raw = lines[i]
@@ -182,31 +277,64 @@ const parseFormatBlock = (
     const key = match[1]
     const value = unquote(match[2])
 
-    // slot 行（值为空，或比属性行浅）：只认已知 slot 名
-    if (isSlot(key) && (!value || indent <= slotIndent || slotIndent === -1)) {
-      currentSlot = key
-      slotIndent = indent
-      overrides[key] = {}
+    // 容器行：`page:` / `crossref:` / `typography:` 或已登记的 slot（值为空，作为父级）。
+    // 新容器会顶掉上一个；同级未知键（h5: 这类未登记槽）同样断开，防止
+    // 它的属性行静默错挂到前一个已知槽（h5.font-size 覆盖 body）。
+    if (
+      !value &&
+      (key === 'page' || key === 'crossref' || key === 'typography' || isSlot(key))
+    ) {
+      inPage = key === 'page'
+      inCrossref = key === 'crossref'
+      inTypography = key === 'typography'
+      currentSlot = inPage || inCrossref || inTypography ? null : (key as FormatSlot)
+      if (currentSlot) overrides[currentSlot] = {}
+      containerIndent = indent
       continue
     }
     if (key === 'preset' && value) {
       preset = value.toLowerCase()
       continue
     }
-    // 与 slot 同级的未知键（h5: 这类未登记槽）：断开上一个槽。
-    // 否则它下面的属性行会静默错挂到前一个已知槽（h5.font-size 覆盖 body）。
-    if (currentSlot && indent <= slotIndent) {
+    if ((inPage || inCrossref || inTypography || currentSlot) && indent <= containerIndent) {
+      inPage = false
+      inCrossref = false
+      inTypography = false
       currentSlot = null
-      slotIndent = -1
+      containerIndent = -1
       continue
     }
-    // 属性行：缩进必须比 slot 行深；挂在最近的已知 slot 上。
-    // slot 外的一律忽略（防止误吃 title 等同级键）。
-    if (currentSlot && value && indent > slotIndent) {
-      overrides[currentSlot]![key] = value
+    // 属性行：缩进必须比容器行深；page/crossref/typography 外的一律忽略。
+    if (value && indent > containerIndent) {
+      if (inPage) {
+        if (key === 'abstract-page-number') {
+          page[key] = value === 'upperRoman' ? 'upperRoman' : 'none'
+        } else if (key === 'toc-continue-abstract' || key === 'alternate-header') {
+          page[key] = value === 'false' ? 'false' : 'true'
+        } else {
+          ;(page as Record<string, string>)[key] = value
+        }
+      } else if (inCrossref) {
+        if (key === 'numbering') {
+          crossref.numbering = value === 'global' ? 'global' : 'chapter'
+        } else if (key === 'chapter-level') {
+          const n = Number(value)
+          if (Number.isInteger(n) && n >= 1 && n <= 6) crossref['chapter-level'] = n
+        }
+      } else if (inTypography) {
+        if (key === 'cjk-latin-space') {
+          typography['cjk-latin-space'] = value === 'remove' ? 'remove' : 'keep'
+        }
+      } else if (currentSlot) overrides[currentSlot]![key] = value
     }
   }
-  return { preset, overrides }
+  return {
+    preset,
+    overrides,
+    page: Object.keys(page).length ? page : undefined,
+    crossref: Object.keys(crossref).length ? crossref : undefined,
+    typography: Object.keys(typography).length ? typography : undefined
+  }
 }
 
 /**
@@ -256,6 +384,9 @@ export const parseFormatSpec = (markdown: string): FormatSpec | null => {
     const inline = unquote(match[1])
     let name = 'thesis'
     let overrides: Partial<FormatStyles> = {}
+    let page: PageSpec | undefined
+    let crossref: CrossrefSpec | undefined
+    let typography: TypographySpec | undefined
 
     if (inline) {
       // format: thesis —— 纯预设简写
@@ -264,6 +395,9 @@ export const parseFormatSpec = (markdown: string): FormatSpec | null => {
       const block = parseFormatBlock(lines, i, indent)
       if (block.preset) name = block.preset
       overrides = block.overrides
+      page = block.page
+      crossref = block.crossref
+      typography = block.typography
     }
 
     const base = FORMAT_PRESETS[name] ?? THESIS_PRESET
@@ -274,6 +408,9 @@ export const parseFormatSpec = (markdown: string): FormatSpec | null => {
       if (patch) Object.assign(styles[slot], patch)
     }
     const spec: FormatSpec = { name, styles }
+    if (crossref) spec.crossref = crossref
+    if (typography) spec.typography = typography
+    if (page) spec.page = page
     const cover = parseCoverBlock(lines)
     if (cover) spec.cover = cover
     // 只认顶层的 paper 键（与 paperPagination 同口径：值不分大小写）
@@ -334,6 +471,56 @@ export const applyFormatVars = (el: HTMLElement | null | undefined, markdown: st
 }
 
 /** docx 后端：把 spec 序列化成 JSON 文本，供 build_reference.py 读取。 */
+/** 设置页「页面」Tab 落盘的键（与 PreferencesState 同名，结构子集）。 */
+export interface DocxPagePrefs {
+  docxPaper?: string
+  docxMarginTop?: string
+  docxMarginRight?: string
+  docxMarginBottom?: string
+  docxMarginLeft?: string
+  docxGutter?: string
+  docxHeaderDistance?: string
+  docxFooterDistance?: string
+  docxHeaderText?: string
+  docxAbstractPageNumber?: string
+  docxTocContinueAbstract?: boolean
+  docxAlternateHeader?: boolean
+}
+
+/**
+ * 合并导出默认：设置页 Tab 提供全局默认，文档 frontmatter 优先。
+ * 返回值是新对象——spec 用于纸面视图时不能被导出默认值污染（纸面只读 styles）。
+ */
+export const applyPageDefaults = (spec: FormatSpec, prefs: DocxPagePrefs): FormatSpec => {
+  const page: Record<string, string> = { ...(spec.page ?? {}) }
+  const assign = (key: keyof PageSpec, value?: string): void => {
+    if (value !== undefined && value !== '' && page[key] === undefined) page[key] = value
+  }
+  assign('margin-top', prefs.docxMarginTop)
+  assign('margin-right', prefs.docxMarginRight)
+  assign('margin-bottom', prefs.docxMarginBottom)
+  assign('margin-left', prefs.docxMarginLeft)
+  assign('gutter', prefs.docxGutter)
+  assign('header-distance', prefs.docxHeaderDistance)
+  assign('footer-distance', prefs.docxFooterDistance)
+  assign('header-text', prefs.docxHeaderText)
+  assign(
+    'abstract-page-number',
+    prefs.docxAbstractPageNumber === 'upperRoman' ? 'upperRoman' : prefs.docxAbstractPageNumber === 'none' ? 'none' : undefined
+  )
+  if (typeof prefs.docxTocContinueAbstract === 'boolean') {
+    assign('toc-continue-abstract', String(prefs.docxTocContinueAbstract))
+  }
+  if (typeof prefs.docxAlternateHeader === 'boolean') {
+    assign('alternate-header', String(prefs.docxAlternateHeader))
+  }
+  return {
+    ...spec,
+    page: page as PageSpec,
+    paper: spec.paper ?? (prefs.docxPaper === 'letter' ? 'letter' : 'a4')
+  }
+}
+
 export const formatToJson = (spec: FormatSpec): string => JSON.stringify(spec, null, 2)
 
 /** 字体列表：fm 里的逗号串 → 数组（Times New Roman, SimSun → ['Times New Roman','SimSun']）。 */

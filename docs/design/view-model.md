@@ -141,6 +141,60 @@
 - **页缩放待接线**：版式基钉死纸面宽度，A4 常超窗宽，缩放是刚需；
 - **硬验收 = 屏显页数 = printToPDF 页数**（`paper-page-count.spec` 常驻）：
   真分片卡片数与 PDF 页数严格一致；此验收一倒，度量来源裁决重审。
+  **硬验收只约束纸面模式**，Office 模式（§5.1）不参与。
+
+### 5.1 Office 模式：页内 PDF 预览（2026-12-18 裁决，当日修订为页内渲染）
+
+> 起因：页叶回答的是「打印出来什么样」（Chromium 打印链），与 docx 导出的
+> Word/OOXML 排版链天然不同源，用户看到的纸面 ≠ 导出的 Word。本裁决不试图
+> 让 CSS 复现 Word，而是把 Word 本身变成渲染后端。初版把 docx 交给外部
+> Office 窗口，用户要的是**导出结果直接在页里看到**——故修订为：docx 由本机
+> Word 静默转成 PDF，在页内嵌渲染。渲染后端仍是 Word，只是结果从外部窗口
+> 收回视图内。
+
+- **`page` 叶指向薄壳，视图树不变**：`pageLeafHost` 是容器，只在两种形态间
+  切换；`paperProjection` 原样保留。整体替换（把页叶直接换成 Office 面板）
+  与「无渲染后端时回退现页视图」自相矛盾，故不取。
+  - **Office 模式（默认）**：导出临时 docx → 主进程调本机 Word COM
+    静默转 PDF → PDF 字节回传 renderer → `officePdfView` 用 pdfjs 逐页渲染，
+    带翻页/缩放/页码。**只读预览**；
+  - **纸面模式**：§5 的只读真分片投影，锚服务 / 分屏 / TOC / 硬验收完整。
+- **页内预览不属于编辑面**：§2 编辑面不变量（只有文/本可编辑，其余只读）
+  不改——PDF 预览不进视图树、无 `data-src-start`、不发锚、不接 TOC、不做
+  双击跳转编辑；Office 模式下 §6 锚服务不生效。想编辑回文/本，或用显式
+  「在 Word 中打开」按钮（一次性交付副本，外部窗口，改动不回写 md）。
+- **保真路线 = Word 出 PDF，不浏览器渲 docx**：浏览器端 OOXML
+  渲染（docx-preview 类）对页眉页脚/页码/分节/TOC 域支持残缺，论文恰好全在
+  最易丢的部分。PDF 是 Word 排完版的定稿，跨端一致、可分页缩放。
+  - Windows + Microsoft Word COM（`utils/docxToPdf.ts` → `static/docx/word-to-pdf.ps1`）：
+    `Documents.Open` 第 13 参数 `OpenAndRepair=true` 必给（pandoc 产 docx 直接
+    打开报「文件可能损坏」，修复式打开内容完整）；空串占位必须双引号 `""`
+    （单引号 `''` 使 Open 返回 null）。脚本正文 ASCII-only（PS 5.1 按 ANSI
+    读无 BOM 的 UTF-8 .ps1，非 ASCII 字面量会破坏解析）。
+  - **Word-only，不静默降级**：Word 不可用 / 非 Windows / 转换失败 → 主进程
+    返回明确错误，renderer 停在卡片上提示「Word 不可用或排版失败，请检查或
+    安装 Office 软件后重试」，并保留「在 Word 中打开」「另存副本」「回退纸面」
+    按钮；不引 LibreOffice，避免给出保真度不同却看似正常的 PDF。
+- **与 docx 导出链同源**：renderer 侧先 `substituteDiagramFences` 把图表围栏
+  换成 PNG（否则 pandoc 导出成代码块），`format` 声明经
+  `applyPageDefaults → formatToJson` 序列化；主进程用同一套
+  reference.docx + crossref 全套 Lua filter + `finish_docx.py` 收尾。
+  两条通道（外部 Word / 页内 PDF）共用导出内核 `exportDocxCore`
+  （主）/ `prepareOfficePayload`（renderer），`utils/docxPipeline.ts` 仍是
+  待与 `menu/actions/file.ts` 合并的副本。
+- **不回写 md**：OOXML → markdown 不可逆，`fm.format` 是唯一真相源 ⇒ docx
+  与 PDF 都是一次性交付物，UI 明写「改动不会同步回 md」，提供「另存副本」。
+- **刷新产生新文件**：首次进入页叶自动生成预览，之后由「刷新」触发；
+  每次新文件名（`wenlan-office/<stem>-<nonce>.docx` + 同名 `.pdf`），避开
+  句柄/锁文件冲突；同文档保留最近 3 份 docx。预览结果在 `officeExport.ts`
+  按「文档路径 + 当时的 markdown」做模块级缓存，单视图 ↔ 双视图切换命中
+  即复用、零重排；仅内容变化或手动刷新才重新走 pandoc + Word COM。
+- **pdfjs worker**：`officePdfView.vue` 用 `?url` 导入 `pdf.worker.min.mjs` 设为
+  `GlobalWorkerOptions.workerSrc`，在 `contextIsolation + sandbox` 下由 Vite
+  产出本地 worker 资源，不走网络/CDN。
+- **web 侧保持现状**：在线 Office 编辑本轮排除（微软 WOPI/CSPP 不对普通
+  应用开放且要求编辑器 edge-to-edge；WPS WebOffice 需企业认证与付费套餐、
+  服务端回调并把 docx 送第三方），只读方向后续单议。
 
 ## 6. 一文多览：同步定位（2026-11-07 裁决）
 
@@ -385,6 +439,7 @@ rect 全 0）、表/图透镜滚顶（标题 display:none）、览/映无响应�
 | 页叶真分片投影                         | `components/editorWithTabs/paperProjection.vue`（只读实例 + 分片执行器：裁剪窗对/表格行手术/整块搬移；全屏态活引擎 display:none 留任隐藏服务后端，见 §2）                                                                                                                                                                       |
 | deck 侧页览布局与溢出徽章              | md2slides 仓 `host/marktext/deck-full-entry.js`（`runOpts.view:"list"`）+ `host/browser/deck-core.js`                                                                                                                                                                                                                           |
 | 资产分发                               | 改 md2slides 后 `npm run pack:marktext` + fork `scripts/sync-md2slides.mjs`，重启 dev 生效；`resources/` 是 gitignored 生成物，CI 由 `.github/actions/md2slides-assets` 从钉死提交自动产包，所有 `build:*` 前置 `scripts/check-md2slides-assets.mjs` 闸门，防「装得上、点览/映才报缺包」的残包                                  |
+| 页叶薄壳（Office 页内 PDF / 纸面模式） | `components/editorWithTabs/pageLeafHost.vue` + `officePdfView.vue`（pdfjs 逐页渲染）+ `util/officeExport.ts`（含跨视图预览缓存）+ `main/ipc/office.ts` + `main/utils/docxPipeline.ts` + `main/utils/docxToPdf.ts` + `static/docx/word-to-pdf.ps1`（§5.1；本机 Word-only 静默转 PDF，页内只读预览不参与锚服务）                  |
 | 页叶测量基座                           | 测量/拟合 `util/paperPagination.ts`（paginateBlocksV2 行级 + 分栏组 `band` 横带）+ `assets/styles/paperLens.css`（A4 版式基 + 页叶分栏 flex）；分片 `paperProjection.vue`（fragmentBand）；分页符族 `@muyajs/core` `utils/markers/pagebreak.ts`；决策内核 vendor `vendor/md2slides/layout-core.js`（单源 md2slides）；设计见 §5 |
 | 一文多览锚服务                         | `util/docAnchor.ts`（新增：docAnchor 单槽 / mdRev / 跟随与反向定位；吸收 viewScrollSync 的切换恢复与 rAF 合帧，text 桥降级为表脏兜底；§6）                                                                                                                                                                                      |
 | 公共坐标换算（σᵢ / ρᵢ / Rᵢ）           | `util/docPos.ts`（行覆盖 span 构造 + 首现定位二分 + 块内行进度 + 像素↔行位互逆算子，纯函数；§6.0）+ `util/sourceScroll.ts`（本域逐行精确实现/读出）                                                                                                                                                                             |
