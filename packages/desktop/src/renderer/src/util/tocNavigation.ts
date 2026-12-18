@@ -2,34 +2,62 @@
 // live editor DOM, so the caller can scroll it into view.
 //
 // `@muyajs/core` slugs are stable per-block ids that are NOT stamped onto the
-// heading DOM, so a `#slug` selector never matches. `getTOC` instead enumerates
-// the headings in document order, so we resolve the slug to its index in that
-// list and pick the heading at the same index in the DOM.
+// heading DOM, so a `#slug` selector never matches. `getTOC` enumerates headings
+// in document order, but the live DOM can also contain headings that `getTOC`
+// does not return (for example a title inserted by a renderer), or the TOC can
+// contain a heading that is not a direct DOM child. Index-only pairing then
+// shifts entries in either direction: a TOC-only heading makes 4.2 land on 4.3,
+// while a DOM-only heading makes it land on 4.1.
 //
-// The DOM query MUST match the exact set `getTOC` enumerates. `getTOC` only
-// walks top-level `scrollPage` children (it does not recurse), and those blocks
-// are the DIRECT children of the scrollPage root element (`.mu-container`).
-// Note the scroll container we get from the host (`getScrollContainer()`,
-// i.e. muya's root `.mu-editor`) WRAPS `.mu-container` — the headings are one
-// level deeper — so we anchor on `.mu-container > hN` rather than the scroll
-// container's own direct children. Headings nested in blockquotes / list items,
-// or `<h1>`-`<h6>` inside raw-HTML blocks, are NOT direct children of
-// `.mu-container`; an unscoped `querySelectorAll('h1..h6')` would count them and
-// shift every later index, scrolling to the wrong heading.
+// Resolve by normalized heading text first, using the TOC occurrence to keep
+// duplicate headings distinct, and fall back to document order when text is not
+// available. The DOM query stays scoped to direct `.mu-container` children,
+// matching the blocks `getTOC` walks and excluding blockquote/list headings.
 export const TOP_LEVEL_HEADINGS_SELECTOR =
   '.mu-container > h1, .mu-container > h2, .mu-container > h3, .mu-container > h4, .mu-container > h5, .mu-container > h6'
 
 /** Clearance in CSS pixels between a revealed heading and the editor viewport. */
 export const TOC_HEADING_TOP_GAP = 24
 
+interface TocHeadingLike {
+  slug?: unknown
+  content?: unknown
+  lvl?: unknown
+}
+
+const normalizeHeadingText = (text: string): string =>
+  text.replace(/^\s*#{1,6}\s+/, '').replace(/\s+/g, ' ').trim()
+
+const headingText = (heading: Element): string =>
+  normalizeHeadingText(heading.textContent ?? '')
+
 export const resolveTocHeadingElement = (
   container: Element,
-  listToc: ReadonlyArray<{ slug?: unknown }>,
+  listToc: ReadonlyArray<TocHeadingLike>,
   slug: unknown
 ): Element | null => {
   const index = listToc.findIndex((item) => item.slug === slug)
   if (index < 0) return null
-  const headings = container.querySelectorAll(TOP_LEVEL_HEADINGS_SELECTOR)
+
+  const headings = Array.from(container.querySelectorAll(TOP_LEVEL_HEADINGS_SELECTOR))
+  const target = listToc[index]!
+  const targetText = typeof target.content === 'string' ? normalizeHeadingText(target.content) : ''
+  const targetLevel = typeof target.lvl === 'number' ? target.lvl : null
+
+  if (targetText) {
+    const matches = headings.filter((heading) => {
+      if (headingText(heading) !== targetText) return false
+      return targetLevel == null || heading.tagName === `H${targetLevel}`
+    })
+    if (matches.length > 0) {
+      const priorOccurrences = listToc.slice(0, index).filter((item) => {
+        const text = typeof item.content === 'string' ? normalizeHeadingText(item.content) : ''
+        return text === targetText && (targetLevel == null || item.lvl === targetLevel)
+      }).length
+      return matches[priorOccurrences] ?? matches[0]!
+    }
+  }
+
   return headings[index] ?? null
 }
 
