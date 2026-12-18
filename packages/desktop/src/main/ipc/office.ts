@@ -207,13 +207,23 @@ export const registerOfficeHandlers = (): void => {
    * 与「回退纸面」兜底，不静默降级到别的排版引擎。
    */
   ipcMain.handle('mt::office::export-preview', async(
-    _e,
+    event,
     req: OfficeExportRequest
   ): Promise<OfficePreviewResult> => {
+    const reportStage = (stage: 'docx' | 'word' | 'pdf'): void => {
+      try {
+        event.sender.send('mt::office::preview-progress', stage)
+      } catch {
+        // Renderer may have been torn down by a view switch; the result still returns.
+      }
+    }
     try {
+      reportStage('docx')
       const { outPath, stem, mtimeMs, size } = await exportDocxCore(req)
       pruneOldCopies(stem)
+      reportStage('word')
       const converted = await convertDocxToPdf(outPath)
+      reportStage('pdf')
       if (!converted.ok || !converted.pdfBytes) {
         return {
           ok: false,

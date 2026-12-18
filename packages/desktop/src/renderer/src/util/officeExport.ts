@@ -63,13 +63,50 @@ interface PreviewCacheEntry {
 }
 const previewCache = new Map<string, PreviewCacheEntry>()
 
-const previewCacheKey = (options: { pathname?: string; title?: string }): string =>
-  options.pathname || `title:${options.title ?? ''}`
+export interface PreviewCacheOptions {
+  pathname?: string
+  title?: string
+  /** 影响 docx 的偏好快照；偏好变化后不能复用旧 PDF。 */
+  fingerprint?: string
+}
 
-/** 命中缓存（同文档且 markdown 未变）返回上次结果，否则 null。 */
+/**
+ * 排版偏好指纹：覆盖 `prepareOfficePayload` 里所有会影响 docx/PDF 的偏好。
+ * 用 JSON 字符串而非引用相等——Pinia store 是响应式的，快照必须在生成时定格。
+ */
+export const previewFingerprint = (): string => {
+  const prefs = usePreferencesStore()
+  return JSON.stringify({
+    docxPaper: prefs.docxPaper,
+    docxMarginTop: prefs.docxMarginTop,
+    docxMarginRight: prefs.docxMarginRight,
+    docxMarginBottom: prefs.docxMarginBottom,
+    docxMarginLeft: prefs.docxMarginLeft,
+    docxGutter: prefs.docxGutter,
+    docxHeaderDistance: prefs.docxHeaderDistance,
+    docxFooterDistance: prefs.docxFooterDistance,
+    docxHeaderText: prefs.docxHeaderText,
+    docxAbstractPageNumber: prefs.docxAbstractPageNumber,
+    docxTocContinueAbstract: prefs.docxTocContinueAbstract,
+    docxAlternateHeader: prefs.docxAlternateHeader,
+    sequenceTheme: prefs.sequenceTheme,
+    drawioServer: prefs.drawioServer,
+    superSubScript: prefs.superSubScript,
+    footnote: prefs.footnote,
+    texMathDollars: prefs.texMathDollars,
+    texMathGfm: prefs.texMathGfm,
+    texMathSingleBackslash: prefs.texMathSingleBackslash,
+    texMathDoubleBackslash: prefs.texMathDoubleBackslash
+  })
+}
+
+const previewCacheKey = (options: PreviewCacheOptions): string =>
+  `${options.pathname || `title:${options.title ?? ''}`}|${options.fingerprint ?? ''}`
+
+/** 命中缓存（同文档、markdown 与排版偏好均未变）返回上次结果，否则 null。 */
 export const getCachedPreview = (
   markdown: string,
-  options: { pathname?: string; title?: string }
+  options: PreviewCacheOptions
 ): OfficePreviewResult | null => {
   const hit = previewCache.get(previewCacheKey(options))
   return hit && hit.markdown === markdown ? hit.result : null
@@ -78,15 +115,15 @@ export const getCachedPreview = (
 /** 成功生成后写入缓存；失败不缓存，下次仍会重试。 */
 export const setCachedPreview = (
   markdown: string,
-  options: { pathname?: string; title?: string },
+  options: PreviewCacheOptions,
   result: OfficePreviewResult
 ): void => {
   if (!result.ok || !result.pdfBytes) return
   previewCache.set(previewCacheKey(options), { markdown, result })
 }
 
-/** 手动刷新时清除当前文档缓存，强制重排。 */
-export const clearCachedPreview = (options: { pathname?: string; title?: string }): void => {
+/** 手动强制重排时清除当前文档 + 当前偏好的缓存。 */
+export const clearCachedPreview = (options: PreviewCacheOptions): void => {
   previewCache.delete(previewCacheKey(options))
 }
 

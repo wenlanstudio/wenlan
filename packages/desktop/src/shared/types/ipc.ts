@@ -581,6 +581,8 @@ export interface IpcMainEventChannels {
   'language-changed': [language: string]
   // 简单轨流式帧：逐帧推给发起请求的窗口，前端按 requestId 归位。
   'mt::ai::ask-chunk': [chunk: AiAskChunk]
+  // 页视图预览阶段：docx 导出 / Word 转 PDF / PDF 就绪。
+  'mt::office::preview-progress': [stage: 'docx' | 'word' | 'pdf']
   'mt::UPDATE_AVAILABLE': [info?: unknown]
   'mt::UPDATE_DOWNLOADED': [info?: unknown]
   'mt::UPDATE_ERROR': [error: unknown]

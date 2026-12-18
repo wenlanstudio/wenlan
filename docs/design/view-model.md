@@ -185,10 +185,15 @@
 - **不回写 md**：OOXML → markdown 不可逆，`fm.format` 是唯一真相源 ⇒ docx
   与 PDF 都是一次性交付物，UI 明写「改动不会同步回 md」，提供「另存副本」。
 - **刷新产生新文件**：首次进入页叶自动生成预览，之后由「刷新」触发；
-  每次新文件名（`wenlan-office/<stem>-<nonce>.docx` + 同名 `.pdf`），避开
-  句柄/锁文件冲突；同文档保留最近 3 份 docx。预览结果在 `officeExport.ts`
-  按「文档路径 + 当时的 markdown」做模块级缓存，单视图 ↔ 双视图切换命中
-  即复用、零重排；仅内容变化或手动刷新才重新走 pandoc + Word COM。
+  真重排时每次新文件名（`wenlan-office/<stem>-<nonce>.docx` + 同名 `.pdf`），
+  避开句柄/锁文件冲突；同文档保留最近 3 份 docx。预览结果在 `officeExport.ts`
+  按「文档路径 + 当时的 markdown + 排版偏好指纹」做模块级缓存，单视图 ↔ 双视图
+  切换命中即复用、零重排；点「刷新」时若内容与偏好均未变也直接复用、不再重跑
+  pandoc + Word COM，只有内容或影响 docx 的偏好真变了才重排。
+- **阶段反馈**：重排时主进程在导出 docx / Word 转 PDF / PDF 就绪三个节点发
+  `mt::office::preview-progress`，renderer 把状态栏从笼统的「正在排版预览…」
+  拆成「正在生成 docx / Word 正在排版并导出 PDF / 正在加载 PDF」并累计秒数；
+  缓存命中仍显示「已排版（复用缓存）」。
 - **pdfjs worker**：`officePdfView.vue` 用 `?url` 导入 `pdf.worker.min.mjs` 设为
   `GlobalWorkerOptions.workerSrc`，在 `contextIsolation + sandbox` 下由 Vite
   产出本地 worker 资源，不走网络/CDN。

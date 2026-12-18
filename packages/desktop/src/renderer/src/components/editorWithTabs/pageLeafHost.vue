@@ -141,7 +141,7 @@
  *
  * 预览是只读定稿（一次性交付副本），不回写 md——md 仍是唯一真相源。
  */
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useEditorStore } from '@/store/editor'
 import { usePreferencesStore } from '@/store/preferences'
 import notice from '@/services/notification'
@@ -154,10 +154,12 @@ import {
   exportOfficePreview,
   getCachedPreview,
   openOfficeExternal,
+  previewFingerprint,
   saveOfficeCopy,
   setCachedPreview,
   type OfficeCopy,
-  type OfficePreviewResult
+  type OfficePreviewResult,
+  type PreviewCacheOptions
 } from '@/util/officeExport'
 
 const props = defineProps<{
@@ -182,6 +184,41 @@ const pendingConfirm = ref(false)
 const pdfData = ref<Uint8Array | null>(null)
 const pdfEngine = ref<'word' | undefined>(undefined)
 const revision = ref(0)
+
+type PreviewStage = 'docx' | 'word' | 'pdf'
+const STAGE_LABELS: Record<PreviewStage, string> = {
+  docx: '正在生成 docx',
+  word: 'Word 正在排版并导出 PDF',
+  pdf: '正在加载 PDF'
+}
+const progressStage = ref<PreviewStage>('docx')
+let previewStartedAt = 0
+let progressTimer: ReturnType<typeof setInterval> | undefined
+
+const renderProgressStatus = (): void => {
+  const elapsed = Math.max(0, Math.round((Date.now() - previewStartedAt) / 1000))
+  status.value = `${STAGE_LABELS[progressStage.value]} · ${elapsed}s`
+}
+const startProgress = (): void => {
+  previewStartedAt = Date.now()
+  progressStage.value = 'docx'
+  renderProgressStatus()
+  if (progressTimer !== undefined) clearInterval(progressTimer)
+  progressTimer = setInterval(renderProgressStatus, 500)
+}
+const stopProgress = (): void => {
+  if (progressTimer !== undefined) clearInterval(progressTimer)
+  progressTimer = undefined
+}
+const offPreviewProgress = window.electron.ipcRenderer.on(
+  'mt::office::preview-progress',
+  (_e: unknown, stage: PreviewStage) => {
+    if (!busy.value) return
+    progressStage.value = stage
+    renderProgressStatus()
+  }
+)
+onUnmounted(offPreviewProgress)
 
 const currentTitle = computed(() => editorStore.documentTitle || '')
 const currentPathname = computed(() => editorStore.currentFile?.pathname ?? '')
@@ -222,9 +259,10 @@ watch(() => props.markdown, () => {
   if (pdfData.value) status.value = '文档已修改，点「刷新」更新预览'
 })
 
-const previewOptions = (): { pathname?: string; title?: string } => ({
+const previewOptions = (): PreviewCacheOptions => ({
   pathname: currentPathname.value,
-  title: currentTitle.value
+  title: currentTitle.value,
+  fingerprint: previewFingerprint()
 })
 
 /** 把一次预览结果填进组件状态（缓存命中与实时生成共用）。 */
@@ -274,7 +312,7 @@ onMounted(() => {
 const doPreview = async(force: boolean): Promise<void> => {
   busy.value = true
   errorMsg.value = ''
-  status.value = '正在排版预览…'
+  startProgress()
   try {
     if (force) clearCachedPreview(previewOptions())
     const result = await exportOfficePreview(props.markdown, previewOptions())
@@ -285,6 +323,7 @@ const doPreview = async(force: boolean): Promise<void> => {
     status.value = ''
   } finally {
     busy.value = false
+    stopProgress()
   }
 }
 
@@ -303,6 +342,17 @@ const retryPreview = async(): Promise<void> => {
 
 const refreshPreview = async(): Promise<void> => {
   if (busy.value) return
+  const cached = getCachedPreview(props.markdown, previewOptions())
+  if (cached) {
+    // 同一份 PDF 仍在显示时只改状态：走 applyResult 会 revision++，
+    // 让 pdfjs 无谓重载并闪出「正在排版预览…」。
+    if (cached.docxPath === current.value?.path && pdfData.value) {
+      status.value = '已排版（复用缓存）'
+      return
+    }
+    applyResult(cached, true)
+    return
+  }
   await doPreview(true)
 }
 
