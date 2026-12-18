@@ -247,9 +247,26 @@ def _attach_sectpr(p_el, template):
 
 
 def _break_paragraph(template):
-    """独立的分节空段：前一内容块不是段落（如 TOC 控件）时用它收尾上一节。"""
+    """独立的分节空段：用压缩到 1 磅的空段承载 sectPr。
+
+    节属性不能挂在正文段落上——Word 会把带 sectPr 的段落末行当作「非末行」
+    两端对齐，短行被撑成一字一空格（真机截图：1.3 末段「第7章总结…」散开）。
+    独立空段既避免这个渲染 bug，又不会在章末多出可见空行。
+    """
     p = OxmlElement("w:p")
     ppr = OxmlElement("w:pPr")
+    spacing = OxmlElement("w:spacing")
+    spacing.set(qn("w:before"), "0")
+    spacing.set(qn("w:after"), "0")
+    spacing.set(qn("w:line"), "1")
+    spacing.set(qn("w:lineRule"), "exact")
+    ppr.append(spacing)
+    rpr = OxmlElement("w:rPr")
+    for tag in ("w:sz", "w:szCs"):
+        el = OxmlElement(tag)
+        el.set(qn("w:val"), "2")
+        rpr.append(el)
+    ppr.append(rpr)
     ppr.append(copy.deepcopy(template))
     p.append(ppr)
     return p
@@ -1040,11 +1057,9 @@ def _chapter_odd_page_sections(doc, body, chapters):
         sect = copy.deepcopy(tpl)
         if i == 0:
             _set_page_numbering(sect, "decimal", 1)
-        prev = _prev_content(heading)
-        if prev is not None and prev.tag == qn("w:p") and not _has_sectpr(prev):
-            _attach_sectpr(prev, sect)
-        else:
-            _insertion_anchor(heading).addprevious(_break_paragraph(sect))
+        # 节属性一律挂独立空段，不挂章末正文段：后者会让 Word 把末行当非末行
+        # 做两端对齐，短行被拉散（见 _break_paragraph 注释）。
+        _insertion_anchor(heading).addprevious(_break_paragraph(sect))
 
 
 # ---------------------------------------------------------------------------
