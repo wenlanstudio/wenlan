@@ -201,6 +201,12 @@ export const saveOfficeCopy = (
 ): Promise<{ ok: boolean; filePath?: string; error?: string }> =>
   ipcInvoke<{ ok: boolean; filePath?: string; error?: string }>('mt::office::save-copy', sourcePath)
 
+/** 把当前预览对应的 PDF 另存到用户指定位置（不重排）。 */
+export const saveOfficePdf = (
+  docxPath: string
+): Promise<{ ok: boolean; filePath?: string; error?: string }> =>
+  ipcInvoke<{ ok: boolean; filePath?: string; error?: string }>('mt::office::save-pdf', docxPath)
+
 /** 页内预览失败时，把已有 docx 交给系统默认 Office 打开。 */
 export const openOfficeExternal = (
   docxPath: string

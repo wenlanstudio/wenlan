@@ -78,9 +78,9 @@
         <button
           v-if="current?.path"
           class="office-btn"
-          @click="saveCopy"
+          @click="saveWord"
         >
-          另存副本
+          另存 Word
         </button>
         <button
           class="office-btn"
@@ -111,13 +111,32 @@
       >
         在 Word 中打开
       </button>
-      <button
+      <div
         v-if="current?.path"
-        class="office-btn"
-        @click="saveCopy"
+        class="save-menu"
       >
-        另存副本
-      </button>
+        <button
+          class="office-btn"
+          @click="toggleSaveMenu"
+        >
+          另存为 ▾
+        </button>
+        <div
+          v-if="saveMenuOpen"
+          class="save-menu-list"
+        >
+          <button
+            @click="saveWord"
+          >
+            Word (.docx)
+          </button>
+          <button
+            @click="savePdf"
+          >
+            PDF (.pdf)
+          </button>
+        </div>
+      </div>
       <button
         class="office-btn"
         @click="backToPaper"
@@ -156,6 +175,7 @@ import {
   openOfficeExternal,
   previewFingerprint,
   saveOfficeCopy,
+  saveOfficePdf,
   setCachedPreview,
   type OfficeCopy,
   type OfficePreviewResult,
@@ -184,6 +204,8 @@ const pendingConfirm = ref(false)
 const pdfData = ref<Uint8Array | null>(null)
 const pdfEngine = ref<'word' | undefined>(undefined)
 const revision = ref(0)
+/** 底部「另存为」下拉：不新增常驻按钮，避免挤占纸张视口。 */
+const saveMenuOpen = ref(false)
 
 type PreviewStage = 'docx' | 'word' | 'pdf'
 const STAGE_LABELS: Record<PreviewStage, string> = {
@@ -219,6 +241,15 @@ const offPreviewProgress = window.electron.ipcRenderer.on(
   }
 )
 onUnmounted(offPreviewProgress)
+
+const toggleSaveMenu = (): void => {
+  saveMenuOpen.value = !saveMenuOpen.value
+}
+const closeSaveMenuOnOutsideClick = (event: MouseEvent): void => {
+  if (!(event.target as HTMLElement).closest('.save-menu')) saveMenuOpen.value = false
+}
+onMounted(() => document.addEventListener('click', closeSaveMenuOnOutsideClick))
+onUnmounted(() => document.removeEventListener('click', closeSaveMenuOnOutsideClick))
 
 const currentTitle = computed(() => editorStore.documentTitle || '')
 const currentPathname = computed(() => editorStore.currentFile?.pathname ?? '')
@@ -372,11 +403,23 @@ const openExternal = async(): Promise<void> => {
   notifyBlankPage()
 }
 
-const saveCopy = async(): Promise<void> => {
+const saveWord = async(): Promise<void> => {
+  saveMenuOpen.value = false
   if (!current.value?.path) return
   const result = await saveOfficeCopy(current.value.path)
   if (!result.ok) {
-    errorMsg.value = result.error || '另存失败'
+    errorMsg.value = result.error || '另存 Word 失败'
+  } else if (result.filePath) {
+    status.value = `已另存 ${window.path.basename(result.filePath)}`
+  }
+}
+
+const savePdf = async(): Promise<void> => {
+  saveMenuOpen.value = false
+  if (!current.value?.path) return
+  const result = await saveOfficePdf(current.value.path)
+  if (!result.ok) {
+    errorMsg.value = result.error || '另存 PDF 失败'
   } else if (result.filePath) {
     status.value = `已另存 ${window.path.basename(result.filePath)}`
   }
@@ -478,6 +521,36 @@ const backToPaper = (): void => {
 .office-footbar .office-btn {
   padding: 4px 10px;
   font-size: 12px;
+}
+.save-menu {
+  position: relative;
+}
+.save-menu-list {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  right: 0;
+  min-width: 148px;
+  padding: 4px;
+  border: 1px solid var(--editorColor30);
+  border-radius: 6px;
+  background: var(--editorBgColor);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+  z-index: 20;
+}
+.save-menu-list button {
+  display: block;
+  width: 100%;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+.save-menu-list button:hover {
+  background: var(--editorColor10, rgba(0, 0, 0, 0.06));
 }
 .office-footbar-status {
   margin-left: auto;

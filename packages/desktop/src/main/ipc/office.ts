@@ -121,6 +121,16 @@ const previousWasChanged = (previous?: PreviousCopy | null): boolean => {
   }
 }
 
+/**
+ * 另存对话框的默认文件名：剥掉内部防冲突用的 `-<8位hex>` nonce 后缀，
+ * 用户带走的是干净名字（`论文.docx` 而非 `论文-1a2b3c4d.docx`）。
+ * 仅对本模块临时目录里的产物生效，外部传入的路径原样返回。
+ */
+const userFacingName = (filePath: string): string => {
+  if (path.dirname(filePath) !== OFFICE_TMP_ROOT) return path.basename(filePath)
+  return path.basename(filePath).replace(/-[0-9a-f]{8}(\.[A-Za-z0-9]+)$/i, '$1')
+}
+
 interface ExportedDocx {
   outPath: string
   stem: string
@@ -265,13 +275,16 @@ export const registerOfficeHandlers = (): void => {
 
   /** 另存副本：Office 里的改动不回写 md，但需要能把定稿带走。 */
   ipcMain.handle('mt::office::save-copy', async(
-    _e,
+    event,
     sourcePath: string
   ): Promise<{ ok: boolean; filePath?: string; error?: string }> => {
     try {
-      const win = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
+      // 对话框挂发起调用的窗口：教学窗多窗下不能落到焦点之外的窗。
+      const win = BrowserWindow.fromWebContents(event.sender)
+        ?? BrowserWindow.getFocusedWindow()
+        ?? BrowserWindow.getAllWindows()[0]
       const saveOptions = {
-        defaultPath: path.join(getPath('documents'), path.basename(sourcePath)),
+        defaultPath: path.join(getPath('documents'), userFacingName(sourcePath)),
         filters: [{ name: 'Word 文档', extensions: ['docx'] }]
       }
       const { filePath, canceled } = win
@@ -283,6 +296,37 @@ export const registerOfficeHandlers = (): void => {
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err)
       log.error('Office save-copy failed:', err)
+      return { ok: false, error: message }
+    }
+  })
+
+  /** 另存 PDF：预览已在 docx 同目录产出同名 PDF，直接复制给用户。 */
+  ipcMain.handle('mt::office::save-pdf', async(
+    event,
+    docxPath: string
+  ): Promise<{ ok: boolean; filePath?: string; error?: string }> => {
+    try {
+      const ext = path.extname(docxPath) || '.docx'
+      const pdfPath = `${docxPath.slice(0, -ext.length)}.pdf`
+      if (!fs.existsSync(pdfPath)) {
+        return { ok: false, error: 'PDF 不存在，请先生成预览' }
+      }
+      const win = BrowserWindow.fromWebContents(event.sender)
+        ?? BrowserWindow.getFocusedWindow()
+        ?? BrowserWindow.getAllWindows()[0]
+      const saveOptions = {
+        defaultPath: path.join(getPath('documents'), userFacingName(pdfPath)),
+        filters: [{ name: 'PDF 文档', extensions: ['pdf'] }]
+      }
+      const { filePath, canceled } = win
+        ? await dialog.showSaveDialog(win, saveOptions)
+        : await dialog.showSaveDialog(saveOptions)
+      if (canceled || !filePath) return { ok: false }
+      fs.copyFileSync(pdfPath, filePath)
+      return { ok: true, filePath }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err)
+      log.error('Office save-pdf failed:', err)
       return { ok: false, error: message }
     }
   })

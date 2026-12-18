@@ -173,7 +173,7 @@
     读无 BOM 的 UTF-8 .ps1，非 ASCII 字面量会破坏解析）。
   - **Word-only，不静默降级**：Word 不可用 / 非 Windows / 转换失败 → 主进程
     返回明确错误，renderer 停在卡片上提示「Word 不可用或排版失败，请检查或
-    安装 Office 软件后重试」，并保留「在 Word 中打开」「另存副本」「回退纸面」
+    安装 Office 软件后重试」，并保留「在 Word 中打开」「另存 Word」「回退纸面」
     按钮；不引 LibreOffice，避免给出保真度不同却看似正常的 PDF。
 - **与 docx 导出链同源**：renderer 侧先 `substituteDiagramFences` 把图表围栏
   换成 PNG（否则 pandoc 导出成代码块），`format` 声明经
@@ -183,7 +183,11 @@
   （主）/ `prepareOfficePayload`（renderer），`utils/docxPipeline.ts` 仍是
   待与 `menu/actions/file.ts` 合并的副本。
 - **不回写 md**：OOXML → markdown 不可逆，`fm.format` 是唯一真相源 ⇒ docx
-  与 PDF 都是一次性交付物，UI 明写「改动不会同步回 md」，提供「另存副本」。
+  与 PDF 都是一次性交付物，UI 明写「改动不会同步回 md」。底部用一个「另存为 ▾」
+  下拉同时给两种交付：Word（`.docx`，复制当前临时 docx）与 PDF（`.pdf`，由主进程
+  按同名兄弟文件复制当前预览 PDF，不重排）。下拉而非两个常驻按钮，避免再挤占纸张视口。
+  另存对话框的默认文件名剥掉内部防冲突的 nonce 后缀，用户带走干净名字；对话框
+  挂在发起调用的窗口（教学窗多窗下不串窗）。
 - **刷新产生新文件**：首次进入页叶自动生成预览，之后由「刷新」触发；
   真重排时每次新文件名（`wenlan-office/<stem>-<nonce>.docx` + 同名 `.pdf`），
   避开句柄/锁文件冲突；同文档保留最近 3 份 docx。预览结果在 `officeExport.ts`
