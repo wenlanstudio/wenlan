@@ -51,6 +51,8 @@ export interface NotifyOptions {
   showConfirm?: boolean
   /** 点通知本体是否关闭；false 时只能点 ×（常驻错误提示用）。默认 true。 */
   dismissOnClick?: boolean
+  /** 正文布局；balanced = 保持左对齐，但左右等距留白。默认 default。 */
+  contentLayout?: 'default' | 'balanced'
   /** 自定义操作按钮（如「打开文件位置」）；按钮点击不冒泡到通知的关闭逻辑。 */
   actions?: NotifyAction[]
 }
@@ -81,7 +83,8 @@ const notification: NotificationService = {
     type = 'primary', // primary, error, warning or info
     showConfirm = false,
     actions = [],
-    dismissOnClick = true
+    dismissOnClick = true,
+    contentLayout = 'default'
   }: NotifyOptions): Promise<void> {
     let rs: (() => void) | undefined
     let rj: (() => void) | undefined
@@ -140,6 +143,7 @@ const notification: NotificationService = {
     noticeContainer.classList.add(TYPE_HASH[type])
     contentContainer.classList.add(TYPE_HASH[type])
     bgNotice.classList.add(TYPE_HASH[type])
+    if (contentLayout === 'balanced') noticeContainer.classList.add('mt-balanced')
 
     const setCloseTimer = (): void => {
       if (typeof time === 'number' && time > 0) {

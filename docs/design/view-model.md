@@ -192,6 +192,13 @@
 - **pdfjs worker**：`officePdfView.vue` 用 `?url` 导入 `pdf.worker.min.mjs` 设为
   `GlobalWorkerOptions.workerSrc`，在 `contextIsolation + sandbox` 下由 Vite
   产出本地 worker 资源，不走网络/CDN。
+- **阅读方式**：单页 / 双页并排只改 PDF 预览，不动 docx 本身。双页按物理页
+  简单配对（1|2、3|4），两页总宽适宽；末页落单时右位留空，不按页码重排。
+- **章末空白页提示**：`alternate-header` 开启时每章起于奇数页，章末若落奇数页
+  会由 Word 自动补一张不标页码的空白偶数页。解释不在 PDF 预览中占位，只在用户
+  点「在 Word 中打开」且打开成功后用文览通知窗（`services/notification`）弹出；
+  仅该文档启用此选项时计数，标题带 `(n/3)`，每文档本次会话最多 3 次，之后不再
+  打扰。计数按文档路径（无路径用标题兜底）存在模块级 Map，重启应用清零。
 - **web 侧保持现状**：在线 Office 编辑本轮排除（微软 WOPI/CSPP 不对普通
   应用开放且要求编辑器 edge-to-edge；WPS WebOffice 需企业认证与付费套餐、
   服务端回调并把 docx 送第三方），只读方向后续单议。

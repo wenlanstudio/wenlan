@@ -143,6 +143,9 @@
  */
 import { computed, onMounted, ref, watch } from 'vue'
 import { useEditorStore } from '@/store/editor'
+import { usePreferencesStore } from '@/store/preferences'
+import notice from '@/services/notification'
+import { applyPageDefaults, parseFormatSpec } from '@/util/formatSpec'
 import PaperProjection from './paperProjection.vue'
 import OfficePdfView from './officePdfView.vue'
 import {
@@ -161,7 +164,15 @@ const props = defineProps<{
   markdown: string
 }>()
 
+/**
+ * 章末空白页提示次数：按文档计，本次会话内每份文档最多 3 次。
+ * 模块级而非组件级——页叶在单/双视图切换时会卸载重建。
+ */
+const blankNoticeCounts = new Map<string, number>()
+const BLANK_NOTICE_LIMIT = 3
+
 const editorStore = useEditorStore()
+const preferencesStore = usePreferencesStore()
 const mode = ref<'office' | 'paper'>('office')
 const busy = ref(false)
 const status = ref('')
@@ -174,6 +185,38 @@ const revision = ref(0)
 
 const currentTitle = computed(() => editorStore.documentTitle || '')
 const currentPathname = computed(() => editorStore.currentFile?.pathname ?? '')
+
+/** 只有开启奇偶页眉（每章起于奇数页）才会产生章末空白页，才需要解释。 */
+const showBlankPageHint = computed((): boolean => {
+  const spec = parseFormatSpec(props.markdown)
+  if (!spec) return false
+  const applied = applyPageDefaults(spec, preferencesStore)
+  return applied.page?.['alternate-header'] === 'true'
+})
+/** 与预览缓存同规则：优先文档路径，无路径的临时文档用标题兜底。 */
+const blankNoticeKey = computed(() => currentPathname.value || `title:${currentTitle.value}`)
+
+/**
+ * 只在用户显式在 Word 中打开、且该文档启用奇偶页眉时说明。
+ * time=0 保持常驻；dismissOnClick=false 防误触，只让用户点 × 关闭。
+ * notify 的 Promise 在关闭时 reject，吞掉避免 unhandled rejection。
+ */
+const notifyBlankPage = (): void => {
+  if (!showBlankPageHint.value) return
+  const key = blankNoticeKey.value
+  const seen = blankNoticeCounts.get(key) ?? 0
+  if (seen >= BLANK_NOTICE_LIMIT) return
+  const count = seen + 1
+  blankNoticeCounts.set(key, count)
+  void notice.notify({
+    type: 'info',
+    title: `排版说明 (${count}/${BLANK_NOTICE_LIMIT})`,
+    message: '已开启「奇偶页不同」页眉，每章从奇数页开始；章末若落在奇数页，Word 会自动补一张不标页码的空白偶数页；该空白页在Word中不可见，但是在PDF打印时可见。这是Word正常排版，不是缺页。',
+    time: 0,
+    dismissOnClick: false,
+    contentLayout: 'balanced'
+  }).catch(() => {})
+}
 
 watch(() => props.markdown, () => {
   if (pdfData.value) status.value = '文档已修改，点「刷新」更新预览'
@@ -274,7 +317,9 @@ const openExternal = async(): Promise<void> => {
   const result = await openOfficeExternal(current.value.path)
   if (!result.ok) {
     errorMsg.value = `无法在 Office 中打开：${result.error || '未知错误'}`
+    return
   }
+  notifyBlankPage()
 }
 
 const saveCopy = async(): Promise<void> => {

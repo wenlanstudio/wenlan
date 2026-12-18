@@ -206,6 +206,18 @@
     border-radius: 4px;
   }
 
+  /* Balanced explanation notices: keep left alignment for long Chinese
+     paragraphs, but remove the icon indent so both sides breathe equally. */
+  &.mt-balanced {
+    & .content .head {
+      padding: 12px 14px 8px;
+    }
+    & .content .body {
+      padding: 0 18px 14px;
+      line-height: 1.7;
+    }
+  }
+
   /* Semantic colors */
   /* Conventional notification semantics: blue info, green success,
      amber warning, red error. */
