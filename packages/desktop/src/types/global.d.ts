@@ -36,26 +36,14 @@ import type {
 import type {
   Md2rEngineConfigPatch,
   Md2rEvent,
-  Md2rFillResult,
-  Md2rFillTodosOpts,
   Md2rGetEngineConfigResult,
-  Md2rGuardOpts,
-  Md2rGuardResult,
   Md2rJournalEntry,
-  Md2rLabReport,
-  Md2rLabReportOpts,
   Md2rParseResult,
   Md2rPrefetchMavenResult,
   Md2rRunReport,
   Md2rRunResult,
   Md2rReloadEngineConfigResult,
-  Md2rSetEngineConfigResult,
-  Md2rSetTeacherTraceOpts,
-  Md2rStepsOpts,
-  Md2rStepsResult,
-  Md2rTeacherTraceResult,
-  Md2rTraceState,
-  Md2rTraceStateOpts
+  Md2rSetEngineConfigResult
 } from '@shared/types/mdcode2run'
 import type {
   AuthActionAck,
@@ -297,70 +285,6 @@ declare global {
     onStateChanged(listener: (state: AuthState) => void): () => void
   }
 
-  interface TeachingSocketWsMessage {
-    type: string
-    content: Record<string, unknown>
-  }
-
-  interface TeachingSocketWsStatus {
-    connected: boolean
-    sessionId: number | null
-  }
-
-  interface TeachingAutoHit {
-    sessionId: number
-    classId: number
-    className: string
-    courseId: number
-    courseName: string
-    releaseId: number
-    entryToken: string
-    joinUrl: string | null
-    location?: string
-    /** false = 课表未排课的临时课，照常开房，仅展示口径不同 */
-    scheduled: boolean
-    /** true = 房间从休眠态重启，复用同一 sessionId */
-    roomReopened: boolean
-  }
-
-  interface TeachingAutoNotice {
-    status: 'none' | 'multi' | 'no_release'
-    message: string
-    classId?: number
-    className?: string
-  }
-
-  interface TeachingAutoResult {
-    ok: boolean
-    hit: boolean
-    sessionId?: number
-    auto?: TeachingAutoHit
-    notice?: TeachingAutoNotice
-    error?: string
-  }
-
-  interface TeachingSocketAPI {
-    join(releaseId: number): Promise<{ ok: boolean; sessionId?: number; error?: string }>
-    host(releaseId: number): Promise<{
-      ok: boolean
-      sessionId?: number
-      joinUrl?: string | null
-      error?: string
-    }>
-    autoHost(): Promise<TeachingAutoResult>
-    page(page: number): Promise<void>
-    follow(locked: boolean): Promise<void>
-    end(sessionId: number | null): Promise<void>
-    leave(): Promise<void>
-    raceQuestions(): Promise<{ ok: boolean; error?: string }>
-    raceOpen(questionId: number, limitSec: number): Promise<{ ok: boolean; error?: string }>
-    raceClose(openId: number): Promise<void>
-    raceVoid(openId: number): Promise<void>
-    raceAnswer(openId: number, choice: number): Promise<void>
-    onMessage(listener: (message: TeachingSocketWsMessage) => void): () => void
-    onStatus(listener: (status: TeachingSocketWsStatus) => void): () => void
-  }
-
   interface ProjectAPI {
     getInfo(dir: string): Promise<ProjectInfo>
     becomeProject(dir: string): Promise<ProjectInfo>
@@ -374,7 +298,7 @@ declare global {
     getProjectsRoot(): Promise<string>
     openProjectsRoot(options?: { activateTab?: boolean }): Promise<string>
     chooseProjectsRoot(): Promise<string | null>
-    /** E4 实验副本：落盘（同 releaseId 保留本地回填成果）/ 回填写回（sidecar 校验）。 */
+    /** 课程文档副本落盘：同 releaseId 保留本地笔记，换发布物整篇重写。 */
     labCopyPut(opts: {
       courseKey: string
       fileName: string
@@ -383,7 +307,6 @@ declare global {
       force?: boolean
       confirmOverwrite?: boolean
     }): Promise<{ docPath: string; kept: boolean; conflict: boolean }>
-    labDocWrite(opts: { docPath: string; content: string }): Promise<boolean>
   }
 
   /** 浏览器版云文档（packages/web 桥接提供；桌面版没有这个对象）。 */
@@ -437,7 +360,6 @@ declare global {
     diagram: DiagramAPI
     auth: AuthAPI
     project: ProjectAPI
-    teachingSocket: TeachingSocketAPI
     teachingWorkspace: TeachingWorkspaceAPI
     /** 仅浏览器版存在：侧栏「云文档」tab 的数据源。 */
     cloudDocs?: CloudDocsAPI
@@ -486,13 +408,6 @@ declare global {
       }): Promise<Md2rJournalEntry[]>
       dispose(opts: { docPath: string }): Promise<boolean>
       stopJob(opts: { docPath: string; jobId: string }): Promise<boolean>
-      // ── P1 教学接线（双源分离）──
-      setTeacherTrace(opts: Md2rSetTeacherTraceOpts): Promise<Md2rTeacherTraceResult>
-      traceState(opts: Md2rTraceStateOpts): Promise<Md2rTraceState>
-      steps(opts: Md2rStepsOpts): Promise<Md2rStepsResult>
-      guard(opts: Md2rGuardOpts): Promise<Md2rGuardResult>
-      fillTodos(opts: Md2rFillTodosOpts): Promise<Md2rFillResult>
-      labReport(opts: Md2rLabReportOpts): Promise<Md2rLabReport>
       // ── 引擎层配置（设置面板读写 ~/.wenlan/mdcode2run.json）──
       getEngineConfig(): Promise<Md2rGetEngineConfigResult>
       setEngineConfig(patch: Md2rEngineConfigPatch): Promise<Md2rSetEngineConfigResult>

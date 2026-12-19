@@ -15,6 +15,7 @@ const SETTINGS_CATEGORIES = [
   'image',
   'keybindings',
   'account',
+  'page',
   'codeexec',
   'ai'
 ] as const

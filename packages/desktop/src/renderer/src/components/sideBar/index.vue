@@ -147,7 +147,14 @@ const cloudTabVisible = computed(
 
 const visibleTabs = computed(() => {
   if (browserHost) {
-    return sideBarTabs.filter((entry) => entry.id === 'cloud' || entry.id === 'toc')
+    // 浏览器版也提供教学 tab（查阅为主）：教育账号可看课程/讲义/发布物列表。
+    // 云文档与大纲恒显；教学只对教育账号放行，常规用户点了只会见空面板。
+    return sideBarTabs.filter(
+      (entry) =>
+        entry.id === 'cloud' ||
+        entry.id === 'toc' ||
+        (entry.id === 'teaching' && isEducationAccount.value)
+    )
   }
   return sideBarTabs.filter(
     (entry) =>
@@ -184,10 +191,12 @@ watch(
  */
 const pinOutlineRight = true
 
-/** 浏览器版落到「文件 / 教学」的选中态一律显示云文档，避免出现空面板。 */
+/** 浏览器版：大纲保持大纲、教学（教育账号）保持教学，其余回落云文档避免空面板。 */
 const activeTab = computed<SidebarTab>(() => {
   if (!browserHost) return sidebarTab.value
-  return sidebarTab.value === 'toc' ? 'toc' : 'cloud'
+  if (sidebarTab.value === 'toc') return 'toc'
+  if (sidebarTab.value === 'teaching' && isEducationAccount.value) return 'teaching'
+  return 'cloud'
 })
 
 const finalSideBarWidth = computed<number>(() => {

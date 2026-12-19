@@ -237,6 +237,32 @@
             {{ t('preferences.general.pandoc.recheck') }}
           </el-button>
         </div>
+
+        <!-- crossref 路径跟 pandoc 放一块：论文图表编号要两者版本匹配才工作。 -->
+        <text-box
+          :description="t('preferences.general.crossref.path')"
+          :notes="t('preferences.general.crossref.pathNotes')"
+          :input="crossrefPath"
+          :emit-time="0"
+          :on-change="(value) => onSelectChange('crossrefPath', value)"
+        />
+        <div class="notes">
+          {{ crossrefStatusText }}
+          <el-button
+            class="pandoc-recheck"
+            size="small"
+            :loading="isCheckingCrossref"
+            @click="probeCrossref"
+          >
+            {{ t('preferences.general.crossref.recheck') }}
+          </el-button>
+        </div>
+        <div
+          v-if="crossrefGuide"
+          class="notes crossref-guide"
+        >
+          {{ crossrefGuide }}
+        </div>
       </template>
     </compound>
 
@@ -270,7 +296,9 @@ import CurSelect from '../common/select/index.vue'
 import Bool from '../common/bool/index.vue'
 import textBox from '../common/textBox/index.vue'
 import { pandocSwitchState } from './pandoc'
+import { crossrefStatus } from './crossref'
 import type { PandocCommandInfo } from '@shared/types/pandoc'
+import type { CrossrefCheckInfo } from '@shared/types/crossref'
 import { isMac } from '@/util'
 
 import {
@@ -305,7 +333,8 @@ const {
   fileSortOrder,
   language,
   autoRevealInSidebar,
-  showPandocConvert
+  showPandocConvert,
+  crossrefPath
 } = storeToRefs(preferenceStore)
 
 // 极客模式把菜单栏收起来了：入口提示就挂在「界面模式」这一项下面，
@@ -342,8 +371,33 @@ const probePandoc = async (): Promise<void> => {
   }
 }
 
+const crossrefProbe = ref<CrossrefCheckInfo | null>(null)
+const isCheckingCrossref = ref(false)
+
+const probeCrossref = async (): Promise<void> => {
+  isCheckingCrossref.value = true
+  try {
+    // 传当前输入框的值：还没落盘的新路径也要能测，不必先关设置窗。
+    crossrefProbe.value = await window.electron.ipcRenderer.invoke(
+      'mt::crossref::check',
+      crossrefPath.value.trim()
+    )
+  } catch {
+    crossrefProbe.value = null
+  } finally {
+    isCheckingCrossref.value = false
+  }
+}
+
+const crossrefState = computed(() => crossrefStatus(crossrefProbe.value))
+const crossrefStatusText = computed<string>(() => {
+  const { note, params } = crossrefState.value
+  return note ? t(note, params) : ''
+})
+const crossrefGuide = computed<string>(() => crossrefProbe.value?.guide ?? '')
+
 onMounted(async () => {
-  await probePandoc()
+  await Promise.all([probePandoc(), probeCrossref()])
 })
 
 const startUpAction = computed<string>({
@@ -397,5 +451,11 @@ const selectDefaultDirectoryToOpen = (): void => {
 .pref-general .pandoc-recheck {
   margin-left: 8px;
   font-style: normal;
+}
+
+/* 安装指引是 4 行文本，按行显示而不是挤成一行。 */
+.pref-general .crossref-guide {
+  white-space: pre-line;
+  line-height: 1.5;
 }
 </style>

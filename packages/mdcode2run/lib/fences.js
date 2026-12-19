@@ -19,9 +19,6 @@
  *         timeout=<秒>（块级静默超时：会话族收窄请求窗口，一次性族收窄进程上限）
  *   file= 默认物化进章工作目录；前缀 ../ 则该路径相对文档所在目录解析（落文档同级 code/ 等）；
  *   user@host:/abs/path（SCP 风格）则经 SFTP 物化到远程节点；用户写在块上，凭据走引擎配置
- * mr project 档另有 `java todo class=… [method=…]` / `file=…` 占位块（TEACHING-SPEC §3.5）：
- * 它是独立角色 role=todo，▶ = 从学生工程回填，不执行、不进重放、不进作业编译。
- * todo 走专用词表，与通用 file=/expect= 不冲突（详见 parseTodoInfo）。
  * 值可用单双引号包住（路径含空格时）。job 是**执行模式**不是角色——块仍是 code，
  * 但与 demo/setup/file 互斥（示意块不该起作业；setup 要求幂等，起作业不幂等；
  * 文件块不执行）。expect= 是核对修饰不是角色，与 demo/file/job 互斥（不执行或
@@ -60,7 +57,7 @@ const mrOwns = fence => {
   return stage !== undefined || !!fence.meta.job
 }
 
-// 相对路径校验：禁空、禁绝对；badRelPath 另禁任何 .. 段（章工作目录/expect/todo 用）
+// 相对路径校验：禁空、禁绝对；badRelPath 另禁任何 .. 段（章工作目录/expect 用）
 const absolutePath = p => /^[\\/]/.test(p) || /^[A-Za-z]:/.test(p)
 const badRelPath = p => !p || absolutePath(p) || p.split(/[\\/]/).includes("..")
 
@@ -91,39 +88,6 @@ const parseRemoteFileSpec = value => {
   return null
 }
 
-// ── TODO 占位块（TEACHING-SPEC §3.5，仅 mr project 档）──
-// 独立词表：这里 file= 指「学生工程里的相对路径」，与通用 file= 数据块是两回事，
-// 混进通用词表会被判成文件块角色。class= 按类名定位（姓名包名无关），method= 可选
-// 的方法级抽取；引擎只解析词汇，**是否允许回填由 mr 层按 scaffold 判**。
-const TODO_WORD = /(?:^|\s)todo(?:\s|$)/
-const TODO_KEYS = new Set(["class", "method", "file"])
-
-/**
- * @returns {{todo: object, problems: string[]}} todo = {class?, method?, file?}
- */
-const parseTodoInfo = info => {
-  const text = String(info ?? "").trim()
-  const todo = {}
-  const problems = []
-  for (const tok of text.split(/[ \t]+/).slice(1)) {     // 第一个 token 是语言
-    if (tok.toLowerCase() === "todo") continue
-    const eq = /^([A-Za-z][\w-]*)=(.*)$/.exec(tok)
-    if (!eq) { problems.push(`todo 块未知标注 “${tok}”`); continue }
-    const key = eq[1].toLowerCase()
-    if (!TODO_KEYS.has(key)) { problems.push(`todo 块未知标注 ${key}=`); continue }
-    const value = eq[2].replace(/^"([^"]*)"$/, "$1").replace(/^'([^']*)'$/, "$1")
-    if (!value) { problems.push(`todo 块 ${key}= 值为空`); continue }
-    if (key in todo) { problems.push(`todo 块重复标注 ${key}=`); continue }
-    todo[key] = value
-  }
-  if (!todo.class && !todo.file) problems.push("todo 块须给 class=… 或 file=…（定位学生工程文件）")
-  if (todo.class && todo.file) problems.push("todo 块 class= 与 file= 二选一")
-  if (todo.file && badRelPath(todo.file)) problems.push(`todo 块 file= 须为工程内相对路径：${todo.file}`)
-  if (todo.class && !/^[A-Za-z_$][\w$]*$/.test(todo.class)) problems.push(`todo 块 class= 不是合法类名：${todo.class}`)
-  if (todo.method && !/^[A-Za-z_$][\w$]*$/.test(todo.method)) problems.push(`todo 块 method= 不是合法方法名：${todo.method}`)
-  return { todo, problems }
-}
-
 /**
  * 解析 fence info-string。
  * @param {string} info 围栏开启行的标注串（语言 + 标注）
@@ -133,11 +97,6 @@ const parseTodoInfo = info => {
 const parseFenceInfo = info => {
   const text = String(info ?? "").split("`")[0].trim()
   const lang = (text.match(/^[^\s]+/) || [""])[0].toLowerCase()
-  // TODO 占位块走专用词表：role=todo 不在 RUNNABLE_ROLES 里，块级 ▶ 不会把它当代码执行
-  if (TODO_WORD.test(text)) {
-    const { todo, problems } = parseTodoInfo(text)
-    return { lang, meta: { role: "todo", todo, problems } }
-  }
   const roles = []
   const seen = {}
   const problems = []
@@ -424,4 +383,4 @@ const locateFence = (fences, lang, code) => {
   return anyLang
 }
 
-module.exports = { parseFences, parseFenceInfo, parseTodoInfo, parseChapters, parseCodeExecFrontMatter, locateFence, sourceFences, fullFenceCode, badRelPath, parseRemoteFileSpec, docJobKey, mrOwns, MR_STAGES, TODO_WORD, metaTimeoutMs }
+module.exports = { parseFences, parseFenceInfo, parseChapters, parseCodeExecFrontMatter, locateFence, sourceFences, fullFenceCode, badRelPath, parseRemoteFileSpec, docJobKey, mrOwns, MR_STAGES, metaTimeoutMs }

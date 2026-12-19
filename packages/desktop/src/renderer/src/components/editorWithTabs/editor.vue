@@ -117,11 +117,8 @@ import {
   type IMuyaOptions,
   type IReplaceOption,
   type ISearchOption,
-  type TableActionType,
-  type IQuizAnswerPayload
+  type TableActionType
 } from '@muyajs/core'
-import { saveDraft, submitAnswer, loadDrafts, debounceByQuestion } from '@/node/assessmentBridge'
-import { useTeachingStore } from '@/store/teaching'
 import { getMuyaLocale } from '@/util/muyaLocale'
 import { parseDocMeta } from '@/util/docMeta'
 import { DEFAULT_PLANTUML_SERVER } from '@shared/types/preferences'
@@ -2298,70 +2295,6 @@ onMounted(() => {
     getPathForFile: (file: File) => window.electron.webUtils.getPathForFile(file)
   }
 
-  // 考试内存卷 + 作业落盘副本（ASSESSMENT-DELIVERY §四/§五/§八）：quiz 卡交互态
-  // 按「当前文件」动态推导。每窗口只有一个 muya 实例（切 tab 走 setContent 复用），
-  // ctx 决不能在挂载时固化——否则先开考试卷再切作业副本，作答会记到错的 releaseId。
-  // 教师版/普通文档 → ctx 为 null → quizInteraction 撤下，卡片保持展示态（秘密可见）。
-  const assessmentCtxOf = (file: typeof currentFile.value): { releaseId: number; sessionId?: string } | null => {
-    if (file?.virtual && file.examReleaseId) {
-      return { releaseId: file.examReleaseId, sessionId: file.examSessionId }
-    }
-    // 作业副本（purpose 3，落盘可写）：卡片作答/草稿仍全走服务端 assessment 链，
-    // 落盘只承载笔记与回填成果。
-    const lab = useTeachingStore().openedLab
-    if (lab && lab.purpose === 3 && file?.pathname === lab.docPath) {
-      return { releaseId: lab.releaseId }
-    }
-    return null
-  }
-
-  // 同一文件的草稿只拉一次；切题后旧响应作废（seq 防串）。
-  let draftLoadSeq = 0
-  // 交互态应用记忆：muya 实例（透镜切换会重建）+ 上下文键。键变化或实例新建
-  // 才 forceRender——题卡已在屏上（如同 tab 重复打开作业副本）时不重渲会维持展示态。
-  let appliedOn: unknown = null
-  let appliedKey: string | null | undefined
-  const applyQuizInteraction = (file: typeof currentFile.value): void => {
-    if (!editor.value) return
-    const ctx = assessmentCtxOf(file)
-    const key = ctx ? `${ctx.releaseId}:${ctx.sessionId ?? ''}` : null
-    if (key === null && appliedKey === null && appliedOn === editor.value) return
-    const force = appliedOn !== editor.value || key !== appliedKey
-    appliedOn = editor.value
-    appliedKey = key
-    if (!ctx) {
-      editor.value.setOptions({ quizInteraction: undefined }, force)
-      return
-    }
-    const pushDraft = debounceByQuestion<IQuizAnswerPayload>(600, (payload) => {
-      void saveDraft(ctx, payload)
-    })
-    const interaction = {
-      onSelect: pushDraft,
-      onSubmit: (payload: IQuizAnswerPayload) => { void submitAnswer(ctx, payload) }
-    }
-    editor.value.setOptions({ quizInteraction: interaction }, force)
-    // 断线续答/崩溃恢复：草稿下行后按题锚点回填（quiz 查 selected、code 查 text）。
-    const seq = ++draftLoadSeq
-    void loadDrafts(ctx).then((drafts) => {
-      if (seq !== draftLoadSeq || !editor.value || !Object.keys(drafts).length) return
-      editor.value.setOptions({
-        quizInteraction: {
-          ...interaction,
-          draftOf: (questionId: string) => drafts[questionId] as { selected?: number[]; text?: string } | undefined
-        }
-      })
-    })
-  }
-  // currentFile 在 store action 里先于 bus 'file-changed' 赋值——sync watcher
-  // 先换好交互态，随后的 setContent 用新 options 渲染题卡。切普通文档间快速
-  // 路径直接跳过（见上方 fast-path）。
-  watch(currentFile, (value) => { applyQuizInteraction(value) }, { flush: 'sync' })
-  // 作业副本 tab 已是当前 tab 时（重开同副本），currentFile 不变——靠 openedLab
-  // 变化补一次应用（内容已在屏，靠 force 重渲成交互态）。
-  const teachingStoreRef = useTeachingStore()
-  watch(() => teachingStoreRef.openedLab, () => { applyQuizInteraction(currentFile.value) })
-
   // `markRaw` keeps Vue from wrapping the Muya instance in a reactive Proxy.
   // The engine stores live DOM nodes and block-tree references and patches the
   // DOM via snabbdom; proxying them silently breaks identity checks so the
@@ -2370,7 +2303,6 @@ onMounted(() => {
   // The new engine requires an explicit init() after construction (it builds
   // the document tree and instantiates the registered UI plugins).
   muya.init({ focus: editorStore.TAKE_OPEN_INTENT(currentFile.value?.pathname) !== false })
-  applyQuizInteraction(currentFile.value)
   editor.value = muya
   // e2e 诊断钩子：桌面 e2e 没有绕过 UI 直读引擎的通道（全部经由源码模式 CM），
   // 排查「往返前后引擎状态」需要直接拿实例。只挂 live 引用，随实例替换更新。

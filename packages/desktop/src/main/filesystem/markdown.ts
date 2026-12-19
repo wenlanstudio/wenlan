@@ -19,10 +19,6 @@ interface MarkdownDocumentOptions {
 
 export interface MarkdownDocumentRaw {
   isPendingCreation?: boolean
-  /** 内存型考试卷：无盘路径，pathname 是合成 URI（ASSESSMENT-DELIVERY §4.3） */
-  virtual?: boolean
-  examReleaseId?: number
-  examSessionId?: string
   markdown: string
   filename: string
   pathname: string

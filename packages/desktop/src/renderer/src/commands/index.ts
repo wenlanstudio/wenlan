@@ -7,7 +7,6 @@ import { t } from '../i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useTeachingStore } from '@/store/teaching'
 import { useAuthStore } from '@/store/auth'
-import { useEditorStore } from '@/store/editor'
 import { useProjectStore } from '@/store/project'
 import { isExternalAgentVisible } from '@shared/types/ai'
 
@@ -805,41 +804,6 @@ const commands: CommandDescriptor[] = [
       useTeachingStore().openPublish()
     }
   },
-  // 课堂：状态栏入口之外的可发现路径（菜单 / 命令面板）。在课堂中则下课，
-  // 否则按当前文档最近一次发布的第一个班开班；一个班都没发过就提示先发布。
-  {
-    id: 'teaching.classroom',
-    isVisible: () => useAuthStore().isEducationUser,
-    execute: async() => {
-      const auth = useAuthStore()
-      if (!auth.isEducationUser) return
-      const teaching = useTeachingStore()
-      if (teaching.classroom.role === 'host') {
-        await teaching.endClassroom()
-        return
-      }
-      const path = useEditorStore().currentFile?.pathname ?? ''
-      const target = path ? teaching.releasesFor(path)[0] : undefined
-      if (!target) {
-        // 没有发布物：直接开打发布对话框，这比一句"请先发布"更省一步。
-        teaching.openPublish()
-        return
-      }
-      await teaching.startClassroom(target)
-    }
-  },
-  // 发题控制台：只在课堂进行中可用（发题需要 host 会话，服务端也按 sessionId
-  // 反查房间）。没开课就提示先开班，不去猜一个班。
-  {
-    id: 'teaching.quiz',
-    isVisible: () => useAuthStore().isEducationUser,
-    execute: async() => {
-      const auth = useAuthStore()
-      if (!auth.isEducationUser) return
-      const error = useTeachingStore().openQuizConsole()
-      if (error) ElMessage.warning(error)
-    }
-  },
   // B 方案（单交互面）：教学能力日常只在侧栏「教学」tab，账号菜单里的
   // 「打开教学客户端」已移除。这里保留一条命令面板路径，供机房快捷启动壳
   // （WindowType.TEACHING）使用——不是常驻 UI，也不构成第二个交互面。
@@ -852,8 +816,8 @@ const commands: CommandDescriptor[] = [
       await window.auth.openTeaching()
     }
   },
-  // E4：把当前打开的课程文档（实验副本 / 讲义笔记）还原为服务端最新发布内容。
-  // 本地是作答面（回填/笔记），服务端是卷面权威——发布定格，还原 = 强制重拉覆盖。
+  // 把当前打开的讲义副本还原为服务端最新发布内容。本地是笔记面，服务端是
+  // 内容权威——发布定格，还原 = 强制重拉覆盖。
   {
     id: 'teaching.restoreDoc',
     isVisible: () => useAuthStore().isEducationUser,

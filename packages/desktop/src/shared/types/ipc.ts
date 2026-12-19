@@ -51,30 +51,19 @@ import type {
 } from './ai'
 import type { MenuTemplate, MenuPopupPosition, MenuStructureItem } from './menu'
 import type { PandocCommandInfo } from './pandoc'
+import type { CrossrefCheckInfo } from './crossref'
 import type {
   Md2rEngineConfigPatch,
   Md2rEvent,
-  Md2rFillResult,
-  Md2rFillTodosOpts,
   Md2rGetEngineConfigResult,
-  Md2rGuardOpts,
-  Md2rGuardResult,
   Md2rJournalEntry,
-  Md2rLabReport,
-  Md2rLabReportOpts,
   Md2rParseResult,
   Md2rRunDocumentOpts,
   Md2rRunReport,
   Md2rRunResult,
   Md2rReloadEngineConfigResult,
   Md2rPrefetchMavenResult,
-  Md2rSetEngineConfigResult,
-  Md2rSetTeacherTraceOpts,
-  Md2rStepsOpts,
-  Md2rStepsResult,
-  Md2rTeacherTraceResult,
-  Md2rTraceState,
-  Md2rTraceStateOpts
+  Md2rSetEngineConfigResult
 } from './mdcode2run'
 import type {
   AuthActionAck,
@@ -165,8 +154,8 @@ export interface IpcInvokeChannels {
   'teaching::get-projects-root': { args: []; ret: string }
   'teaching::open-projects-root': { args: [options?: { activateTab?: boolean }]; ret: string }
   'teaching::choose-projects-root': { args: []; ret: string | null }
-  // E4 实验副本：落盘/保留判定 + 回填写回（路径 main 侧拼装，渲染端只给清洗前
-  // 的 courseKey/文件名；写入只放行 sidecar 认识的 doc/ 下 .md）。
+  // 课程文档副本落盘：落盘/保留判定（路径 main 侧拼装，渲染端只给清洗前的
+  // courseKey/文件名）。
   'teaching::lab-copy-put': {
     args: [
       opts: {
@@ -180,35 +169,6 @@ export interface IpcInvokeChannels {
     ]
     ret: { docPath: string; kept: boolean; conflict: boolean }
   }
-  'teaching::lab-doc-write': { args: [opts: { docPath: string; content: string }]; ret: boolean }
-  // 课堂 ws：连接只存在于 main 进程，renderer 只能拿到脱敏后的事件帧。
-  'teaching::ws-join': {
-    args: [releaseId: number]
-    ret: { ok: boolean; sessionId?: number; error?: string }
-  }
-  // 教师开班（复用进行中的会话）+ 进房。权限不足时 error 为服务端原话。
-  'teaching::ws-host': {
-    args: [releaseId: number]
-    ret: { ok: boolean; sessionId?: number; error?: string }
-  }
-  // 课表命中自动开房（ADR-24 / M2c）：零参数幂等，判定权威在服务端。
-  'teaching::ws-auto': {
-    args: []
-    ret: TeachingAutoResult
-  }
-  // 教师翻页 / 跟随锁：sessionId 由 main 记住，renderer 不传（防越权指定房间）。
-  'teaching::ws-page': { args: [page: number]; ret: void }
-  'teaching::ws-follow': { args: [locked: boolean]; ret: void }
-  'teaching::ws-end': { args: [sessionId: number | null]; ret: void }
-  'teaching::ws-leave': { args: []; ret: void }
-  // 竞答（发题/收卷/作废）：上行为 fire-and-forget，结果一律由 `teaching::ws-message` 广播回来。
-  // questions 例外——ret 报上行是否发出（2026-11-15 诚实化：失败不再伪装成空列表）
-  'teaching::ws-race-questions': { args: []; ret: { ok: boolean; error?: string } }
-  'teaching::ws-race-open': { args: [questionId: number, limitSec: number]; ret: { ok: boolean; error?: string } }
-  'teaching::ws-race-close': { args: [openId: number]; ret: void }
-  'teaching::ws-race-void': { args: [openId: number]; ret: void }
-  // 学生作答：choice 为本班显示序下标；accepted 回执与 revealed 广播另走事件通道。
-  'teaching::ws-race-answer': { args: [openId: number, choice: number]; ret: void }
   'mt::ask-for-image-path': { args: []; ret: string[] }
   'mt::boot-info-async': { args: []; ret: BootInfo }
   'mt::clipboard::guess-file-path': { args: []; ret: string | null }
@@ -299,36 +259,6 @@ export interface IpcInvokeChannels {
     args: [opts: { docPath: string; jobId: string }]
     ret: boolean
   }
-  // ── P1 教学接线：双源分离（MR-EXECUTOR §11）────────────────────────────
-  // 教师录制 trace 随发布物下发：只读定序，不写 journal / sidecar / Replay。
-  'mt::mdcode2run::set-teacher-trace': {
-    args: [opts: Md2rSetTeacherTraceOpts]
-    ret: Md2rTeacherTraceResult
-  }
-  // 两源只读视图：teacher=定序序列，local=学生执行事实，all=整条执行日志。
-  'mt::mdcode2run::trace-state': {
-    args: [opts: Md2rTraceStateOpts]
-    ret: Md2rTraceState
-  }
-  // 步骤面板：按教师 trace 序聚合，executed 只认学生执行记录。
-  'mt::mdcode2run::steps': {
-    args: [opts: Md2rStepsOpts]
-    ret: Md2rStepsResult
-  }
-  // 提交某步前的提前做守卫 + 通过判定（只查事实，锁序/计分归服务端）。
-  'mt::mdcode2run::guard': {
-    args: [opts: Md2rGuardOpts]
-    ret: Md2rGuardResult
-  }
-  // TODO 回填（仅 project 档）与实验报告留存：只产出证据，不参与判分。
-  'mt::mdcode2run::fill-todos': {
-    args: [opts: Md2rFillTodosOpts]
-    ret: Md2rFillResult
-  }
-  'mt::mdcode2run::lab-report': {
-    args: [opts: Md2rLabReportOpts]
-    ret: Md2rLabReport
-  }
   // ── 引擎层配置（~/.wenlan/mdcode2run.json）：设置面板读写，秘密与机器参数 ──
   // 读：合并自动探测打底 + 文件覆盖，另带落盘原文供面板编辑。
   'mt::mdcode2run::get-engine-config': {
@@ -409,6 +339,7 @@ export interface IpcInvokeChannels {
   // Snapshot of the window's application menu for the in-window menu bar.
   'mt::menu::get-structure': { args: []; ret: MenuStructureItem[] }
   'mt::pandoc::command': { args: []; ret: PandocCommandInfo }
+  'mt::crossref::check': { args: [override?: string]; ret: CrossrefCheckInfo }
   'mt::paths::is-image': { args: [path: string]; ret: boolean }
   'mt::rg::start': { args: [req: unknown]; ret: { searchId: string } }
   'mt::shell::open-external': { args: [url: string]; ret: void }
@@ -575,9 +506,6 @@ export interface IpcSyncChannels {
 export interface IpcMainEventChannels {
   // 登录态变化推送（main → 所有 renderer 窗口，含教学客户端窗口）
   'auth::state-changed': [state: AuthState]
-  // 课堂 ws 下行帧：content 已在 main 反序列化，绝不含 token。
-  'teaching::ws-message': [message: { type: string; content: Record<string, unknown> }]
-  'teaching::ws-status': [status: { connected: boolean; sessionId: number | null }]
   'language-changed': [language: string]
   // 简单轨流式帧：逐帧推给发起请求的窗口，前端按 requestId 归位。
   'mt::ai::ask-chunk': [chunk: AiAskChunk]

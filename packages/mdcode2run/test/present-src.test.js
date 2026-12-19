@@ -3,11 +3,11 @@
  * src="present"（放映态）验收——真执行、共享会话，但不落执行记录。
  *
  * 语义：老师放映讲台点 ▶，与文视图 ▶ 走同一会话（全文档同语言共享变量），
- * 但不产生 journal/trace 事实——评判链读的是学生自己 ▶ 的记录，放映不该污染。
+ * 但不产生 journal/trace 记录——journal 只记学生自己 ▶ 的序列，放映不该污染。
  *
  * 用 bash（shell 家族，真实可跑、零解释器门槛）作执行载体：
  *   - run(src 缺省)  → 记账（journalOf 有条目）
- *   - run(src=present) → 真执行、结果正常，但 journalOf 仍为空、localRuns 无事实
+ *   - run(src=present) → 真执行、结果正常，但 journalOf 条数不变、traceEntries 无 present 条目
  * `node present-src.test.js`
  */
 const assert = require("assert")
@@ -68,12 +68,12 @@ const main = async () => {
     assert.strictEqual(engine.journalOf().length, 1, "放映态 ▶ 不该记账")
   })
 
-  await test("src=present：不进 localRuns（学生执行事实不被放映污染）", () => {
-    // 全文档 localRuns：只有第一章那条 run，第二章 present 不产生事实
-    const runs = engine.localRuns()
+  await test("src=present：不进 traceEntries（执行记录不被放映污染）", () => {
+    // 全文档执行记录：只有第一章那条 run，第二章 present 不产生记录
+    const runs = engine.traceEntries()
     const presentRuns = runs.filter(e => e.src === "present")
-    assert.strictEqual(presentRuns.length, 0, "present 不该进入 localRuns")
-    // 第一章那条 run 仍在（评判链数据完整）
+    assert.strictEqual(presentRuns.length, 0, "present 不该进入执行记录")
+    // 第一章那条 run 仍在
     assert.strictEqual(runs.filter(e => e.src === "run").length, 1, "文视图 ▶ 那条 run 应保留")
     assert.strictEqual(runs[0].family, "shell")
   })

@@ -50,6 +50,22 @@ export interface PreferencesState {
   treePathExcludePatterns: string[]
   language: string
   showPandocConvert: boolean
+  /** pandoc-crossref 可执行文件路径；留空 = 自动探测。 */
+  crossrefPath: string
+
+  // ----- Page (docx export defaults; frontmatter overrides) -----
+  docxPaper: string
+  docxMarginTop: string
+  docxMarginRight: string
+  docxMarginBottom: string
+  docxMarginLeft: string
+  docxGutter: string
+  docxHeaderDistance: string
+  docxFooterDistance: string
+  docxHeaderText: string
+  docxAbstractPageNumber: string
+  docxTocContinueAbstract: boolean
+  docxAlternateHeader: boolean
 
   // ----- Editor / typography -----
   editorFontFamily: string
@@ -218,6 +234,20 @@ export const usePreferencesStore = defineStore('preferences', {
     ],
     language: 'en',
     showPandocConvert: true,
+    crossrefPath: '',
+
+    docxPaper: 'a4',
+    docxMarginTop: '2.5cm',
+    docxMarginRight: '2.5cm',
+    docxMarginBottom: '2.5cm',
+    docxMarginLeft: '3.0cm',
+    docxGutter: '0cm',
+    docxHeaderDistance: '1.5cm',
+    docxFooterDistance: '1.75cm',
+    docxHeaderText: '',
+    docxAbstractPageNumber: 'none',
+    docxTocContinueAbstract: true,
+    docxAlternateHeader: false,
 
     editorFontFamily: 'Open Sans',
     fontSize: 16,

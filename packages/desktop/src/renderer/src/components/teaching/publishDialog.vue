@@ -190,13 +190,14 @@
 /**
  * 发布对话框（2026-12-14 简化：第一步文枢只做师生资料中转）。
  *
- * 用户可见字段只剩讲义 / 课程 / 班级：
- * - 讲义名取当前文档文件名（不手填）；用途固定「资料查阅」(1)；
- *   版本不显示，沿用「内容未变复用、变了新建」的自动行为。
+ * 用户可见字段只有讲义 / 课程 / 班级：
+ * - 讲义名取当前文档文件名（不手填）；版本不显示，沿用「内容未变复用、变了新建」
+ *   的自动行为。
  * - 课程不再手填：课程名 = 用户打开的工程文件夹名（用户裁决），
  *   发布时按同名去 /teaching/course/simple-list 匹配 courseId；
  *   找不到同名课程就拦住发布并提示，绝不落到别的课程上。
- * - purpose=1 使后端走零引擎直发链（无 parse/derive），投影引擎不在发布链上。
+ * - 发布物只做师生资料中转：后端拿 materialId / materialVersionId / classId 直发，
+ *   投影引擎不在发布链上。
  *
  * 保留的设计约束：
  * - 所有 admin-api 请求经 window.auth.request（token 只活 main）；
@@ -212,7 +213,6 @@ import { useProjectStore } from '@/store/project'
 import {
   hashContent,
   useTeachingStore,
-  type ReleaseRef,
   type SavedPublishMeta
 } from '@/store/teaching'
 
@@ -257,7 +257,6 @@ const form = reactive({
   materialId: null as number | null,
   courseId: null as number | null,
   classIds: [] as number[],
-  purpose: 1,
   versionMode: 'auto' as 'auto' | 'new' | 'reuse'
 })
 
@@ -370,9 +369,6 @@ const resetForm = (): void => {
   form.materialId = prefill.value.materialId ?? meta.value?.materialId ?? null
   form.courseId = null
   form.classIds = meta.value?.classIds ? [...meta.value.classIds] : []
-  // 第一步文枢只做资料中转：用途固定「资料查阅」(1)，后端据此走零引擎直发链。
-  // 不沿用本地 meta 的旧 purpose，否则发过作业/考试的文档会带出考核用途又踩引擎。
-  form.purpose = 1
   form.versionMode = 'auto'
   step.value = ''
   error.value = ''
@@ -460,7 +456,6 @@ const rememberFailedVersion = (
     versionNo,
     releaseCount: 0,
     contentHash: hashContent(target.content),
-    purpose: form.purpose,
     courseId: form.courseId,
     classIds: [...form.classIds]
   })
@@ -545,22 +540,15 @@ const publishOne = async (
       createdVersionNo = versionNo
     }
 
-    const createdReleases: ReleaseRef[] = []
     for (const classId of form.classIds) {
       step.value = t('teaching.stepRelease')
-      const releaseId = await request<number>('/teaching/release/create', {
+      await request<number>('/teaching/release/create', {
         method: 'POST',
         data: {
           materialId,
           materialVersionId: versionId,
-          classId,
-          purpose: form.purpose
+          classId
         }
-      })
-      createdReleases.push({
-        releaseId,
-        classId,
-        className: classes.value.find((item) => item.id === classId)?.name ?? `#${classId}`
       })
     }
 
@@ -569,21 +557,14 @@ const publishOne = async (
     const sameVersion = last && last.materialId === materialId && last.versionId === versionId
     const prior = sameVersion ? last.classIds : []
     const classIds = [...new Set([...prior, ...form.classIds])]
-    const priorReleases = sameVersion ? last.releases ?? [] : []
-    const releases: ReleaseRef[] = [
-      ...createdReleases,
-      ...priorReleases.filter((item) => !createdReleases.some((c) => c.classId === item.classId))
-    ]
     teachingStore.remember(target.pathname, {
       materialId: materialId as number,
       versionId,
       versionNo,
       releaseCount: classIds.length,
       contentHash: localHash,
-      purpose: form.purpose,
       courseId: form.courseId as number,
-      classIds,
-      releases
+      classIds
     })
     step.value = ''
     summary.versionNo = versionNo

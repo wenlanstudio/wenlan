@@ -257,8 +257,6 @@ const COMMAND_KEY_MAP: Record<string, string> = {
   // # Teaching (edu-client E5)
   // ============================================
   'teaching.publish': 'teaching.commandPublish',
-  'teaching.classroom': 'teaching.commandClassroom',
-  'teaching.quiz': 'teaching.commandQuiz',
   'teaching.openWindow': 'account.openTeaching',
   'ai.openExternal': 'ai.openExternal',
   'ai.generateSpec': 'ai.generateSpec',

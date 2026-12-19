@@ -386,6 +386,7 @@
         "watcher": "감시자",
         "spelling": "맞춤법",
         "custom css": "사용자 정의 CSS",
+        "page": "페이지",
         "codeexec": "코드 실행"
       },
       "items": {
@@ -471,8 +472,38 @@
       "image": "이미지",
       "keybindings": "키 바인딩",
       "account": "계정",
+      "page": "페이지",
       "codeExec": "코드 실행",
       "ai": "외부 AI"
+    },
+    "page": {
+      "title": "페이지 설정",
+      "description": "docx 내보내기 기본값입니다. frontmatter의 paper 및 format.page가 우선합니다.",
+      "overrideNotes": "Values here are used only when the document does not declare them in frontmatter.",
+      "geometry": "Page geometry",
+      "paper": "Paper size",
+      "paperA4": "A4",
+      "paperLetter": "Letter",
+      "marginTop": "Top margin",
+      "marginRight": "Right margin",
+      "marginBottom": "Bottom margin",
+      "marginLeft": "Left margin",
+      "gutter": "Gutter",
+      "headerDistance": "Header distance",
+      "footerDistance": "Footer distance",
+      "lengthNotes": "CSS length: cm / mm / pt / in.",
+      "headerText": "Header text (even pages)",
+      "headerTextNotes": "Even-page header; odd pages use the current chapter heading. Leave empty to use the document title.",
+      "numbering": "Front matter page numbers",
+      "numberingNotes": "Cover: no header or page number. Abstract and TOC: no header. Body: Arabic numbers starting at 1.",
+      "abstractPageNumber": "Abstract page number",
+      "abstractPageNumberNotes": "None by default. Upper Roman numerals start at I and continue into the TOC when enabled.",
+      "abstractNone": "None",
+      "abstractUpperRoman": "Upper Roman (I, II, III)",
+      "tocContinue": "TOC continues abstract numbering",
+      "tocContinueNotes": "Off: TOC restarts at I. Has no effect when the abstract has no page number.",
+      "alternateHeader": "Different odd/even headers",
+      "alternateHeaderNotes": "On: odd pages (chapter openings) show the thesis title, even pages the chapter title; each chapter starts on an odd page, and Word inserts a blank even page when a chapter ends on an odd page; body page numbers are continuous Arabic numerals from 1. Off by default."
     },
     "general": {
       "title": "일반",
@@ -532,6 +563,14 @@
         "notFound": "찾을 수 없음",
         "recheck": "다시 확인"
       },
+        "crossref": {
+          "path": "pandoc-crossref 경로",
+          "pathNotes": "비워 두면 자동 감지(PATH / pandoc 옆 / 설치 폴더); 환경 변수 WENLAN_PANDOC_CROSSREF가 계속 우선합니다.",
+          "recheck": "다시 확인",
+          "found": "pandoc-crossref v{version}을 찾았으며 pandoc {pandoc}과 일치합니다",
+          "mismatch": "pandoc-crossref v{version}({builtWith}용 빌드)이 pandoc {pandoc}과 일치하지 않습니다",
+          "notFound": "pandoc-crossref를 찾을 수 없음"
+        },
       "devMode": {
         "title": "개발자 모드",
         "description": "폴더 트리에 모든 파일(코드 포함)을 표시하고, 다중 탭 막대를 복원하며, 코드 파일을 기본적으로 편집 가능하게 엽니다. 코드 파일 탭이 열려 있는 동안에는 끌 수 없습니다."

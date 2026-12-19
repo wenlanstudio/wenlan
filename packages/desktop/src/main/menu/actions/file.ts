@@ -36,6 +36,7 @@ import pandoc, {
 import { t, getCurrentLanguage } from '../../i18n'
 import {
   checkCrossref,
+  configuredCrossrefPath,
   crossrefInstallGuide,
   docxReaderFrom,
   parsePandocVersion
@@ -113,15 +114,49 @@ const prepareDocxPipeline = async(formatSpec: string): Promise<DocxPipeline> => 
   const cslPath = path.join(DOCX_RESOURCE_DIR, 'gb7714-2015-numeric.csl')
   const crossrefYaml = path.join(DOCX_RESOURCE_DIR, 'crossref-zh.yaml')
   const tocFilter = path.join(DOCX_RESOURCE_DIR, 'strip-toc-placeholder.lua')
+  const numberingFilter = path.join(DOCX_RESOURCE_DIR, 'auto-heading-number.lua')
+  const captionFilter = path.join(DOCX_RESOURCE_DIR, 'auto-caption-number.lua')
+  const spaceFilter = path.join(DOCX_RESOURCE_DIR, 'normalize-cjk-space.lua')
   if (
     !fs.existsSync(buildScript) ||
     !fs.existsSync(finishScript) ||
     !fs.existsSync(cslPath) ||
     !fs.existsSync(crossrefYaml) ||
-    !fs.existsSync(tocFilter)
+    !fs.existsSync(tocFilter) ||
+    !fs.existsSync(numberingFilter) ||
+    !fs.existsSync(captionFilter) ||
+    !fs.existsSync(spaceFilter)
   ) {
-    fail('docx 导出资源缺失（build_reference.py / finish_docx.py / CSL / crossref 配置 / TOC filter）')
+    fail('docx 导出资源缺失（build_reference.py / finish_docx.py / CSL / crossref 配置 / TOC filter / 编号 filter / 题注编号 filter / 混排空格 filter）')
   }
+
+  // 图/表编号：默认每章（第3章→图 3-2），frontmatter 可切 global（图 2）。
+  // crossrefYaml 是静态文件，numberBySection 只能靠文件内容改，metadata 覆盖不了。
+  let captionNumbering = 'chapter'
+  let captionChapterLevel = 2
+  let cjkLatinSpace = 'keep'
+  try {
+    const parsed = JSON.parse(formatSpec) as {
+      crossref?: { numbering?: string; 'chapter-level'?: number }
+      typography?: { 'cjk-latin-space'?: string }
+    }
+    if (parsed.crossref?.numbering === 'global') captionNumbering = 'global'
+    if (parsed.crossref && typeof parsed.crossref['chapter-level'] === 'number') {
+      captionChapterLevel = parsed.crossref['chapter-level']
+    }
+    if (parsed.typography?.['cjk-latin-space'] === 'remove') cjkLatinSpace = 'remove'
+  } catch {
+    // formatSpec 由 renderer 序列化，解析失败就走默认值。
+  }
+  const crossrefYamlPath = path.join(tmpDir, 'crossref.yaml')
+  fs.writeFileSync(
+    crossrefYamlPath,
+    fs.readFileSync(crossrefYaml, 'utf-8').replace(
+      /^numberBySection:\s*.*$/m,
+      `numberBySection: ${captionNumbering === 'chapter' ? 1 : 0}`
+    ),
+    'utf-8'
+  )
 
   // 1. pandoc 版本 → 生成默认 reference.docx → 用 FormatSpec 改样式
   const { stdout: pandocVersionOut } = await execFileAsync(pandocCommand, ['--version'])
@@ -140,11 +175,11 @@ const prepareDocxPipeline = async(formatSpec: string): Promise<DocxPipeline> => 
     fail(`docx 排版需要 Python 3 与 python-docx（pip install python-docx）：${lastError}`)
   }
 
-  // 2. crossref 探测 + 版本校验。与 pandoc 的 WENLAN_PANDOC 同构：用户可以用
-  // 环境变量指向自装的 crossref，不内置二进制（GPL 合规）。
+  // 2. crossref 探测 + 版本校验。优先设置页配置的路径，其次环境变量；
+  // 都不给则自动探测（PATH / pandoc 同目录 / 安装目录）。不内置二进制（GPL 合规）。
   const crossref = await checkCrossref(
     pandocVersion,
-    process.env.WENLAN_PANDOC_CROSSREF,
+    configuredCrossrefPath() || process.env.WENLAN_PANDOC_CROSSREF,
     pandocCommand
   )
   if (!crossref.command || !crossref.matched) {
@@ -155,8 +190,20 @@ const prepareDocxPipeline = async(formatSpec: string): Promise<DocxPipeline> => 
     '--number-sections',
     '-M', 'chapters',
     '--filter', crossref.command!,
-    '-M', `crossrefYaml=${crossrefYaml}`,
+    '-M', `crossrefYaml=${crossrefYamlPath}`,
     '--lua-filter', tocFilter,
+    // 手写编号标题标 unnumbered、其余仍自动编号（见 auto-heading-number.lua）
+    '--lua-filter', numberingFilter,
+    // 普通题注缺号时自动补；手写编号原样保留（见 auto-caption-number.lua）
+    '--lua-filter', captionFilter,
+    '-M', `caption-numbering=${captionNumbering}`,
+    '-M', `captionNumbering=${captionNumbering}`,
+    '-M', `caption-chapter-level=${captionChapterLevel}`,
+    '-M', `captionChapterLevel=${captionChapterLevel}`,
+    // 可选：清除中文与英文/数字块之间的空格（默认 keep，见 normalize-cjk-space.lua）
+    '--lua-filter', spaceFilter,
+    '-M', `cjk-latin-space=${cjkLatinSpace}`,
+    '-M', `cjkLatinSpace=${cjkLatinSpace}`,
     '--toc',
     '--citeproc',
     '--csl', cslPath,
@@ -169,7 +216,9 @@ const prepareDocxPipeline = async(formatSpec: string): Promise<DocxPipeline> => 
       await runPythonScript([finishScript, '--docx', outPath, '--format', specPath])
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error)
-      throw new Error(`docx 收尾处理失败（分节页码 / 目录 / 封面）：${detail}`)
+      throw new Error(`docx 收尾处理失败（分节页码 / 目录 / 封面）：${detail}`, {
+        cause: error
+      })
     }
   }
   return { referencePath, extraArgs, finish, cleanup }

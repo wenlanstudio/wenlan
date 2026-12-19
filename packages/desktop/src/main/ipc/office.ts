@@ -40,6 +40,8 @@ interface PreviousCopy {
 interface OfficeExportRequest {
   markdown: string
   formatSpec?: string
+  /** true = formatSpec 是合成的 thesis-lite 默认（文档未声明 format）。 */
+  formatLite?: boolean
   sourceDir?: string
   title?: string
   superSubScript?: boolean
@@ -58,6 +60,8 @@ export interface OfficeExportResult {
   size?: number
   /** shell.openPath 的错误文本；'' 或 undefined = 已成功交给默认 Office。 */
   openError?: string
+  /** 非致命降级说明（如 lite 缺 python 回退默认样式），成功时也可能有值。 */
+  warning?: string
   error?: string
 }
 
@@ -70,6 +74,8 @@ export interface OfficePreviewResult {
   engine?: PdfEngine
   mtimeMs?: number
   size?: number
+  /** 非致命降级说明，成功时也可能有值。 */
+  warning?: string
   error?: string
 }
 
@@ -136,6 +142,8 @@ interface ExportedDocx {
   stem: string
   mtimeMs: number
   size: number
+  /** 非致命降级说明（lite 回退裸 pandoc），转发给 renderer 提示。 */
+  warning?: string
 }
 
 /**
@@ -161,7 +169,14 @@ const exportDocxCore = async(req: OfficeExportRequest): Promise<ExportedDocx> =>
     texMathDoubleBackslash: req.texMathDoubleBackslash === true
   }, extensions)
   // crossref 的 `{#fig:id}` / `{.unnumbered}` 只有 markdown reader 解析。
-  const docx = req.formatSpec ? await prepareDocxPipeline(req.formatSpec) : null
+  // lite = 文档未声明 format 的合成默认（thesis 外观，不编号不目录）；python
+  // 缺失时返回 null，回退裸 pandoc 并带上提示，不挡导出。
+  const docx = req.formatSpec
+    ? await prepareDocxPipeline(req.formatSpec, { lite: req.formatLite === true })
+    : null
+  const warning = !docx && req.formatSpec
+    ? '未检测到 Python / python-docx，本次导出回退默认样式（未应用论文排版）'
+    : undefined
   const effectiveReader = docx ? docxReaderFrom(reader, extensions) : reader
   try {
     await pandoc.toFile('docx', outPath, req.markdown, {
@@ -177,7 +192,7 @@ const exportDocxCore = async(req: OfficeExportRequest): Promise<ExportedDocx> =>
   }
 
   const stat = fs.statSync(outPath)
-  return { outPath, stem, mtimeMs: stat.mtimeMs, size: stat.size }
+  return { outPath, stem, mtimeMs: stat.mtimeMs, size: stat.size, warning }
 }
 
 export const registerOfficeHandlers = (): void => {
@@ -193,7 +208,7 @@ export const registerOfficeHandlers = (): void => {
     req: OfficeExportRequest
   ): Promise<OfficeExportResult> => {
     try {
-      const { outPath, stem, mtimeMs, size } = await exportDocxCore(req)
+      const { outPath, stem, mtimeMs, size, warning } = await exportDocxCore(req)
       const openError = await shell.openPath(outPath)
       pruneOldCopies(stem)
       return {
@@ -201,7 +216,8 @@ export const registerOfficeHandlers = (): void => {
         filePath: outPath,
         mtimeMs,
         size,
-        openError: openError || ''
+        openError: openError || '',
+        warning
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err)
@@ -229,7 +245,7 @@ export const registerOfficeHandlers = (): void => {
     }
     try {
       reportStage('docx')
-      const { outPath, stem, mtimeMs, size } = await exportDocxCore(req)
+      const { outPath, stem, mtimeMs, size, warning } = await exportDocxCore(req)
       pruneOldCopies(stem)
       reportStage('word')
       const converted = await convertDocxToPdf(outPath)
@@ -240,6 +256,7 @@ export const registerOfficeHandlers = (): void => {
           docxPath: outPath,
           mtimeMs,
           size,
+          warning,
           error: converted.error || 'PDF 转换失败'
         }
       }
@@ -250,7 +267,8 @@ export const registerOfficeHandlers = (): void => {
         pdfBytes: converted.pdfBytes,
         engine: converted.engine,
         mtimeMs,
-        size
+        size,
+        warning
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err)

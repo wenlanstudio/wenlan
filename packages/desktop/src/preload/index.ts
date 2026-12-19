@@ -22,13 +22,7 @@ import type {
 } from '@shared/types/ipc'
 import type {
   Md2rEngineConfigPatch,
-  Md2rEvent,
-  Md2rFillTodosOpts,
-  Md2rGuardOpts,
-  Md2rLabReportOpts,
-  Md2rSetTeacherTraceOpts,
-  Md2rStepsOpts,
-  Md2rTraceStateOpts
+  Md2rEvent
 } from '@shared/types/mdcode2run'
 import type {
   AuthActionResult,
@@ -412,14 +406,6 @@ const mdcode2runAPI = {
   dispose: (opts: { docPath: string }) => invoke('mt::mdcode2run::dispose', opts),
   stopJob: (opts: { docPath: string; jobId: string }) =>
     invoke('mt::mdcode2run::job-stop', opts),
-  // ── P1 教学接线：教师录制 trace 定序，学生执行记录给事实（两源绝不混）──
-  setTeacherTrace: (opts: Md2rSetTeacherTraceOpts) =>
-    invoke('mt::mdcode2run::set-teacher-trace', opts),
-  traceState: (opts: Md2rTraceStateOpts) => invoke('mt::mdcode2run::trace-state', opts),
-  steps: (opts: Md2rStepsOpts) => invoke('mt::mdcode2run::steps', opts),
-  guard: (opts: Md2rGuardOpts) => invoke('mt::mdcode2run::guard', opts),
-  fillTodos: (opts: Md2rFillTodosOpts) => invoke('mt::mdcode2run::fill-todos', opts),
-  labReport: (opts: Md2rLabReportOpts) => invoke('mt::mdcode2run::lab-report', opts),
   // ── 引擎层配置（设置面板读写 ~/.wenlan/mdcode2run.json）──
   getEngineConfig: () => invoke('mt::mdcode2run::get-engine-config'),
   setEngineConfig: (patch: Md2rEngineConfigPatch) =>
@@ -457,45 +443,13 @@ const authAPI = {
   }
 }
 
-type WsMessage = { type: string; content: Record<string, unknown> }
-type WsStatus = { connected: boolean; sessionId: number | null }
-
-// 课堂 ws：renderer 只发语义动作，token 与连接句柄留在 main。
-const teachingSocketAPI = {
-  join: (releaseId: number) => invoke('teaching::ws-join', releaseId),
-  host: (releaseId: number) => invoke('teaching::ws-host', releaseId),
-  autoHost: (): Promise<TeachingAutoResult> => invoke('teaching::ws-auto'),
-  page: (page: number): Promise<void> => invoke('teaching::ws-page', page),
-  follow: (locked: boolean): Promise<void> => invoke('teaching::ws-follow', locked),
-  end: (sessionId: number | null): Promise<void> => invoke('teaching::ws-end', sessionId),
-  leave: (): Promise<void> => invoke('teaching::ws-leave'),
-  raceQuestions: (): Promise<{ ok: boolean; error?: string }> =>
-    invoke('teaching::ws-race-questions'),
-  raceOpen: (questionId: number, limitSec: number): Promise<{ ok: boolean; error?: string }> =>
-    invoke('teaching::ws-race-open', questionId, limitSec),
-  raceClose: (openId: number): Promise<void> => invoke('teaching::ws-race-close', openId),
-  raceVoid: (openId: number): Promise<void> => invoke('teaching::ws-race-void', openId),
-  raceAnswer: (openId: number, choice: number): Promise<void> =>
-    invoke('teaching::ws-race-answer', openId, choice),
-  onMessage: (listener: (message: WsMessage) => void): (() => void) => {
-    const sub = (_e: IpcRendererEvent, message: WsMessage): void => listener(message)
-    ipcRenderer.on('teaching::ws-message', sub)
-    return () => ipcRenderer.removeListener('teaching::ws-message', sub)
-  },
-  onStatus: (listener: (status: WsStatus) => void): (() => void) => {
-    const sub = (_e: IpcRendererEvent, status: WsStatus): void => listener(status)
-    ipcRenderer.on('teaching::ws-status', sub)
-    return () => ipcRenderer.removeListener('teaching::ws-status', sub)
-  }
-}
-
 // 课程工作区：根目录位置与目录选择都在 main（偏好 + 原生对话框）。
 const teachingWorkspaceAPI = {
   getProjectsRoot: (): Promise<string> => invoke('teaching::get-projects-root'),
   openProjectsRoot: (options?: { activateTab?: boolean }): Promise<string> =>
     invoke('teaching::open-projects-root', options),
   chooseProjectsRoot: (): Promise<string | null> => invoke('teaching::choose-projects-root'),
-  // E4 实验副本：落盘（同 releaseId 保留本地回填成果）/ 回填写回（sidecar 校验）。
+  // 课程文档副本落盘：同 releaseId 保留本地笔记，换发布物整篇重写。
   labCopyPut: (opts: {
     courseKey: string
     fileName: string
@@ -504,9 +458,7 @@ const teachingWorkspaceAPI = {
     force?: boolean
     confirmOverwrite?: boolean
   }): Promise<{ docPath: string; kept: boolean; conflict: boolean }> =>
-    invoke('teaching::lab-copy-put', opts),
-  labDocWrite: (opts: { docPath: string; content: string }): Promise<boolean> =>
-    invoke('teaching::lab-doc-write', opts)
+    invoke('teaching::lab-copy-put', opts)
 }
 
 try {
@@ -525,7 +477,6 @@ try {
   contextBridge.exposeInMainWorld('mdcode2run', mdcode2runAPI)
   contextBridge.exposeInMainWorld('auth', authAPI)
   contextBridge.exposeInMainWorld('project', projectAPI)
-  contextBridge.exposeInMainWorld('teachingSocket', teachingSocketAPI)
   contextBridge.exposeInMainWorld('teachingWorkspace', teachingWorkspaceAPI)
 } catch (error) {
   console.error(error)

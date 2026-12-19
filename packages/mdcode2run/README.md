@@ -82,7 +82,6 @@ info-string 的权威规则见 [`FENCE.md`](./FENCE.md)（语法、冲突矩阵�
 | `job` | 作业模式 | 异步启动 + 日志流 + 树杀终止；与 demo/setup/file 互斥 |
 | `expect=<串>` | 断言块 | 执行后核对：输出面（stdout 与 text 合并）包含；`@路径` 文件存在非空；`@路径:串` 文件内容包含。与 demo/file/job 互斥 |
 | `timeout=<秒>` | 超时旋钮 | 块级**静默**超时：超过 N 秒无输出才终止（输出活动即续期，长任务不误杀）；非法值记 problem。与 demo/file/job 不冲突（不被消费） |
-| `todo class=…` | TODO 占位块 | **仅 mr project 档**：独立角色，▶ = 从学生工程回填（不执行）；`file=` 定位 / `method=` 方法级抽取，见 `FENCE.md §3` |
 
 （`session=`/`dialect=`/`workdir=` 已按 DESIGN §12 删除——六门课零需求。
 写它们记 `未知标注` problem、块降级展示；SQL 方言用直标围栏 ` ```hive ` 等。）
@@ -90,11 +89,7 @@ info-string 的权威规则见 [`FENCE.md`](./FENCE.md)（语法、冲突矩阵�
 > **作业体裁**（front-matter 带 `lab:` / `mr:` 段的可判分实验文档）：`kind:"lab"|"mr"`，
 > stage 片段（`java map` 等）与 `bash job` 提交块由文档级 `runDocument()` 管辖（块级 ▶ 收起），
 > 普通 bash/java/tunnel 块照旧可执行——见 `docs/MR-EXECUTOR.md`。
-> P1 教学接线（引擎侧已落地）：`runDocument()` 落 trace、`report.steps` 按教师录制 trace
-> 序、`stepsOf()` / `guardStep()` / `fillTodos()` / `labReportOf()` 供教学层消费；
-> 顺序只认 trace，`<!--step-->` 只做归组锚点。**教师录制 trace 走 `setTeacherTrace()`
-> 只作只读定序序列，不并入学生 journal**（`steps[].executed` 与守卫只认 `localRuns()`）
-> ——见 `docs/MR-EXECUTOR.md §11.4`。
+> `runDocument()` 每次运行落一条执行记录（`src=document`），与块级 ▶ 共用同一条时间线。
 
 ## 环境配置（preset 六层，DESIGN §4）
 
@@ -166,7 +161,7 @@ HiveServer2 常只监听集群节点的 `localhost:10000`，本机（尤其 Wind
 
 ```
 lib/                   引擎实现（bin 与测试之外的全部源码都在这层）
-  index.js             引擎门面（parse / locate / run / replay / journalOf / traceOf / traceEntries / setTeacherTrace / teacherTraceOf / localRuns / stepsOf / guardStep / traceLoad / replayTrace / runDocument / fillTodos / labReportOf / events）
+  index.js             引擎门面（parse / locate / run / replay / journalOf / traceOf / traceEntries / traceLoad / replayTrace / runDocument / events）
   journal.js           执行日志（全文档 ▶ 序列；result.session.seq + journalOf 供宿主渲染）
   trace.js             trace sidecar 纯函数层（JSONL 序列化/校验/重演计划；文件 I/O 在门面）
   preset.js            preset 六层解析核心（tech/course 装订 + 三护栏，纯函数）
@@ -178,8 +173,7 @@ lib/                   引擎实现（bin 与测试之外的全部源码都在�
   languages/           六个语言模块：认语言、查环境、给选项、路由 runner
   runners/             九个执行器：python(.session) / java(.session) / shell / powershell / query / hive(beeline) / job（纯 Node）
   mr/                  MR 执行器（hadoop 族，docs/MR-EXECUTOR.md）：JobSpec/RunReport 契约 +
-                       collect/scaffolds/build/backend 管线（M0–M5c 全绿）+ P1 教学接线
-                       （steps.js / todo.js / requires.js / guard.js，见 §11）
+                       collect/scaffolds/build/backend 管线（M0–M5c 全绿）+ 骨架依赖前置检查（requires.js）
 bin/mdcode2run.js      CLI（list / run / replay，--json 走契约）
 test/                   测试套件（run-all.js 自动纳管）；测试标本在 test/fixtures/；真实 JDK / anaconda / mysql / Hive
                        按 MDX_* 门控，缺环境时对应段自动跳过

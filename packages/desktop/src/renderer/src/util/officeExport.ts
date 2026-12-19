@@ -12,7 +12,13 @@
 import { DEFAULT_PLANTUML_SERVER } from '@shared/types/preferences'
 import { usePreferencesStore } from '@/store/preferences'
 import { substituteDiagramFences } from '@/util/pandocDiagramExport'
-import { applyPageDefaults, formatToJson, parseFormatSpec } from '@/util/formatSpec'
+import {
+  THESIS_PRESET,
+  applyPageDefaults,
+  formatToJson,
+  parseFormatSpec,
+  type FormatSpec
+} from '@/util/formatSpec'
 
 export interface OfficeCopy {
   path: string
@@ -27,6 +33,8 @@ export interface OfficeExportResult {
   size?: number
   /** '' 或 undefined = 已交给系统默认 Office；非空 = 没有可用 Office，需回退纸面。 */
   openError?: string
+  /** 非致命降级说明（lite 缺 python 回退默认样式），成功时也可能有值。 */
+  warning?: string
   error?: string
 }
 
@@ -38,6 +46,8 @@ export interface OfficePreviewResult {
   engine?: 'word'
   mtimeMs?: number
   size?: number
+  /** 非致命降级说明，成功时也可能有值。 */
+  warning?: string
   error?: string
 }
 
@@ -131,6 +141,8 @@ export const clearCachedPreview = (options: PreviewCacheOptions): void => {
 interface OfficeExportPayload {
   markdown: string
   formatSpec?: string
+  /** true = formatSpec 是合成的 thesis-lite 默认（文档未声明 format）。 */
+  formatLite?: boolean
   sourceDir?: string
   title?: string
   superSubScript: boolean
@@ -140,6 +152,20 @@ interface OfficeExportPayload {
   texMathSingleBackslash: boolean
   texMathDoubleBackslash: boolean
 }
+
+/**
+ * 未声明 `format` 的文档在 Office 链的默认排版：thesis 外观（lite）——字体/
+ * 字号/行距/三线表来自预设，页面几何吃设置页偏好；不注入章节编号、不插目录、
+ * 不跑 crossref（见 docxPipeline 的 lite 分支），标题保持作者手写的样子。
+ * `lite: true` 同时传给 finish_docx，跳过论文结构分节（首个 h1 不独占封面节）。
+ */
+const defaultLiteSpec = (): FormatSpec => ({
+  name: 'thesis',
+  lite: true,
+  styles: Object.fromEntries(
+    Object.entries(THESIS_PRESET).map(([slot, props]) => [slot, { ...props }])
+  ) as FormatSpec['styles']
+})
 
 const prepareOfficePayload = async(
   markdown: string,
@@ -156,13 +182,14 @@ const prepareOfficePayload = async(
     drawioServer: preferencesStore.drawioServer
   })
   const spec = parseFormatSpec(markdown)
-  const formatSpec = spec
-    ? formatToJson(applyPageDefaults(spec, preferencesStore))
-    : undefined
+  const formatSpec = formatToJson(
+    applyPageDefaults(spec ?? defaultLiteSpec(), preferencesStore)
+  )
 
   return {
     markdown: exportMarkdown,
     formatSpec,
+    formatLite: !spec,
     sourceDir: options.pathname ? window.path.dirname(options.pathname) : undefined,
     title: options.title,
     superSubScript: preferencesStore.superSubScript === true,

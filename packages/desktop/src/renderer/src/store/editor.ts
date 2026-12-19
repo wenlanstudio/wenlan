@@ -23,7 +23,7 @@ import { useMainStore } from '.'
 import { t } from '../i18n'
 import { debouncedSendBufferedState, sendBufferedState } from './bufferedState'
 import { substituteDiagramFences } from '@/util/pandocDiagramExport'
-import { formatToJson, parseFormatSpec } from '@/util/formatSpec'
+import { applyPageDefaults, formatToJson, parseFormatSpec } from '@/util/formatSpec'
 import type {
   IFileState,
   FileNotification,
@@ -1782,9 +1782,9 @@ export const useEditorStore = defineStore('editor', {
         formatSpec:
           target === 'docx'
             ? (() => {
-                const spec = parseFormatSpec(markdown)
-                return spec ? formatToJson(spec) : undefined
-              })()
+              const spec = parseFormatSpec(markdown)
+              return spec ? formatToJson(applyPageDefaults(spec, preferencesStore)) : undefined
+            })()
             : undefined
       })
     },

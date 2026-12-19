@@ -10,7 +10,6 @@ import { onInternalChannel } from '../utils/internalIpc'
 import type BaseWindow from '../windows/base'
 import type Preference from '../preferences'
 import { WindowType } from '../windows/base'
-import { isVirtualDocument, parseExamUri } from '@shared/virtualDocument'
 import type { WindowTypeValue } from '../windows/base'
 import type EditorWindow from '../windows/editor'
 
@@ -423,19 +422,7 @@ class WindowManager extends TypedEmitter<WindowManagerEvents> {
         log.error(`Cannot find window id "${win.id}" to open file.`)
         return
       }
-      // 内存型考试卷（ASSESSMENT-DELIVERY §4.3）：教学 Tab 拉到服务端变体后，
-      // 用合成 URI + virtualMarkdown 调本通道——不读盘、不落盘、整链排除。
-      if (!isVirtualDocument({ pathname: filePath }) || typeof options.virtualMarkdown !== 'string') {
-        editor.openTab(filePath, options, true)
-        return
-      }
-      const parsed = parseExamUri(filePath)
-      if (!parsed) {
-        log.error(`[virtual-exam] malformed URI: ${filePath}`)
-        return
-      }
-      log.info(`[virtual-exam] open session=${parsed.sessionId} material=${parsed.materialId}`)
-      editor.openVirtualTab(parsed.sessionId, parsed.materialId, options.virtualMarkdown, options, true)
+      editor.openTab(filePath, options, true)
     })
 
     ipcMain.on('mt::window-tab-closed', (e, pathname: string) => {

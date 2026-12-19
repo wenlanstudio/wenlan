@@ -201,26 +201,19 @@ export interface StudentRelease {
   className: string
   courseId: number
   courseName: string
-  /** 课程代码（E4 副本落盘目录名：projectsRoot/{courseCode}/doc/，与教师侧 1:1 镜像） */
+  /** 课程代码（副本落盘目录名：projectsRoot/{courseCode}/doc/，与教师侧 1:1 镜像） */
   courseCode: string | null
-  /** 词表 v2：1讲义 2实验 3作业 5考试 6实训（4测试废弃并入 5） */
+  /** 发布物用途：现为常量 1（讲义）。服务端保留该字段以兼容已发布客户端。 */
   purpose: number
   publishTime: string
 }
 
-/** 学生版 md 拉取结果（StudentMarkdownRespVO，含 M3 实验字段） */
+/** 学生端讲义原文拉取结果（StudentMarkdownRespVO） */
 export interface StudentMarkdown {
   releaseId: number
+  /** 常量 1（讲义），同 StudentRelease.purpose。 */
   purpose: number
-  /** reading / assignable / original */
+  /** 常量 original：服务端原文，不做派生。 */
   variant: string
   md: string
-  /** M3：提交截止（作业/考试有值；实验/实训 NULL=不限时） */
-  closeAt?: string | null
-  /** M3：步骤锁序快照 JSON 数组字符串（实验类用途下发） */
-  stepOrder?: string | null
-  /** M3：教师录制 trace 侧车原文（实验类用途下发，客户端注入定序用） */
-  trace?: string | null
-  /** M3：派生缓存是否命中（仅派生变体有值） */
-  cached?: boolean | null
 }

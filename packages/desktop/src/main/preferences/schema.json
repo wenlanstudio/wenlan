@@ -470,6 +470,73 @@
     "type": "boolean",
     "default": true
   },
+  "crossrefPath": {
+    "description": "General--pandoc-crossref executable path; empty = auto detect (PATH / beside pandoc / install dirs / WENLAN_PANDOC_CROSSREF).",
+    "type": "string",
+    "default": ""
+  },
+  "docxPaper": {
+    "description": "Page--Paper size used by docx export; frontmatter paper: overrides it.",
+    "type": "string",
+    "enum": ["a4", "letter"],
+    "default": "a4"
+  },
+  "docxMarginTop": {
+    "description": "Page--Top margin (docx only; frontmatter format.page overrides).",
+    "type": "string",
+    "default": "2.5cm"
+  },
+  "docxMarginRight": {
+    "description": "Page--Right margin (docx only; frontmatter format.page overrides).",
+    "type": "string",
+    "default": "2.5cm"
+  },
+  "docxMarginBottom": {
+    "description": "Page--Bottom margin (docx only; frontmatter format.page overrides).",
+    "type": "string",
+    "default": "2.5cm"
+  },
+  "docxMarginLeft": {
+    "description": "Page--Left margin (docx only; frontmatter format.page overrides).",
+    "type": "string",
+    "default": "3.0cm"
+  },
+  "docxGutter": {
+    "description": "Page--Gutter (binding margin) for docx; frontmatter format.page overrides.",
+    "type": "string",
+    "default": "0cm"
+  },
+  "docxHeaderDistance": {
+    "description": "Page--Header distance from edge; frontmatter format.page overrides.",
+    "type": "string",
+    "default": "1.5cm"
+  },
+  "docxFooterDistance": {
+    "description": "Page--Footer distance from edge; frontmatter format.page overrides.",
+    "type": "string",
+    "default": "1.75cm"
+  },
+  "docxHeaderText": {
+    "description": "Page--Even-page header text; empty = use document title.",
+    "type": "string",
+    "default": ""
+  },
+  "docxAbstractPageNumber": {
+    "description": "Page--Abstract page numbering: none (default) or upperRoman (I, II...).",
+    "type": "string",
+    "enum": ["none", "upperRoman"],
+    "default": "none"
+  },
+  "docxTocContinueAbstract": {
+    "description": "Page--Continue abstract's Roman numbering in TOC; otherwise TOC restarts at I.",
+    "type": "boolean",
+    "default": true
+  },
+  "docxAlternateHeader": {
+    "description": "Page--Word odd/even headers. Off by default: one header shows title and chapter; on may insert blank pages when sections restart at 1.",
+    "type": "boolean",
+    "default": false
+  },
   "searchExclusions": {
     "description": "Searcher--List of glob patterns to exclude from search.--internal",
     "type": "array",

@@ -144,11 +144,11 @@ t("replayTrace：文档级条目不参与重演、不计入 total/stale", async 
   assert.deepStrictEqual(res, { total: 0, ran: 0, stale: [], stoppedAt: null })
 })
 
-t("RunReport 原样：记账不塞计分位；无 step 标记时 steps 为空", async () => {
+t("RunReport 原样：记账不塞计分位，也不附步骤位", async () => {
   const { engine } = mk()
   const r = await engine.runDocument(BAD)
   assert.ok(!("score" in r))
-  assert.ok(Array.isArray(r.steps) && r.steps.length === 0, "P1 steps 接线但标本无 <!--step-->")
+  assert.ok(!("steps" in r))
   assert.ok(Array.isArray(r.diagnostics) && r.asserts)
 })
 

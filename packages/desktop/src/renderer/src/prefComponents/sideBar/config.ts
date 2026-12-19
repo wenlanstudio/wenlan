@@ -7,6 +7,7 @@ import {
   Reading as SpellIcon,
   Operation as KeyBindingIcon,
   User as AccountIcon,
+  Tickets as PageIcon,
   Cpu as CodeExecIcon,
   Connection as ExternalAIIcon
 } from '@element-plus/icons-vue'
@@ -131,6 +132,12 @@ const allCategories = (): PrefCategory[] => [
     label: 'account',
     icon: AccountIcon,
     path: '/preference/account'
+  },
+  {
+    name: t('preferences.categories.page'),
+    label: 'page',
+    icon: PageIcon,
+    path: '/preference/page'
   },
   {
     name: t('preferences.categories.codeExec'),

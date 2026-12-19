@@ -78,6 +78,10 @@
 | `teacher-pptx` | PPTX 二进制 | 离线兜底：答案与载荷进该页备注（文件名标注由 wenshu 出） |
 | `student-pptx` | PPTX 二进制 | 学生版（发布物开关，默认关；按导出时刻插槽状态） |
 
+> 现状（2026-12）：wenshu 只消费 `teacher-deck`（后台放映预览）与 `student-deck`
+> （学生查阅页，课堂题恒占位）。课堂实时填充（M2b ws）已随考核链退役，`slotStates`
+> 与 pptx 系投影目前没有调用方，接口保留。
+
 **请求**
 
 ```json
@@ -100,6 +104,7 @@
 ## 5. 接口三：派生（学生版 md）
 
 `POST /v1/derive`——实验课与作业/考试的学生副本来源。按解析所得**行区间删除**，不做字符串匹配（SPEC §七）。
+讲义现已直发原文，本接口暂无调用方，保留为引擎能力。
 
 **请求**
 
@@ -134,7 +139,7 @@
 
 ## 7. 未定项（M2a 实现期校准）
 
-- `slotStates` 的插槽 DOM 替换协议（M2b ws 推送时 wenshu 与 deck 前端之间）——运行时交互，不属本 HTTP 契约，随 M2b 出 deck-protocol 文档。
+- ~~`slotStates` 的插槽 DOM 替换协议（M2b ws 推送时 wenshu 与 deck 前端之间）~~——随考核链退役，不再需要。
 - PPTX 二进制的流式 vs 临时文件（1.4G env 同机部署时内存充裕，倾向流式）。
 - parse 对超长讲义（>1MB md）是否分片——按 monorepo demo 体积判断不会到，先不做。
 

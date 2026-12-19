@@ -526,15 +526,11 @@ const electron = fallback({
   },
   mdcode2run: fallback({
     onEvent: () => () => {},
-    steps: async () => ({ steps: [] }),
     parse: async () => ({ blocks: [] }),
-    fillTodos: async () => ({ md: '' }),
-    guard: async () => ({ ok: true }),
     run: notAvailable('运行代码'),
     runDocument: notAvailable('运行代码'),
     stopJob: async () => undefined,
     resetSession: async () => undefined,
-    labReport: async () => ({ report: null }),
   }),
   // 浏览器版不接 AI：AI 依赖主进程与本机 agent，渲染层启动时会问一次能力，
   // 必须给「不可用」而不是空对象（空对象会让 capabilities 不是函数、启动直接崩）。
@@ -558,10 +554,10 @@ const electron = fallback({
       authListeners.add(listener)
       return () => authListeners.delete(listener)
     },
-    request: async (req: { url: string, method?: string, data?: unknown }) => {
-      // 账户自助接口（读资料/绑换手机号/改密码）由文枢网页代发——凭证在父页面。
-      // 返回形状与桌面版一致：{ ok, data?, error? }（账户页按 res.ok / res.error 消费）。
-      if (!isEmbedded()) return { ok: false, error: '请在文枢网页使用账户功能' }
+    request: async (req: { url: string, method?: string, data?: unknown, params?: Record<string, unknown> }) => {
+      // 账户自助接口与教学只读查询（课程/讲义/发布物列表、讲义正文）都由文枢网页代发——
+      // 凭证在父页面，白名单在 EditorView.vue。返回形状与桌面版一致：{ ok, data?, error? }。
+      if (!isEmbedded()) return { ok: false, error: '请在文枢网页使用此功能' }
       try {
         return { ok: true, data: await hostRequest('auth-request', req) }
       } catch (error) {
@@ -611,14 +607,6 @@ const electron = fallback({
     openTeaching: async () => undefined,
   }),
   project: fallback({}),
-  teachingSocket: fallback({
-    onMessage: () => () => {},
-    onOpen: () => () => {},
-    onClose: () => () => {},
-    connect: async () => undefined,
-    disconnect: () => {},
-    send: () => undefined,
-  }),
   teachingWorkspace: fallback({}),
   diagram: fallback({
     // 浏览器版没有主进程：本机渲染器一律不可用，图表走各自的兜底
@@ -657,7 +645,6 @@ const globals: Record<string, unknown> = {
   mdcode2run: electron.mdcode2run,
   auth: electron.auth,
   project: electron.project,
-  teachingSocket: electron.teachingSocket,
   teachingWorkspace: electron.teachingWorkspace,
   diagram: electron.diagram,
 }

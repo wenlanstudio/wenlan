@@ -21,7 +21,7 @@ const path = require("node:path")
 
 /** deck 资产前缀：与浏览器版开发态（packages/web/vite.config.ts）保持一致 */
 const DECK_PREFIXES = [
-  "/deck.html", "/dist/", "/quiz-deck.js", "/exec-present.js",
+  "/deck.html", "/dist/", "/exec-present.js",
   "/assets.json", "/katex/", "/lib/", "/themes/", "/fonts/",
 ]
 

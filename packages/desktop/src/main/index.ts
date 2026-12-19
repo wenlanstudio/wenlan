@@ -53,6 +53,7 @@ import { setMatplotlibSource, warmUpPythonDetection } from './ipc/matplotlib'
 import { loadEngineProfile } from './mdcode2run/registry'
 import { setGraphvizSource } from './ipc/graphviz'
 import { setPlantumlSource } from './ipc/plantuml'
+import { setCrossrefPathSource } from './utils/crossref'
 import { initAuthManager, getAuthManager } from './auth'
 import { initTeachingProjects } from './teaching/projectsRoot'
 import { initLabCopyHandlers } from './teaching/labCopy'
@@ -172,6 +173,8 @@ warmUpPythonDetection()
 // 图表渲染器路径（设置 → 图片 → 图表渲染）懒读偏好：改完下一次渲染即生效，不必重启。
 // 留空 = 自动探测——dot 走 GRAPHVIZ_DOT → 安装目录 → PATH，PlantUML 走
 // PLANTUML_JAR → 内置 jar，Java 走 PLANTUML_JAVA → JAVA_HOME → PATH（要 11+）。
+// crossref 路径同样懒读偏好：设置页改完立即对导出生效，env 由 findCrossref 兜底。
+setCrossrefPathSource(() => String(accessor.preferences.getItem('crossrefPath') ?? ''))
 setGraphvizSource(() => String(accessor.preferences.getItem('graphvizDotPath') ?? ''))
 setPlantumlSource(() => ({
   jarPath: String(accessor.preferences.getItem('plantumlJarPath') ?? ''),

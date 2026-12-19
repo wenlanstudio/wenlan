@@ -94,6 +94,21 @@ export interface IUserPreferences {
   watcherUsePolling?: boolean
   treePathExcludePatterns?: string[]
   showPandocConvert?: boolean
+  /** pandoc-crossref 可执行文件路径；留空 = 自动探测，env WENLAN_PANDOC_CROSSREF 仍可覆盖。 */
+  crossrefPath?: string
+  /** 页面设置 Tab 的导出默认值；文档 frontmatter format.page 优先。 */
+  docxPaper?: string
+  docxMarginTop?: string
+  docxMarginRight?: string
+  docxMarginBottom?: string
+  docxMarginLeft?: string
+  docxGutter?: string
+  docxHeaderDistance?: string
+  docxFooterDistance?: string
+  docxHeaderText?: string
+  docxAbstractPageNumber?: string
+  docxTocContinueAbstract?: boolean
+  docxAlternateHeader?: boolean
   [key: string]: unknown
 }
 

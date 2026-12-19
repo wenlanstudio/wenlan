@@ -19,8 +19,6 @@ const block = (over: Partial<Md2rBlockInfo> = {}): Md2rBlockInfo => ({
   file: undefined,
   fileScope: 'chapter',
   expect: undefined,
-  todo: null,
-  fillable: false,
   problems: [],
   stage: null,
   mrOwned: false,

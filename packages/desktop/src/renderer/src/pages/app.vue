@@ -55,8 +55,6 @@
             <rename />
             <import-modal />
             <publish-dialog />
-            <quiz-console />
-            <student-quiz />
             <update-prompt />
           </div>
         </div>
@@ -107,8 +105,6 @@ import ExportSettingDialog from '@/components/exportSettings/index.vue'
 import Rename from '@/components/rename/index.vue'
 import ImportModal from '@/components/import/index.vue'
 import PublishDialog from '@/components/teaching/publishDialog.vue'
-import QuizConsole from '@/components/teaching/quizConsole.vue'
-import StudentQuiz from '@/components/teaching/studentQuiz.vue'
 import UpdatePrompt from '@/components/updatePrompt/index.vue'
 import bus from '@/bus'
 import { DEFAULT_STYLE } from '@/config'

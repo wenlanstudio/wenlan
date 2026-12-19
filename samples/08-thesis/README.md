@@ -106,6 +106,28 @@ cover:
 
 > 文览不内置 pandoc-crossref（GPL 工具，与 MIT 分发有合规冲突），按上面的方式用户自装；路径探测支持 PATH、pandoc 安装目录和 `WENLAN_PANDOC_CROSSREF` 覆盖。
 
+## 页面参数（只影响 docx）
+
+`format.page` 按学校模板声明页面几何，导出 docx 时写进 `w:pgMar` 与正文节页眉；页面视图和 PDF 不读这组参数：
+
+```yaml
+format:
+  preset: thesis
+  page:
+    margin-top: 2.5cm
+    margin-bottom: 2.5cm
+    margin-left: 3.0cm
+    margin-right: 2.5cm
+    gutter: 0.5cm           # 左侧装订线
+    header-distance: 1.5cm
+    footer-distance: 1.75cm
+    header-text: 本科毕业论文  # 仅正文节有；封面/摘要/目录节无页眉
+```
+
+不声明时用 Word 常规值兜底（上下 2.54cm、左右 3.18cm、页眉页脚 1.25cm、无装订线）。
+
+细化的排版项走 slot：`table.width: 100%` 铺满版心、`bibliography.hanging/tab-stop: 2ch` 做悬挂对齐、`keyword.text-indent: 0` 让关键词段顶格（标签黑体由导出器按前缀识别）。三者都有 thesis 预设默认值，改学校模板时才需要覆盖。
+
 ## 章节 / 图表 / 参考文献
 
 - **章节编号**：不要手写「第一章」「1.1」。写 `# 绪论`、`## 研究背景与意义`，docx 导出加 `--number-sections`，crossref 加 `-M chapters` 让图/表按章编号。摘要、Abstract、参考文献、致谢加 `{.unnumbered}`。

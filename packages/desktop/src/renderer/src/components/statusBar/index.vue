@@ -54,92 +54,13 @@
     >
       v{{ lastPublish.versionNo }} {{ t('teaching.statusPublished') }} · {{ lastPublish.releaseCount }} {{ t('teaching.statusClass') }}
     </button>
-    <!-- 教师端课堂入口（叠加态，不占新面板）：未开课时列出可开班的发布物，
-         开课后显示页号与在线人数，并提供结束课堂 / 跟随锁。 -->
-    <el-dropdown
-      v-if="canTeach && !isWindowFullScreen && !presentExclusive"
-      class="classroom-entry"
-      trigger="click"
-      @command="onClassroomCommand"
-    >
-      <button
-        class="status-teaching classroom"
-        :class="{ live: classroomActive, compact: narrow && !classroomActive }"
-        :title="classroom.error || t('teaching.classroomHint')"
-      >
-        <template v-if="classroomActive">
-          ● {{ t('teaching.classroomLive') }} {{ classroom.className }} · {{ t('teaching.classroomPage', { page: classroom.page ?? 1 }) }}
-          <template v-if="classroom.online">
-            · {{ classroom.online }}
-          </template>
-        </template>
-        <template v-else-if="narrow">
-          ▶
-        </template>
-        <template v-else>
-          {{ t('teaching.classroomStart') }} ▾
-        </template>
-      </button>
-      <template #dropdown>
-        <el-dropdown-menu>
-          <template v-if="classroomActive">
-            <el-dropdown-item command="quiz">
-              {{ t('teaching.quizMenu') }}
-            </el-dropdown-item>
-            <el-dropdown-item command="lock">
-              {{ classroom.followLocked ? t('teaching.classroomUnlock') : t('teaching.classroomLock') }}
-            </el-dropdown-item>
-            <el-dropdown-item
-              command="end"
-              divided
-            >
-              {{ t('teaching.classroomEnd') }}
-            </el-dropdown-item>
-          </template>
-          <template v-else-if="releases.length">
-            <el-dropdown-item
-              v-for="rel in releases"
-              :key="rel.releaseId"
-              :command="`start:${rel.releaseId}`"
-            >
-              {{ rel.className }}
-            </el-dropdown-item>
-          </template>
-          <el-dropdown-item
-            v-else
-            disabled
-          >
-            {{ t('teaching.classroomNoRelease') }}
-          </el-dropdown-item>
-        </el-dropdown-menu>
-      </template>
-    </el-dropdown>
-    <!-- 学生端：课程文档副本（E4 起可写）的来源与课堂跟随状态。不提供发布动作；
-         课堂进行中时可点进入放映跟随（「映」叶全屏，Esc 退回），不在课堂里则只是
-         一条静态指示。 -->
+    <!-- 学生端：讲义副本（可写，加笔记）的来源指示。不提供发布动作，只是一条静态指示。 -->
     <button
-      v-else-if="isStudent && openedRelease && authState.loggedIn && !isWindowFullScreen && !presentExclusive"
+      v-if="isStudent && openedRelease && authState.loggedIn && !isWindowFullScreen && !presentExclusive"
       class="status-teaching readonly"
-      :class="{ followable: classroom.connected }"
-      :title="classroom.error || t('teaching.writableCopy')"
-      @click="followClassroom"
+      :title="t('teaching.writableCopy')"
     >
       {{ openedRelease.materialName }} · {{ t('teaching.writableCopy') }} · {{ t('teaching.synced') }}
-      <template v-if="classroom.connected">
-        · {{ t('teaching.classroomFollowing') }} · {{ t('teaching.classroomPage', { page: classroom.page ?? 1 }) }}
-      </template>
-      <template v-else>
-        · {{ t('teaching.classroomWaiting') }}
-      </template>
-    </button>
-    <!-- 学生端课堂题入口：只读讲义里的题目卡是引用块、点不了，
-         独立浮层承载作答与揭晓结果；不抢占上面的放映跟随入口。 -->
-    <button
-      v-if="studentQuizAvailable && !isWindowFullScreen && !presentExclusive"
-      class="status-teaching quiz-entry"
-      @click="teachingStore.openStudentQuiz()"
-    >
-      ● {{ studentQuizResultReady ? t('teaching.studentQuizResultEntry') : t('teaching.studentQuizEntry') }}
     </button>
     <!-- 文档级指示器：放映/全屏时整组隐藏；「映」激活时只留换叶入口。 -->
     <div
@@ -268,14 +189,14 @@ import WordCount from '@/components/wordCount/index.vue'
  * 逐级细化，右侧三组位置固定。状态栏本身不随工具窗口开合移动。
  *
  * 窄窗（<900px）收纳（2026-12-05 用户裁决）：按钮一律 nowrap 杜绝逐字竖排；
- * 字数/行列号/只读锁/已发布 收进右侧「⋯」溢出菜单，工程徽标与未开课的课堂
- * 入口缩成图标（tooltip 全文），视图刻度是核心导航永远保留。
+ * 字数/行列号/只读锁/已发布 收进右侧「⋯」溢出菜单，工程徽标缩成图标
+ * （tooltip 全文），视图刻度是核心导航永远保留。
  */
 
 const editorStore = useEditorStore()
 const editorViewStore = useEditorViewStore()
 const teachingStore = useTeachingStore()
-const { lastPublish, openedRelease, classroom, race, studentQuiz } = storeToRefs(teachingStore)
+const { lastPublish, openedRelease } = storeToRefs(teachingStore)
 const { state: authState, isStudent, isEducationUser } = storeToRefs(useAuthStore())
 
 const { currentFile, selectionWordCount, readOnly } = storeToRefs(editorStore)
@@ -323,51 +244,9 @@ const projectBadgeTitle = computed(() => projectInfo.value?.root || '')
 
 const wordCount = computed(() => currentFile.value?.wordCount)
 
-// —— 教师端课堂入口 ——
-// 能开班的发布物挂在当前文档的本地元数据上（发布时记下 releaseId + 班名）。
-// 这里只读不写：开班由 store 走 main 的 ws 通道，状态栏不持有连接。
-const releases = computed(() => {
-  const path = currentFile.value?.pathname
-  return path ? teachingStore.releasesFor(path) : []
-})
-const classroomActive = computed(
-  () => classroom.value.role === 'host' && classroom.value.sessionId != null
-)
-// 只有教师侧出现课堂 / 发布入口：未登录、常规用户、学生、学校租户无教师角色都不显示。
-// 浏览器版同样不出现：课堂与发布都在本地版，云文档面板不承载教学概念。
+// 只有教师侧出现发布入口：未登录、常规用户、学生、学校租户无教师角色都不显示。
+// 浏览器版同样不出现：发布在本地版，云文档面板不承载教学概念。
 const canTeach = computed(() => isEducationUser.value && !browserHost)
-// 学生端课堂题入口：发题中可作答，揭晓/作废后可看结果。
-const studentQuizAvailable = computed(
-  () =>
-    isStudent.value &&
-    (!!classroom.value.question || !!race.value.reveal || studentQuiz.value.voided)
-)
-const studentQuizResultReady = computed(
-  () => !!race.value.reveal || studentQuiz.value.voided
-)
-
-const onClassroomCommand = (command: string): void => {
-  if (command === 'end') {
-    void teachingStore.endClassroom()
-    return
-  }
-  if (command === 'lock') {
-    teachingStore.setFollowLocked(!classroom.value.followLocked)
-    return
-  }
-  if (command === 'quiz') {
-    const error = teachingStore.openQuizConsole()
-    if (error) ElMessage.warning(error)
-    return
-  }
-  if (!command.startsWith('start:')) return
-  const releaseId = Number(command.slice('start:'.length))
-  const target = releases.value.find((item) => item.releaseId === releaseId)
-  if (!target) return
-  void teachingStore.startClassroom(target).then((error) => {
-    if (error) ElMessage.error(`${t('teaching.errorPrefix')}：${error}`)
-  })
-}
 
 // 溢出菜单：窄窗时收纳只读锁/重新发布（字数与行列号是只读展示项）。
 const onOverflowCommand = (command: string): void => {
@@ -402,13 +281,6 @@ const toggleReadOnly = (): void => {
   // 学生端只读投影由教学树打开讲义时置位，不允许在界面上解锁。
   if (isStudent.value) return
   editorStore.TOGGLE_READ_ONLY()
-}
-
-/** 学生端：课堂进行中时进入「映」叶全屏跟随（Esc 退回）。
- *  不在课堂里（没进行中的会话）就什么都不做——读讲义不被打断。 */
-const followClassroom = (): void => {
-  if (!isStudent.value || !classroom.value.connected) return
-  editorViewStore.enterPresentImmersive()
 }
 </script>
 
@@ -457,18 +329,6 @@ const followClassroom = (): void => {
   flex-shrink: 0;
 }
 
-.status-teaching.classroom {
-  max-width: 280px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.status-teaching.classroom.compact {
-  width: 24px;
-  padding: 2px 4px;
-  text-align: center;
-}
-
 .status-teaching:hover {
   background: var(--sideBarItemHoverBg, rgba(0, 0, 0, 0.05));
 }
@@ -496,40 +356,6 @@ const followClassroom = (): void => {
 
 .status-teaching.readonly:hover {
   background: transparent;
-}
-
-/* 课堂进行中：指示变成「进入放映跟随」的入口，恢复可点态。 */
-.status-teaching.readonly.followable {
-  cursor: pointer;
-}
-
-.status-teaching.readonly.followable:hover {
-  background: var(--sideBarItemHoverBg, rgba(0, 0, 0, 0.05));
-}
-
-/* 教师端课堂入口：el-dropdown 会包一层 div，压平以免状态栏多出一行高度。 */
-.classroom-entry {
-  display: inline-flex;
-  align-items: center;
-  line-height: 1;
-}
-
-.status-teaching.classroom {
-  border: none;
-  background: transparent;
-  font: inherit;
-  color: inherit;
-  padding: 0 6px;
-  cursor: pointer;
-}
-
-.status-teaching.classroom.live {
-  color: var(--editorColor);
-  font-weight: 600;
-}
-
-.status-teaching.classroom:hover {
-  background: var(--sideBarItemHoverBg, rgba(0, 0, 0, 0.05));
 }
 
 .read-only-btn:disabled {

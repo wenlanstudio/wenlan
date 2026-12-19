@@ -3,6 +3,7 @@ import { spawn } from 'child_process'
 import path from 'path'
 import { isExecutableFile } from 'common/filesystem'
 import { resolveCommand } from './resolveCommand'
+import { normalizeDocxRels } from './docxRels'
 import type { PandocCommandInfo } from '@shared/types/pandoc'
 
 const pandocCommand = 'pandoc'
@@ -386,8 +387,15 @@ pandoc.toFile = async(
     })
     // An unknown writer exits before draining stdin; the EPIPE would be uncaught.
     proc.stdin.on('error', () => {})
-    proc.on('close', (code: number | null) => {
+    proc.on('close', async(code: number | null) => {
       if (code === 0) {
+        // pandoc 3.8.x 的 docx 里 header/footer 关系带未声明的 ns0: 前缀，Word
+        // 修复打开会丢掉其后的图片关系（正文只剩空框）。每个 docx 出口都过这里，
+        // 与文档是否声明 format 无关；修补失败只告警，不拦导出。必须在 resolve
+        // 前完成——调用方（如 office 的 finish_docx）紧接着就会改同一文件。
+        if (to === 'docx') {
+          await normalizeDocxRels(outputPath)
+        }
         resolve({ warnings: errorOutput.trim() })
       } else {
         // stderr names the offending source position, so prefer it to the code.

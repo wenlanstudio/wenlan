@@ -475,7 +475,7 @@ onMounted(async () => {
 }
 
 /* --deleteColor 在 dark 主题里被设成了蓝色，不能当错误色用；
-   沿用项目里 studentQuiz.vue 的 EP 内置 danger 变量。 */
+   改用 Element Plus 内置的 danger 变量。 */
 .save-error {
   color: var(--el-color-danger);
   font-size: 13px;

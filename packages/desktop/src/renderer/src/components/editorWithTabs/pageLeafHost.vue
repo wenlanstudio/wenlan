@@ -324,6 +324,23 @@ const applyResult = (result: OfficePreviewResult, fromCache: boolean): void => {
     ? '已排版（复用缓存）'
     : `已排版 · ${new Date().toLocaleTimeString()}`
   errorMsg.value = ''
+  notifyLiteFallback(result.warning)
+}
+
+/** lite 回退提示每文档只弹一次，切视图/刷新不重复轰炸。 */
+const liteFallbackNotified = new Set<string>()
+const notifyLiteFallback = (warning: string | undefined): void => {
+  if (!warning) return
+  const key = currentPathname.value || `title:${currentTitle.value}`
+  if (liteFallbackNotified.has(key)) return
+  liteFallbackNotified.add(key)
+  void notice.notify({
+    type: 'info',
+    title: '排版降级',
+    message: `${warning}。声明 format（如 preset: thesis）可获得完整论文排版。`,
+    time: 0,
+    dismissOnClick: true
+  }).catch(() => {})
 }
 
 /**

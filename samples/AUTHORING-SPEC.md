@@ -61,76 +61,106 @@ theme: lecture
 
 ### 1.1 封面、页眉页脚、放映
 
-| 键               | 取值                        | 默认      | 说明                                                                             |
-| ---------------- | --------------------------- | --------- | -------------------------------------------------------------------------------- |
-| `title`          | 文本                        | 无        | 文档题名。写了就自动生成封面页；不写就没有封面                                   |
-| `subtitle`       | 文本                        | 无        | 封面副标题                                                                       |
-| `author`         | 文本                        | 无        | 封面作者                                                                         |
-| `date`           | 文本                        | 无        | 封面日期，原样显示                                                               |
+| 键               | 取值                        | 默认      | 说明                                                                                                                                                               |
+| ---------------- | --------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `title`          | 文本                        | 无        | 文档题名。写了就自动生成封面页；不写就没有封面                                                                                                                     |
+| `subtitle`       | 文本                        | 无        | 封面副标题                                                                                                                                                         |
+| `author`         | 文本                        | 无        | 封面作者                                                                                                                                                           |
+| `date`           | 文本                        | 无        | 封面日期，原样显示                                                                                                                                                 |
 | `cover`          | 缩进映射（见下）            | 无        | docx 封面学校字段，仅配合 `format` 生效：`school` 置顶成校名大字，其余按 学院/专业/班级/学号/指导教师 译成「标签：值」，键序即显示顺序；未登记键原样输出「键：值」 |
-| `datetime`       | 文本                        | 无        | `date` 的别名；两个都写时 `date` 优先                                            |
-| `book`           | 文本                        | 无        | 书名或课程名，显示在页眉左侧；没写时用 `title`                                   |
-| `header`         | `true` / `false` / `"文本"` | `true`    | 页眉。文本里可用变量 `%book` `%title` `%author` `%date` `%page` `%total` `%path` |
-| `footer`         | `true` / `false` / `"文本"` | `true`    | 页脚，用法同 `header`                                                            |
-| `keywords`       | `A, B` 或 `[A, B]`          | 无        | 关键词；正文里出现就高亮，标题和代码块里不高亮                                   |
-| `headingDivider` | 1–6                         | `3`       | 第几级标题起，每出现一次就另起一页                                               |
-| `theme`          | `lecture` / `sunset`        | `lecture` | 主题名；写错回退 `lecture`                                                       |
-| `paginate`       | `true`                      | 不打页码  | 页脚打页码，必须严格写 `true`                                                    |
-| `show`           | `page` / `element`          | `page`    | 放映形态：整页全显 / 逐元素揭示                                                  |
-| `page`           | `true` / `false`            | `true`    | 仅 `show: page` 时有效：`true` 逐元素游走，`false` 整页翻                        |
-| `toc`            | `true` / `false` / 1–6      | `true`    | 章节目录页；数字表示子项列到第几级；全篇不足两章时不插                           |
-| `stepLines`      | `true` / `false`            | `false`   | 放映时代码块逐行步进                                                             |
-| `semicolons`     | `false`                     | 开        | 只有写 `false` 才关闭「全角分号短句自动转列表」                                  |
+| `datetime`       | 文本                        | 无        | `date` 的别名；两个都写时 `date` 优先                                                                                                                              |
+| `book`           | 文本                        | 无        | 书名或课程名，显示在页眉左侧；没写时用 `title`                                                                                                                     |
+| `header`         | `true` / `false` / `"文本"` | `true`    | 页眉。文本里可用变量 `%book` `%title` `%author` `%date` `%page` `%total` `%path`                                                                                   |
+| `footer`         | `true` / `false` / `"文本"` | `true`    | 页脚，用法同 `header`                                                                                                                                              |
+| `keywords`       | `A, B` 或 `[A, B]`          | 无        | 关键词；正文里出现就高亮，标题和代码块里不高亮                                                                                                                     |
+| `headingDivider` | 1–6                         | `3`       | 第几级标题起，每出现一次就另起一页                                                                                                                                 |
+| `theme`          | `lecture` / `sunset`        | `lecture` | 主题名；写错回退 `lecture`                                                                                                                                         |
+| `paginate`       | `true`                      | 不打页码  | 页脚打页码，必须严格写 `true`                                                                                                                                      |
+| `show`           | `page` / `element`          | `page`    | 放映形态：整页全显 / 逐元素揭示                                                                                                                                    |
+| `page`           | `true` / `false`            | `true`    | 仅 `show: page` 时有效：`true` 逐元素游走，`false` 整页翻                                                                                                          |
+| `toc`            | `true` / `false` / 1–6      | `true`    | 章节目录页；数字表示子项列到第几级；全篇不足两章时不插                                                                                                             |
+| `stepLines`      | `true` / `false`            | `false`   | 放映时代码块逐行步进                                                                                                                                               |
+| `semicolons`     | `false`                     | 开        | 只有写 `false` 才关闭「全角分号短句自动转列表」                                                                                                                    |
 
 ### 1.2 纸面与文档格式
 
-| 键           | 取值                      | 默认             | 说明                                                                                                                                       |
-| ------------ | ------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `paper`      | `a4` / `letter`           | `a4`             | 纸型。键名必须小写 `paper`，值不分大小写                                                                                                   |
-| `format`     | `thesis` 或 `format:` 覆盖块 | 无（原始样式）   | 文档格式 spec。写了才启用论文排版层，页视图 / PDF / docx 三处同一份 spec；不写就保持文览原始（MarkText 时代）样式，docx 也不套论文排版。未知预设回退 `thesis` |
-| `paperTheme` | `thesis`                  | 无               | 旧键，仍认（只作用于页视图）；新文档只写 `format`，两者同现时 `format` 优先                                                                |
+| 键           | 取值                         | 默认           | 说明                                                                                                                                                          |
+| ------------ | ---------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `paper`      | `a4` / `letter`              | `a4`           | 纸型。键名必须小写 `paper`，值不分大小写                                                                                                                      |
+| `format`     | `thesis` 或 `format:` 覆盖块 | 无（原始样式） | 文档格式 spec。写了才启用论文排版层，页视图 / PDF / docx 三处同一份 spec；不写就保持文览原始（MarkText 时代）样式，docx 也不套论文排版。未知预设回退 `thesis` |
+| `paperTheme` | `thesis`                     | 无             | 旧键，仍认（只作用于页视图）；新文档只写 `format`，两者同现时 `format` 优先                                                                                   |
 
 `format:` 覆盖块（`preset` 可省，默认 `thesis`；未写的属性继承预设）：
 
 ```yaml
 format:
   preset: thesis
+  crossref:
+    numbering: chapter # 默认：每章独立编号（图 3-2）；global：全文顺序编号（图 2）
+    chapter-level: 2 # 章标题的 markdown 级别（本模板 ## 第3章）
+  typography:
+    cjk-latin-space: keep # 默认 keep；remove 清除中文与英文/数字块之间的空格
   body:
-    font-size: 14pt        # 预设 12pt
-    line-height: 1.6       # 预设 1.5
+    font-size: 14pt # 预设 12pt
+    line-height: 1.6 # 预设 1.5
   h1:
     font-size: 18pt
   caption:
     font-size: 11pt
   table:
+    width: 100% # 铺满版心；三线表见预设
     border-top: 2pt solid #000
     border-bottom: 0.5pt solid #000
+  bibliography:
+    hanging: 2ch # 悬挂 2 字符（citeproc 的 [n] 后已有制表符）
+    tab-stop: 2ch
+  page:
+    margin-top: 2.5cm
+    margin-bottom: 2.5cm
+    margin-left: 3.0cm
+    margin-right: 2.5cm
+    gutter: 0.5cm # 左侧装订线
+    header-distance: 1.5cm
+    footer-distance: 1.75cm
+    header-text: 本科毕业论文
 ```
 
-| 槽           | 预设                                                 | 可覆盖属性（CSS 属性名，值用 CSS 值）                                     |
-| ------------ | ---------------------------------------------------- | ------------------------------------------------------------------------- |
-| `body`       | 宋体小四 12pt、1.5 倍行距、首行 2 字符               | `font-family` `font-size` `line-height` `text-indent` `color` `margin`    |
-| `h1`–`h4`    | h1 黑体 16pt 居中；h2 14pt；h3/h4 12pt               | `font-family` `font-size` `font-weight` `text-align` `text-indent` `margin` |
-| `table`      | 表文 10.5pt 居中；顶/底线 1.5pt、栏目线 0.75pt       | `font-size` `text-align` `border-top` `border-bottom`                     |
-| `caption`    | 10.5pt 居中不缩进                                    | `font-size` `text-align` `text-indent`                                    |
-| `blockquote` | 两侧缩进 2em、无左边线                               | `margin` `text-indent` `border-left`                                      |
-| `code`       | 10.5pt                                               | `font-size`                                                               |
+| 槽             | 预设                                        | 可覆盖属性（CSS 属性名，值用 CSS 值）                                       |
+| -------------- | ------------------------------------------- | --------------------------------------------------------------------------- |
+| `body`         | 宋体小四 12pt、1.5 倍行距、首行 2 字符      | `font-family` `font-size` `line-height` `text-indent` `color` `margin`      |
+| `h1`–`h4`      | h1 黑体 16pt 居中；h2 14pt 居中；h3/h4 12pt | `font-family` `font-size` `font-weight` `text-align` `text-indent` `margin` |
+| `table`        | 表文 10.5pt 居中；三线表；铺满版心          | `font-size` `text-align` `width` `border-top` `border-bottom`               |
+| `caption`      | 10.5pt 居中不缩进                           | `font-size` `text-align` `text-indent`                                      |
+| `blockquote`   | 两侧缩进 2em、无左边线                      | `margin` `text-indent` `border-left`                                        |
+| `code`         | 10.5pt                                      | `font-size`                                                                 |
+| `bibliography` | 五号 10.5pt、1.25 倍、悬挂 2 字符           | `font-size` `line-height` `text-indent` `hanging` `tab-stop`                |
+| `keyword`      | 首行不缩进                                  | `text-indent`                                                               |
 
-- `text-indent: 2ch` 的语义是「2 个字符」：CSS 侧编译为 `2em`，docx 侧写 `w:firstLineChars="200"`。
-- docx 目前映射 `font-family` `font-size` `font-weight` `color` `line-height` `text-indent` `text-align` `margin` 与表格 `border-*`；`color` 不写时标题等样式显式去掉 pandoc 默认主题色（h1/h2 原为蓝色）；链接颜色、脚注字号、h5/h6 仅页视图/PDF 生效。
-- 声明 `format` 的 docx 收尾（`static/docx/finish_docx.py`）：分节页码（封面不编、摘要/目录罗马数字、正文从 1）、目录挪到正文前且标题「目　录」独立成页、每个一级标题另起一页、`cover:` 封面字段、`paper:`（a4/letter，缺省 a4）同步纸型（页边距按 Word 常规）、写 `w:updateFields` 让 Word 打开自动刷新目录域。
+- `text-indent: 2ch` 的语义是「2 个字符」：CSS 侧编译为 `2em`，docx 侧写 `w:firstLineChars="200"`；`hanging: 2ch` / `tab-stop: 2ch` 同理换算成 twips 写 `w:hanging` 与 `w:tabs`。
+- `page:` 只服务 docx：边距/装订线/页眉页脚距离写 `w:pgMar`，`header-text` 写正文节页眉（封面、摘要/目录节无页眉）；纸面视图/PDF 仍按 `paper:` 与各自默认边距，不读 `page:`。
+- docx 目前映射 `font-family` `font-size` `font-weight` `font-style` `color` `line-height` `text-indent` `text-align` `margin`、表格 `border-*`/`width`、文献 `hanging`/`tab-stop`；`color` 不写时标题等样式显式去掉 pandoc 默认主题色（h1/h2 原为蓝色），`font-style: normal` 把 pandoc 默认的斜体题注改成正体；链接颜色、脚注字号、h5/h6 仅页视图/PDF 生效。
+- 表格字号落到 pandoc 的单元格段落样式 `Compact`（基于 BodyText→Normal），不应留在 `Table` 样式（那只是表格边框/宽度）；`table.width: 100%` 写样式级 `tblW`，但 pandoc 在每个表格实例上写 `tblW=auto` 会覆盖它——`finish_docx.py` 实例级改回 `pct 5000`、按版心宽均分 `gridCol`、补 `tblLayout=fixed`（否则 Word autofit 按内容重算，表格缩成窄条、中文拆行）。
+- 表格规格（`finish_docx.py` 实例级）：整体 `w:jc=center` 居中；表头行靠 pandoc 的 `w:tblHeader` 标记识别，整行 run 加粗、单元格下框线写 `w:bottom sz=12`（1.5pt，盖过 `insideH` 细线）成三线表栏目线；每行 `w:trHeight=340 twips`（0.6cm，`atLeast` 防折行裁字）；单元格段落单倍行距（`w:spacing line=240 lineRule=auto`）。图/表题注由 `caption` slot 保证居中 + `firstLineChars=0`（pandoc 的 Caption/ImageCaption/TableCaption 三样式都映射）。
+- 中英混排空格（docx，`static/docx/normalize-cjk-space.lua`）：`format.typography.cjk-latin-space: remove` 时，删除正文中「中文 ↔ 英文/数字块」之间的空格：`Spring Boot 是基于 Spring 生态` → `Spring Boot是基于Spring生态`，`独立成 jar 包` → `独立成jar包`。英文之间的空格（`Spring Boot`）保留；标题、图/表题注、代码块不动。默认 `keep`，不清。只作用在 docx 导出链，不动 md 源文件。
+- 图/表题注编号（docx，`static/docx/auto-caption-number.lua`）：面向「AI 按文览规范生成、题注不写编号」的 md。`**图　系统架构**` / `**表　技术选型**`（或图/表后跟空格、全角空格、冒号）自动补成 `图 4-3　系统架构` / `表 2-1　技术选型`；已手写编号（`图 3-1`、`图一`）原样保留。`format.crossref.numbering: chapter`（默认）按章编号、遇章标题归零，`global` 全文顺序编号；`chapter-level` 指定章标题的 markdown 级别（默认 2）。正文里的「如图 4-3」引用不会自动跟着改；要真交叉引用得改用 `@fig:id` / `@tbl:id` 原生语法。
+- 章节编号（docx，`static/docx/auto-heading-number.lua` + `finish_docx.py::_strip_title_number`）：标题**有手写编号就用手动、否则用 pandoc 自动编号**。Lua filter 逐个 Header 取纯文本，命中手写编号（第N章 / 第N章中文数字 / x.y / 一、 / （一） / 附录A）或结构性标题（题目/摘要/Abstract/参考文献/致谢/目录/附录）就加 `unnumbered`；pandoc 的 `--number-sections` 于是跳过它们，其余标题照常自动编号。注意 pandoc 的自动编号是烤进标题文本的纯文本（不是 Word 原生 numPr），所以判断必须在导出链做，Word 的「识别手动编号」帮不上。坑：pandoc docx writer 对 standalone 文档首个 h1 不遵守 unnumbered，仍写 `SectionNumber` run（`1`+tab），由 `_strip_title_number` 在 finish 阶段删掉（顺带避免题目被误判成正文起点）。全手写编号的模板不受混排跳号影响。
+- 正文两端对齐：`body.text-align: justify` 只在 CSS 侧落 `var(--fmt-body-text-align)`；docx 侧**不写进 Normal 样式**（`w:jc=justify` 与 `w:ind firstLineChars` 同现会让部分 Word 判「文件损坏」拒开），改由 `finish_docx.py` 逐正文段落写 `w:jc=both`（标题/题注/页眉页脚/文献/关键词/表格内段落跳过）。
+- 声明 `format` 的 docx 收尾（`static/docx/finish_docx.py`）：分节页码（封面无码；摘要默认无码，可开启大写罗马；目录大写罗马、默认与摘要连续；正文阿拉伯从 1）、目录挪到正文前且标题「目　录」独立成页且只收正文范围标题、每个一级标题另起一页、`cover:` 封面字段、`paper:`（a4/letter，缺省 a4）同步纸型、关键词段清首行缩进且「关键词：」落黑体、表格铺满版心、正文两端对齐、写 `w:updateFields` 让 Word 打开自动刷新目录域。
+- `page.alternate-header: true` 的论文规范（`finish_docx.py`）：正文按章拆成 `w:type=oddPage` 分节符——章标题落奇数页，章末为奇数页时 Word 自动补一张偶数空白页（无页眉页码）；只有正文首节写 `pgNumType decimal start=1`，其余节省略继承，页码连续，且奇偶页页脚都写 PAGE 域。奇数页（含章首页）页眉 = `header-text`（论文题目），偶数页页眉 = `STYLEREF "标题 2"` 当前章标题；关掉时退回单页眉「题目 + 章名」、不拆章节分节。坑：`w:type` 描述**当前节**相对前一节如何开始，最后一节（body/sectPr）也要设 oddPage，否则末章落在偶数页；`evenAndOddHeaders` 下 Word 偶数页只认 `w:footerReference w:type="even"`，漏写就整页无页码。
+- 目录收录范围（`finish_docx.py::_limit_toc_to_body`）：TOC 域指令加 `\b "WenlanBodyRange"`，正文起点到文档末尾加同名书签，题目 / 摘要 / Abstract 不进目录，参考文献等正文后置标题仍在。`\o "1-3"` 按**内建标题样式**收条目，段落实例写 `w:outlineLvl=9` 无效（实测），且摘要/Abstract 与章标题同为 Heading2，不能靠改样式排除（会破坏 STYLEREF 与章节分页）。
 
 `cover:` 块（顶层缩进映射，只配合 `format` 生效；键序即封面显示顺序）：
 
 ```yaml
 cover:
-  school: 信阳师范大学          # 置顶成校名大字，不打标签
-  college: 计算机与信息技术学院  # 学院：…
-  major: 计算机科学与技术        # 专业：…
-  class: 2022 级 1 班           # 班级：…
-  student-id: 2022012345        # 学号：…
-  advisor: 李四 教授             # 指导教师：…
+  school: 信阳师范大学 # 置顶成校名大字，不打标签
+  college: 计算机与信息技术学院 # 学院：…
+  major: 计算机科学与技术 # 专业：…
+  class: 2022 级 1 班 # 班级：…
+  student-id: 2022012345 # 学号：…
+  advisor: 李四 教授 # 指导教师：…
 ```
+
 - 导出带 `format` 的 docx 需要 pandoc、Python 3 + python-docx、以及与 pandoc 主.次版本匹配的 pandoc-crossref（或用 `WENLAN_PANDOC_CROSSREF` 指定路径）；详见 `samples/08-thesis/README.md`。
 
 ### 1.3 执行环境
@@ -422,16 +452,16 @@ JSON 字段：
 
 若工程根下存在 `samples/`，按下列相对路径读取；否则不要猜文览安装包路径，直接向用户要样例路径，或让用户从帮助菜单打开内置样例。
 
-| 要解决什么                       | 先读                  |
-| -------------------------------- | --------------------- |
-| 第一份讲义怎么起                 | `samples/00-start/`   |
-| 代码块怎么执行、写文件、核对结果 | `samples/01-exec/`    |
-| 题目怎么写、答案何时可见         | `samples/02-quiz/`    |
-| 代码块里怎么画图                 | `samples/03-diagram/` |
-| 分页、分栏、纸型、放映怎么控制   | `samples/04-layout/`  |
-| 怎么用断言核对运行结果           | `samples/05-assert/`  |
-| MapReduce 整篇讲义怎么组织       | `samples/06-mrjob/`   |
-| 用 Maven 跑普通 Java 工程        | `samples/07-maven/`   |
+| 要解决什么                            | 先读                                                                        |
+| ------------------------------------- | --------------------------------------------------------------------------- |
+| 第一份讲义怎么起                      | `samples/00-start/`                                                         |
+| 代码块怎么执行、写文件、核对结果      | `samples/01-exec/`                                                          |
+| 题目怎么写、答案何时可见              | `samples/02-quiz/`                                                          |
+| 代码块里怎么画图                      | `samples/03-diagram/`                                                       |
+| 分页、分栏、纸型、放映怎么控制        | `samples/04-layout/`                                                        |
+| 怎么用断言核对运行结果                | `samples/05-assert/`                                                        |
+| MapReduce 整篇讲义怎么组织            | `samples/06-mrjob/`                                                         |
+| 用 Maven 跑普通 Java 工程             | `samples/07-maven/`                                                         |
 | 写本科毕业论文、套论文排版、导出 docx | `samples/08-thesis/`（说明见其 `README.md`，最小覆盖示例 `format-demo.md`） |
 
 样例只是示例，不是规范。样例和本文件冲突时，以本文件为准，并提示用户修正样例。

@@ -6,8 +6,13 @@
  * 那个文件即可复用完整的论文排版链。待排版任务收敛后，删掉 file.ts 里的本地
  * 定义并改为 import 本模块即可，本模块即成为单一真相源。
  *
- * 缺 python / crossref / pandoc 时用明确报错挡住，不静默降级成裸 docx。
- * 只在文档声明了 `format` 时调用（未声明走 pandoc 默认模板 = 原始样式）。
+ * 两种形态（`opts.lite` 区分）：
+ * - 完整链（声明了 `format` 的文档，如论文）：编号、目录、题注编号、文献、
+ *   分节页码/页眉全套，缺 python / crossref / pandoc 时明确报错，不静默降级。
+ * - lite（未声明 `format` 的文档，页视图默认）：thesis 外观（reference.docx）
+ *   + finish 的分节页码/页眉，不注入章节编号、不插目录、不跑 crossref——标题
+ *   保持作者手写的样子。只依赖 pandoc + python；python 缺失时返回 null，由
+ *   调用方回退裸 pandoc（附 warning 提示），不挡导出。
  */
 import { execFile } from 'child_process'
 import { promisify } from 'util'
@@ -15,6 +20,7 @@ import fs from 'fs'
 import os from 'os'
 import path from 'path'
 import { app } from 'electron'
+import log from 'electron-log'
 import { resolvePandocCommand } from './pandoc'
 import {
   checkCrossref,
@@ -59,7 +65,11 @@ const runPythonScript = async(scriptArgs: string[], timeout = 30000): Promise<vo
   throw new Error(lastError)
 }
 
-export const prepareDocxPipeline = async(formatSpec: string): Promise<DocxPipeline> => {
+export const prepareDocxPipeline = async(
+  formatSpec: string,
+  opts: { lite?: boolean } = {}
+): Promise<DocxPipeline | null> => {
+  const lite = opts.lite === true
   const pandocCommand = (await resolvePandocCommand()).command
   if (!pandocCommand) throw new Error('docx 导出需要 pandoc，请先在设置页安装/指定 pandoc')
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wenlan-docx-'))
@@ -137,26 +147,39 @@ export const prepareDocxPipeline = async(formatSpec: string): Promise<DocxPipeli
     await runPythonScript([buildScript, '--format', specPath, '--base', basePath, '--out', referencePath])
   } catch (error) {
     const lastError = error instanceof Error ? error.message : String(error)
+    if (lite) {
+      // lite 只差一步样式：回退裸 pandoc（调用方拿 null 走默认模板并提示），
+      // 不像完整链那样硬报错——文档没声明 format，不该为默认排版拦住导出。
+      cleanup()
+      log.warn(`[docx-lite] python/python-docx 不可用，回退 pandoc 默认样式：${lastError}`)
+      return null
+    }
     fail(`docx 排版需要 Python 3 与 python-docx（pip install python-docx）：${lastError}`)
   }
 
-  // 2. crossref 探测 + 版本校验。优先设置页配置的路径，其次环境变量；
-  // 都不给则自动探测（PATH / pandoc 同目录 / 安装目录）。不内置二进制（GPL 合规）。
-  const crossref = await checkCrossref(
-    pandocVersion,
-    configuredCrossrefPath() || process.env.WENLAN_PANDOC_CROSSREF,
-    pandocCommand
-  )
-  const crossrefCommand = crossref.command
-  if (!crossrefCommand || !crossref.matched) {
-    cleanup()
-    throw new Error(crossrefInstallGuide(pandocVersion, crossref.info))
+  // 2. crossref 探测 + 版本校验（仅完整链；lite 不编号题注，不需要二进制）。
+  // 优先设置页配置的路径，其次环境变量；都不给则自动探测（PATH / pandoc 同
+  // 目录 / 安装目录）。不内置二进制（GPL 合规）。
+  let crossrefCommand: string | null | undefined
+  if (!lite) {
+    const crossref = await checkCrossref(
+      pandocVersion,
+      configuredCrossrefPath() || process.env.WENLAN_PANDOC_CROSSREF,
+      pandocCommand
+    )
+    crossrefCommand = crossref.command
+    if (!crossrefCommand || !crossref.matched) {
+      cleanup()
+      throw new Error(crossrefInstallGuide(pandocVersion, crossref.info))
+    }
   }
 
-  const extraArgs = [
+  // lite 不注入编号/目录/题注/文献处理：标题保持作者手写的样子。
+  const liteArgs = ['--reference-doc', referencePath]
+  const fullArgs = [
     '--number-sections',
     '-M', 'chapters',
-    '--filter', crossrefCommand,
+    '--filter', crossrefCommand!,
     '-M', `crossrefYaml=${crossrefYamlPath}`,
     '--lua-filter', tocFilter,
     '--lua-filter', numberingFilter,
@@ -173,6 +196,7 @@ export const prepareDocxPipeline = async(formatSpec: string): Promise<DocxPipeli
     '--csl', cslPath,
     '--reference-doc', referencePath
   ]
+  const extraArgs = lite ? liteArgs : fullArgs
   // 3. 收尾：pandoc 不管版式结构（分节页码、TOC 位置、封面字段、域更新）。
   const finish = async(outPath: string): Promise<void> => {
     try {

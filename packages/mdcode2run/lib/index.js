@@ -24,14 +24,11 @@ const { frontMatterOf } = require("./front-matter")
 const { createRunEvents } = require("./events")
 const { BUILTIN_TECHS, BUILTIN_COURSES, resolveFamily, presetNameOf } = require("./preset")
 const { createJournal } = require("./journal")
-const { serializeTrace, parseTrace, planTrace, TRACE_SRCS } = require("./trace")
+const { serializeTrace, parseTrace, planTrace } = require("./trace")
 const { fnv1a, writeFileFenceAny } = require("./chapter")
 const { checkExpect, expectError } = require("./expect")
 const { chapterWorkdir } = require("./session-run")
 const { runDoc: mrRunDoc } = require("./mr")
-const { parseSteps, stepsFromTrace } = require("./mr/steps")
-const todoMod = require("./mr/todo")
-const { checkAhead, stepVerdict } = require("./mr/guard")
 const { emptyReport, addDiagnostic, failAt } = require("./mr/report")
 
 const LANGUAGES = {
@@ -68,16 +65,13 @@ const FILE_FAMILY = "file"   // 伪族：file 块的语言标记只决定高亮�
  * @param {string} [opts.documentDir] 文档所在目录（相对 class-path / 本机执行的基准）。
  * @param {string} [opts.tracePath] trace sidecar 路径（DESIGN §7，如 lec3.md.trace）。
  *   给了则启动时自动加载合并、每次记账自动追加一行；不给 = 纯内存 journal。
- * @param {string|object[]} [opts.teacherTrace] 教师录制 trace（发布物下发，JSONL 文本或
- *   条目数组）。**只读序列**：只定步序、不进 journal、不写 sidecar，见 §11 双源分离。
  */
-const createEngine = ({ config = {}, techs = {}, courses = {}, documentPath = "", documentDir = "", tracePath = "", teacherTrace: teacherTraceInit = null } = {}) => {
+const createEngine = ({ config = {}, techs = {}, courses = {}, documentPath = "", documentDir = "", tracePath = "" } = {}) => {
   const techTable = { ...BUILTIN_TECHS, ...techs }
   const courseTable = { ...BUILTIN_COURSES, ...courses }
   const secrets = (config && typeof config.secrets === "object" && config.secrets) || {}
   const events = createRunEvents()
   const journal = createJournal()   // 执行日志（DESIGN §7）：**学生自己的** ▶ 序列
-  let teacherSeq = []               // 教师录制 trace：只读定序源，绝不 merge 进 journal
   const baseMods = new Map()   // family → 语言模块（langs 探测 + 无 preset 时的执行实现）
   const docMods = new Map()    // `${documentPath}#${family}` → preset 解析后的执行模块
 
@@ -216,8 +210,6 @@ const createEngine = ({ config = {}, techs = {}, courses = {}, documentPath = ""
         fileScope: f.meta.fileScope ?? "chapter",
         remote: f.meta.remote ?? null,
         expect: f.meta.expect,
-        todo: f.meta.todo ?? null,
-        fillable: isJob && f.meta.role === "todo" && f.meta.problems.length === 0,
         stage, mrOwned,
         problems: f.meta.problems,
       }
@@ -361,8 +353,8 @@ const createEngine = ({ config = {}, techs = {}, courses = {}, documentPath = ""
    */
   const recordRun = (ctx, result, started, src = "run") => {
     if (!ctx.session) return
-    // 放映态（老师讲台）不记账：真执行、共享会话状态，但不产生执行事实——
-    // 评判链读的是学生自己 ▶ 的记录（localRuns/stepsOf/guardStep），放映不该污染它。
+    // 放映态（老师讲台）不记账：真执行、共享会话状态，但不产生执行记录——
+    // journal 只记学生自己 ▶ 的序列，放映不该污染它。
     if (src === "present") return
     const entry = {
       family: ctx.family, line: ctx.line, hash: fnv1a(ctx.source),
@@ -390,10 +382,9 @@ const createEngine = ({ config = {}, techs = {}, courses = {}, documentPath = ""
    * 自己的 family（bash/java 照旧走 run()），作业管线只消费 stage/file 块。
    * RunReport 原样返回（宿主直接渲染 diagnostics/asserts/job），事件流照发（started/
    * chunk/done，family="job"）。
-   * P1：每次运行落一条 journal/trace（src="document"，章键 -1），与章级块 ▶ 共用同一条
-   * 时间线——这是**学生自己的执行事实**（「做过且做对」凭据 / 提前做守卫形态②的来源）。
-   * 教师录制 trace 是另一路只读序列，只定步序、不写 journal（§11 双源分离）。
-   * 失败（含 spec 门禁、内部异常）同样记一条：「跑过」是事实，与成败无关。
+   * 每次运行落一条 journal/trace（src="document"），与块级 ▶ 共用同一条时间线——
+   * 整份作业「跑过」是事实，与成败无关；Replay Trace 标 skip，不重演。
+   * 失败（含 spec 门禁、内部异常）同样记一条。
    * @param {string} md 讲义全文
    * @param {object} [opts] { docDir?, workdir?, docPath?, compileOnly?, jdkHome?, mavenHome?,
    *                          hadoopHome?, timeoutMs?, id?, onChunk? }——docDir 缺省引擎的 documentDir；
@@ -417,7 +408,6 @@ const createEngine = ({ config = {}, techs = {}, courses = {}, documentPath = ""
         docPath: opts.docPath ?? documentPath ?? undefined,
         onChunk: opts.onChunk ? forwardChunk : undefined,
       })
-      attachSteps(md, report, opts)
       events.emit("done", {
         ...detail, ok: !!report.ok, duration: (Date.now() - started) / 1000,
         error: report.ok ? undefined : report.diagnostics[report.diagnostics.length - 1]?.message,
@@ -428,8 +418,8 @@ const createEngine = ({ config = {}, techs = {}, courses = {}, documentPath = ""
       events.emit("done", { ...detail, ok: false, duration: (Date.now() - started) / 1000, error: msg })
       const failed = emptyReport()
       addDiagnostic(failed, { kind: "internal", message: msg })
-      report = failAt(failed, "collect")     // 内部异常多为环境/文件系统（工作目录等），不是 spec 问题
-      attachSteps(md, report, opts)
+      // 内部异常多为环境/文件系统（工作目录等），不是 spec 问题
+      report = failAt(failed, "collect")
       return report
     } finally {
       // trace 是辅助态：sidecar 写失败不该把一次成功的作业变成异常
@@ -438,7 +428,7 @@ const createEngine = ({ config = {}, techs = {}, courses = {}, documentPath = ""
   }
 
   /**
-   * 📦 文档级运行记账（P1）。整份作业不是某一块的 ▶，用 src="document" 与块级条目
+   * 📦 文档级运行记账。整份作业不是某一块的 ▶，用 src="document" 与块级条目
    * 区分：进同一条时间线、能被 traceOf/traceLoad 持久化，但 planTrace 标 skip，
    * ⏮ Replay Trace 不会误重演也不会误计 stale。hash 取整篇 md（文档改过即变）。
    */
@@ -471,123 +461,10 @@ const createEngine = ({ config = {}, techs = {}, courses = {}, documentPath = ""
   }
 
   /**
-   * 扁平执行记录（P1 教学层读「做过没有」的事实来源）：[{n, family, line, hash, ok, ts, src}]，
-   * 按 n（全文档录制序）升序。n 是**录制序/文档序**，不是墙钟时间线——要真时间线按
-   * 条目 ts 重排；学生执行事实（localRuns）供守卫形态②与通过判定查存在性，不看顺序。
-   * 步骤顺序另以教师录制 trace 为准，绝不是 `<!--step-->` 的文档序。
+   * 扁平执行记录：[{n, family, line, hash, ok, ts, src}]，按 n（全文档录制序）升序。
+   * n 是**录制序/文档序**，不是墙钟时间线——要真时间线按条目 ts 重排。
    */
   const traceEntries = () => journal.all().sort((a, b) => a.n - b.n)
-
-  // ── 双源分离（P1 第六刀，MR-EXECUTOR §11） ──────────────────────────────
-  // 教师录制 trace 随发布物下发：它只回答「合法步骤序列是什么」，绝不回答
-  // 「学生做过没有」。若把它 merge 进 journal，教师每条都 ok 的记录会让
-  // steps[].executed 恒真、守卫形态②恒拦——整条验收链报废。
-  const teacherEntry = e => ({
-    n: Number(e.n ?? 0),
-    family: String(e.family ?? ""), line: Number(e.line ?? -1),
-    hash: String(e.hash ?? ""), ok: !!e.ok, ts: Number(e.ts ?? 0),
-    src: TRACE_SRCS.has(e.src) ? e.src : "run",
-  })
-
-  /**
-   * 📥 装载教师录制 trace（发布物下发）：JSONL 文本或条目数组；null/空串 = 清除。
-   * **不写 journal、不落 sidecar、不参与 Replay Trace**。教师机与学生机的文档绝对
-   * 路径必然不同，故不按 sidecar 头行的 doc 做归属校验（发布物归属由发布侧保证）；
-   * 版本不符 / 首行坏掉仍拒。返回 {ok, count, bad?, error?}。只认 v2 输入，
-   * v1（带 ch）直接拒载——项目未上线，旧发布物不必保留兼容。
-   */
-  const setTeacherTrace = source => {
-    if (source == null || source === "") { teacherSeq = []; return { ok: true, count: 0, bad: 0 } }
-    let entries, bad = 0
-    if (Array.isArray(source)) entries = source.filter(e => e && typeof e === "object")
-    else {
-      const r = parseTrace(String(source), "")     // docPath 为空 ⇒ 跳过归属校验
-      if (!r.ok) return { ok: false, count: 0, bad: 0, error: r.error }
-      entries = r.entries
-      bad = r.bad
-    }
-    teacherSeq = entries.map(teacherEntry)
-      .filter(e => Number.isFinite(e.line))
-      .sort((a, b) => a.n - b.n)
-    return { ok: true, count: teacherSeq.length, bad }
-  }
-
-  /** 教师序列只读副本（宿主渲染核对清单用）。 */
-  const teacherTraceOf = () => teacherSeq.map(e => ({ ...e }))
-
-  /** 学生本地执行事实：journal 里的块级 ▶（document 级是整份作业，不归属任何 step）。 */
-  const localRuns = () => traceEntries().filter(e => e.src !== "document")
-
-  /** 三个步骤查询共用：宿主可在单次调用里临时覆盖任一源，便于离线单测/回放。 */
-  const stepSources = (opts = {}) => ({
-    sequence: opts.teacherTrace ?? (teacherSeq.length ? teacherTraceOf() : traceEntries()),
-    runs: opts.localRuns ?? localRuns(),
-  })
-
-  const mrDocDir = () => documentDir || (documentPath ? path.dirname(documentPath) : "")
-
-  /**
-   * 📥 TODO 回填（P1，仅 project 档）：▶ 只读学生工程、按 class=/file= 定位，把占位块
-   * 内容替换为学生代码。返回 {md, fills, problems, dir}；fills[].sourceHash 与宿主
-   * 传回的 previous 比对即「工程变更标 stale」。回填只服务实验报告留存，不参与判分。
-   */
-  const fillTodos = (md, opts = {}) => todoMod.fillTodos(md, { docDir: mrDocDir(), ...opts })
-
-  /** 实验报告 = 讲义 + 全部 TODO 块回填后的自包含 md（仅留存，不参与判分）。 */
-  const labReportOf = (md, opts = {}) => {
-    const r = todoMod.buildLabReport(md, { docDir: mrDocDir(), ...opts })
-    return { md: r.md, problems: r.problems }
-  }
-
-  /**
-   * 步骤面板查询（P1）：不跑作业，按教师录制 trace（定序）+ 学生本地执行记录（事实）
-   * 聚合步骤。宿主在每次块级 ▶ 之后调它刷新执行面板；顺序只来自教师序列，绝不是
-   * `<!--step-->` 在文档里的先后。可传 assertsByStep 精确归因，也可临时覆盖
-   * teacherTrace / localRuns 两个源（离线回放用）。
-   */
-  const stepsOf = (md, opts = {}) => {
-    const { sequence, runs } = stepSources(opts)
-    return stepsFromTrace(md, sequence, { ...opts, runs })
-  }
-
-  /**
-   * 给 RunReport 附 steps（只报事实，不算分）。断言归因保守：JobSpec 的 asserts
-   * 来自 front-matter，没有正文行号——只在全文恰好一个 step 且归组无歧义时挂上去，
-   * 多 step 一律留在 report.asserts 顶层，避免按位置硬分配造成错配。载荷围栏落地后
-   * 由宿主传 assertsByStep 精确归因。
-   */
-  const attachSteps = (md, report, opts = {}) => {
-    const { steps, problems } = parseSteps(md)
-    const assertOwners = !problems.length && steps.length === 1
-      ? { [steps[0].id]: report.asserts ?? [] } : {}
-    const { sequence, runs } = stepSources(opts)
-    report.steps = stepsFromTrace(md, sequence, { assertsByStep: assertOwners, runs }).steps
-    return report
-  }
-
-  /**
-   * 🛡 提交第 i 步前的引擎侧检查（P1）：提前做守卫两形态 + 通过判定的事实组合。
-   * 后续步骤按教师录制 trace 的序列定义；只查存在性 / 执行记录，不比对代码内容。
-   * 锁序与计分归文枢 `t_step_record`，引擎不碰。宿主可传 projectFiles 免重复读目录。
-   * @returns {{blocked, laterStepIds, diagnostics, suspicious, verdict, problems}}
-   */
-  const guardStep = (md, stepId, opts = {}) => {
-    const { steps, problems } = stepsOf(md, opts)
-    const parsed = parseSteps(md)
-    const projectFiles = Array.isArray(opts.projectFiles)
-      ? opts.projectFiles
-      : (todoMod.projectFilesOf(md, { docDir: mrDocDir(), ...opts }).files ?? [])
-    const { runs } = stepSources(opts)
-    const { problems: aheadProblems, ...rest } = checkAhead(md, stepId, {
-      steps, parsed, projectFiles, runs,
-    })
-    const target = steps.find(s => s.stepId === stepId)
-    return {
-      ...rest,
-      verdict: target ? stepVerdict(target) : null,
-      problems: [...problems, ...parsed.problems, ...aheadProblems],
-    }
-  }
 
   /** 序列化为 JSONL v2（宿主自己想存哪存哪）。全文档扁平，按 n 升序。 */
   const traceOf = () => serializeTrace(traceEntries(), documentPath)
@@ -596,8 +473,6 @@ const createEngine = ({ config = {}, techs = {}, courses = {}, documentPath = ""
    * 合并 JSONL 进 journal（低阶，宿主手动管**自己的执行记录**时用）：同 n 判重，
    * append-only；文档归属/版本不符拒绝（返回 ok:false + error 人话）。只认 v2
    * 输入，v1（带 ch）直接拒载。
-   * ⚠ 教师录制 trace 不要走这里——它是只读定序源，请调 setTeacherTrace(),
-   * 否则会被当成学生执行事实（executed 恒真、守卫形态②恒拦）。
    */
   const traceLoad = jsonl => {
     const { ok, error, entries } = parseTrace(jsonl, documentPath)
@@ -646,8 +521,6 @@ const createEngine = ({ config = {}, techs = {}, courses = {}, documentPath = ""
   if (tracePath && fs.existsSync(tracePath)) {
     try { traceLoad(fs.readFileSync(tracePath, "utf8")) } catch { /* 留纯内存 */ }
   }
-  // 发布物随文档下发的教师录制序列：只进内存 teacherSeq，不污染 journal / sidecar
-  if (teacherTraceInit != null) setTeacherTrace(teacherTraceInit)
 
   /** ⟳ 销毁会话。参数：locate() 的 ctx，或 {family, key}，或裸 key（广播到全部语言族）。 */
   const resetSession = target => {
@@ -663,7 +536,7 @@ const createEngine = ({ config = {}, techs = {}, courses = {}, documentPath = ""
   /** 退出前回收：销毁全部常驻会话（宿主关文档时调用）。 */
   const dispose = () => { for (const m of [...baseMods.values(), ...docMods.values()]) m.dispose?.() }
 
-  return { events, parse, locate, run, replay, resetSession, dispose, config, journalOf, traceOf, traceEntries, setTeacherTrace, teacherTraceOf, localRuns, stepsOf, guardStep, traceLoad, replayTrace, runDocument, fillTodos, labReportOf, tracePath }
+  return { events, parse, locate, run, replay, resetSession, dispose, config, journalOf, traceOf, traceEntries, traceLoad, replayTrace, runDocument, tracePath }
 }
 
 const { prefetchMavenGroups: _prefetchMavenGroups } = require("./runners/maven-deps")

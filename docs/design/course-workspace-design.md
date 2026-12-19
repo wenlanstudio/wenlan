@@ -1,5 +1,7 @@
 # 课程工作区设计（edu-client · course workspace）
 
+> **⚠️ 现状（2026-12-19 / ADR-30）**：本文互引的 `TEACHING-SPEC.md` / `QUESTION-BANK.md` 及所述实验/实训本地判、载荷围栏断言等教学机器已随「考核链退役」删除（`ARCHITECTURE.md` ADR-30）。课程工程目录模型（`doc/` + `code/`、登录身份驱动语义）保留；本设计其余教学判分内容保留为历史记录，不代表现行实现。
+>
 > 定位：教学客户端（文览 × 文枢 wenshu-server）的**本地课程工作区**——把课程资料
 > 与上机实操代码落成一个用户可见、JetBrains 式的 projects 目录树，并用登录身份驱动
 > 目录语义。

@@ -17,13 +17,10 @@ export interface SerializedStat {
 export interface MarkdownDocument {
   isPendingCreation?: boolean
   /**
-   * 内存型 tab 标识：考试卷（ASSESSMENT-DELIVERY §4.3，合成 URI）/ 云端文档
-   * （cloud-docs-local §4，pathname 恒空）。主进程 MarkdownDocumentRaw 早已
-   * 携带这些字段过 IPC，渲染层类型此前缺声明。
+   * 内存型 tab 标识：云端文档（cloud-docs-local §4，pathname 恒空）。
+   * 主进程 MarkdownDocumentRaw 早已携带这些字段过 IPC，渲染层类型此前缺声明。
    */
   virtual?: boolean
-  examReleaseId?: number
-  examSessionId?: string
   /** 云端文档编号（cloud-docs-local §4）：云端 tab 定位键，与 virtual 同现 */
   cloudId?: string
   markdown: string
@@ -88,16 +85,11 @@ export interface IFileState {
   /** 文档种类：'md'=讲义（默认，缺省即 md），'code'=代码/文本文件（CM6 视图）。 */
   kind?: 'md' | 'code'
   /**
-   * 内存型考试卷（ASSESSMENT-DELIVERY §4.3）：true = 无盘路径，pathname 是合成 URI
-   * `wenlan-exam://<sessionId>/<materialId>`。整链排除：会话恢复/文件树/watcher/
-   * 搜索/quick open/最近文件/另存为与导出/自动保存。判定的唯一来源是
-   * `isVirtualDocument()`（store/help.ts）。
+   * 云端文档 tab（cloud-docs-local §4）：true = 无盘路径。整链排除：会话恢复/
+   * 文件树/watcher/搜索/quick open/最近文件/自动保存。判定的唯一来源是
+   * `isVirtualDocument()`（shared/virtualDocument）。
    */
   virtual?: boolean
-  /** 内存卷对应的服务端发布物编号（草稿上行/判分提交的定位键） */
-  examReleaseId?: number
-  /** 内存卷对应的课堂会话编号（审计/审计日志用） */
-  examSessionId?: string
   /**
    * 云端文档编号（cloud-docs-local §4）：云端 tab 的定位键。存在时 pathname 恒为空
    * （磁盘链靠 virtual 短路，云端行为以本键显式分支）；另存为成功后剥离，

@@ -70,24 +70,6 @@ window.__md2slides_mdDir = ""
 window.__md2slides_drawioServer = ""
 
 // ---------------------------------------------------------------------------
-// 缺口 B（2026-11-15 发题对齐）：当前页的 quiz 标记 id 列表。
-// 教师版放映 DOM 的题干元素带 data-md2s-quiz="{qid}"（core/quiz/registerQuiz 产物；
-// 学生版投影才会被 strip），quiz 标记 id 与服务端 question_key 恒等——
-// 随 md2s:change 上报后，宿主发题面板把本页题置顶。
-// ---------------------------------------------------------------------------
-const currentPageQuizKeys = () => {
-  try {
-    const current = document.querySelector("section.md2s-current")
-    if (!current) return []
-    return [...current.querySelectorAll("[data-md2s-quiz]")]
-      .map(el => el.getAttribute("data-md2s-quiz"))
-      .filter(Boolean)
-  } catch {
-    return []
-  }
-}
-
-// ---------------------------------------------------------------------------
 // 资产预热：compose 的 readFile 是同步签名，页面里取资产只有异步 fetch。
 // 先把清单里的文本资产拉进内存，之后以"按 basename 查表"实现同步 readFile。
 // loadTheme 扫目录走的是全局 fs.readdirSync（不经 readFile 钩子），同样打补丁。
@@ -534,7 +516,7 @@ const buildHtml = async (msg, started) => {
     meta: null,
     renderDiagramHost: rpcDiagram,
     onChange: ({ index, total, step, steps, mode: m }) =>
-      post({ type: "md2s:change", index, total, step, steps, mode: m, quizKeys: currentPageQuizKeys() }),
+      post({ type: "md2s:change", index, total, step, steps, mode: m }),
     mode,
     browse,
     // skipBuild 分支没有图表预通行（作者编排的 DOM 里没有围栏），传了也是 no-op，
@@ -645,7 +627,7 @@ const doBuild = async msg => {
         diagramType: info.type,
       }),
       onChange: ({ index, total, step, steps, mode: m }) => {
-        post({ type: "md2s:change", index, total, step, steps, mode: m, quizKeys: currentPageQuizKeys() })
+        post({ type: "md2s:change", index, total, step, steps, mode: m })
         // 两栏活格结果浮层的几何标定信号：decorate 时块多半在隐藏页（rect 全 0），
         // 翻到可见页这一刻才量得准——exec 桥听这个事件重标定（惰性计量的另一半）。
         window.dispatchEvent(new CustomEvent("md2s-page-shown"))
@@ -785,9 +767,8 @@ const locateLine = line => {
 
 // 列表态**点击某页**上报（§6.2 降级 2026-11-21）：点页 = 「到这」——发该页
 // 首现行位（click 标记），宿主文/栏按 reverse 语义对齐；滚动不再上报（降级
-// 后没有任何面跟随滚动）。放映态走 player，不参与。**捕获阶段**：quiz 浮层
-// （deck-overlay）对自己的 click stopPropagation——冒泡监听在 quiz 页收不
-// 到（真实讲义全是 quiz 块，「点览不跟随」的文档相关差异根因）。
+// 后没有任何面跟随滚动）。放映态走 player，不参与。**捕获阶段**：页面内的
+// 浮层/按钮可能对自己的 click stopPropagation，冒泡监听会漏收。
 document.addEventListener("click", ev => {
   if (!document.documentElement.classList.contains("md2s-list")) return
   const target = ev.target instanceof Element ? ev.target : null
@@ -795,7 +776,7 @@ document.addEventListener("click", ev => {
   const secs = sectionsOf(document)
   let sec = secs.find(s => s.contains(target))
   if (!sec && ev.clientX != null) {
-    // 坐标兜底：点在浮层（quiz 徽标/发题按钮等 overlay）上时 target 不属于
+    // 坐标兜底：点在浮层（overlay）上时 target 不属于
     // 任何页——按点击坐标找被覆盖的页（用户点的是「这页」的意图不变）。
     sec = secs.find(s => {
       const r = s.getBoundingClientRect()

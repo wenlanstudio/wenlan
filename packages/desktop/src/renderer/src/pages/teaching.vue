@@ -57,7 +57,6 @@
             </div>
             <div class="release-meta">
               <span class="release-class">{{ item.className }}</span>
-              <span class="release-purpose">{{ purposeLabel(item.purpose) }}</span>
             </div>
           </div>
         </div>
@@ -135,13 +134,6 @@ const groups = computed<ReleaseGroup[]>(() => {
   }
   return Array.from(map.values())
 })
-
-const PURPOSE_KEYS = ['resource', 'practice', 'homework', 'quiz', 'exam'] as const
-
-function purposeLabel(purpose: number): string {
-  const key = PURPOSE_KEYS[purpose - 1] ?? PURPOSE_KEYS[0]
-  return t(`teaching.purpose.${key}`)
-}
 
 async function loadList(): Promise<void> {
   listError.value = ''

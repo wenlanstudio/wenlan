@@ -12,6 +12,7 @@ import Theme from '@/prefComponents/theme/index.vue'
 import Image from '@/prefComponents/image/index.vue'
 import Keybindings from '@/prefComponents/keybindings/index.vue'
 import Account from '@/prefComponents/account/index.vue'
+import Page from '@/prefComponents/page/index.vue'
 import CodeExec from '@/prefComponents/codeexec/index.vue'
 import ExternalAI from '@/prefComponents/ai/index.vue'
 import { parseSettingsPage } from '@/util/settingsRoute'
@@ -79,6 +80,11 @@ const routes = (type: string | null | undefined): RouteRecordRaw[] => [
         path: 'account',
         component: Account,
         name: 'account'
+      },
+      {
+        path: 'page',
+        component: Page,
+        name: 'page'
       },
       {
         path: 'codeexec',

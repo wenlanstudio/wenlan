@@ -221,9 +221,6 @@ importers:
       prismjs:
         specifier: ^1.30.0
         version: 1.30.0
-      qrcode:
-        specifier: ^1.5.4
-        version: 1.5.4
       snabbdom:
         specifier: ^3.6.4
         version: 3.6.4
@@ -282,9 +279,6 @@ importers:
       '@types/plantuml-encoder':
         specifier: ^1.4.2
         version: 1.4.2
-      '@types/qrcode':
-        specifier: ^1.5.6
-        version: 1.5.6
       '@types/webfontloader':
         specifier: ^1.6.38
         version: 1.6.38

@@ -97,68 +97,6 @@
     >
       {{ missingWarn }}
     </div>
-    <!-- ADR-24 封面叠码：课表自动开房命中时，第 1 页叠二维码供大屏学生扫。 -->
-    <div
-      v-if="coverQr"
-      class="deck-qr"
-    >
-      <img
-        v-if="coverQr.dataUrl"
-        class="deck-qr-img"
-        :src="coverQr.dataUrl"
-        alt="学生扫码加入课堂"
-      >
-      <div
-        v-else
-        class="deck-qr-fallback"
-        :title="coverQr.joinUrl"
-      >
-        {{ coverQr.error || '二维码生成中…' }}
-      </div>
-      <div class="deck-qr-meta">
-        <div
-          v-if="coverQr.courseName"
-          class="deck-qr-course"
-        >
-          {{ coverQr.courseName }}
-          <span
-            v-if="!coverQr.scheduled"
-            style="margin-left: 6px; font-size: 11px; color: #f0a020"
-          >临时课</span>
-        </div>
-        <div class="deck-qr-class">
-          {{ classroom.className }}<template v-if="coverQr.location">
-            · {{ coverQr.location }}
-          </template>
-        </div>
-      </div>
-      <button
-        class="deck-qr-hide"
-        title="隐藏二维码（重开课自动恢复）"
-        @click="qrHidden = true"
-      >
-        ×
-      </button>
-    </div>
-    <!-- 教师已登录但无发布物（或多班命中）：第 1 页轻量提示，放映照常 -->
-    <div
-      v-if="roomNotice"
-      class="deck-room-notice"
-    >
-      <div class="deck-room-notice-text">
-        {{ roomNotice }}
-      </div>
-      <div class="deck-room-notice-sub">
-        放映不受影响，可继续使用一文多览
-      </div>
-      <button
-        class="deck-room-notice-close"
-        title="关闭提示"
-        @click="roomNoticeDismissed = true"
-      >
-        ×
-      </button>
-    </div>
     <div class="deck-bar">
       <span class="page-indicator">
         {{ indicator }}
@@ -220,7 +158,6 @@
  * 大位图导出经服务 /x 旁路落盘（不过 postMessage/IPC——数百 MB 会挂死 Electron）。
  */
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
-import QRCode from 'qrcode'
 import { storeToRefs } from 'pinia'
 import { diagramTypeOfLang } from '@muyajs/core'
 import type { Md2rEvent } from '@shared/types/mdcode2run'
@@ -230,8 +167,6 @@ import { isBrowserHost } from '@/util'
 import { useEditorStore } from '@/store/editor'
 import { useEditorViewStore } from '@/store/editorView'
 import { usePreferencesStore } from '@/store/preferences'
-import { useTeachingStore } from '@/store/teaching'
-import { followTargetOf, shouldSnapBack } from '@/util/classroomFollow'
 import { POSITION_SYNC_ENABLED, matchesCurrentMarkdown, onDocAnchorChange, writeDocAnchor } from '@/util/docAnchor'
 import { renderGraphvizToDataUrl, renderPlantumlToDataUrl, renderMatplotlibToDataUrl } from '@/util/md2slidesDiagram'
 
@@ -275,81 +210,8 @@ const props = defineProps<{
 const editorStore = useEditorStore()
 const editorViewStore = useEditorViewStore()
 const preferencesStore = usePreferencesStore()
-const teachingStore = useTeachingStore()
 
-// ── ADR-24 封面叠码：课表命中自动开房后，第 1 页叠学生入会二维码 ──
-const qrHidden = ref(false)
-const qrDataUrl = ref('')
-const qrError = ref('')
-// room 在此处声明，watch 的源必须用它——不能用下面 storeToRefs 解构出来的
-// classroom：那个 const 在本段之后才初始化，getter 会在 immediate 首跑时撞 TDZ，
-// 生产构建里 Vue 只 console.error 不抛，结果浮层照常渲染但 watcher 永久失效、码恒空。
-const room = computed(() => teachingStore.classroom)
-
-const coverQr = computed(() => {
-  const auto = room.value.auto
-  if (!auto?.joinUrl || qrHidden.value || index.value !== 1) return null
-  return {
-    dataUrl: qrDataUrl.value,
-    joinUrl: auto.joinUrl,
-    error: qrError.value,
-    courseName: auto.courseName,
-    location: auto.location,
-    scheduled: auto.scheduled
-  }
-})
-// 无发布物 / 多班命中的提示：只在封面页、无二维码时显示，可关闭，不阻断放映
-const roomNoticeDismissed = ref(false)
-const roomNotice = computed(() => {
-  if (roomNoticeDismissed.value || index.value !== 1 || coverQr.value) return ''
-  return room.value.autoNotice || ''
-})
-
-/**
- * 二维码 data URL：canvas 路径优先，失败回退纯字符串 SVG（不依赖 canvas / GPU）。
- * 两条都失败时抛出带原始原因的错误，由调用方显示出来，绝不再静默留白。
- */
-const buildQrDataUrl = async(url: string): Promise<string> => {
-  try {
-    return await QRCode.toDataURL(url, { width: 256, margin: 1 })
-  } catch (pngErr) {
-    try {
-      const svg = await QRCode.toString(url, { type: 'svg', width: 256, margin: 1 })
-      return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
-    } catch (svgErr) {
-      throw new Error(`canvas: ${String(pngErr)} / svg: ${String(svgErr)}`, { cause: svgErr })
-    }
-  }
-}
-
-watch(
-  () => room.value.auto?.joinUrl,
-  (url) => {
-    qrError.value = ''
-    if (!url) {
-      qrDataUrl.value = ''
-      return
-    }
-    // 换会话/重开课时自动恢复被 × 隐藏的码（与隐藏按钮的提示一致）
-    qrHidden.value = false
-    void buildQrDataUrl(url)
-      .then((dataUrl) => {
-        // 只在 URL 没变时回填，避免竞态把旧码写进新会话
-        if (room.value.auto?.joinUrl === url) {
-          qrDataUrl.value = dataUrl
-          qrError.value = ''
-        }
-      })
-      .catch((err) => {
-        console.error('[deckPane] 二维码生成失败:', err)
-        qrDataUrl.value = ''
-        qrError.value = '二维码生成失败（详见控制台）'
-      })
-  },
-  { immediate: true }
-)
 const { isSplit, presentExclusive, presentImmersive } = storeToRefs(editorViewStore)
-const { classroom } = storeToRefs(teachingStore)
 
 // 独占开关只属于分屏中的 present pane（LEAVES 序保证 present 恒为右叶）。
 const canToggleExclusive = computed(() => isPanel.value && isSplit.value && props.leaf === 'present')
@@ -466,103 +328,13 @@ const postToDeck = (msg: Record<string, unknown>): void => {
   deckFrame.value?.contentWindow?.postMessage(msg, origin.value ?? '*')
 }
 
-// postMessage 的结构化克隆不认 Vue 响应式 Proxy——从 store 读出的对象与数组
-// （race.questions / classroom.question / race.reveal）直接进载荷必炸
-// DataCloneError，quiz-state 从此永远到不了 deck 页（v1.1.x「点击发题无反应、
-// 浮层不更新」的根因之一，且炸在窗口消息层完全无提示）。载荷均为 JSON 形态，
-// 统一过一道圆整去活性再出窗。
+// postMessage 的结构化克隆不认 Vue 响应式 Proxy——载荷里混进响应式对象/数组会炸
+// DataCloneError（炸在窗口消息层完全无提示）。载荷均为 JSON 形态，统一过一道
+// 圆整去活性再出窗。
 const deckPlain = (msg: Record<string, unknown>): Record<string, unknown> =>
   JSON.parse(JSON.stringify(msg)) as Record<string, unknown>
 
 const EXEC_FONT_SIZES = [0, 12, 14, 16, 18, 20, 22, 24]
-
-// —— 放映发题·页面注入模式（2026-11-16）：按钮/浮层都在 deck 页面内（exec-present），
-// 宿主只当数据桥：capability（教师进房开页面按钮）与 quiz-state（实况/揭晓投影）两条推送。
-// 实况数据全部来自 teaching store（opened 广播的 classroom.question 为本班显示序选项，
-// 与学生看到的一致）；倒计时以服务端 closeAt 为准，页面只递减展示，宿主状态帧一到即覆盖。
-// 注意：本段必须位于 postToDeck 定义之后（此前版本插在前面撞 TDZ，deckPane 挂载即炸）。
-const quizCapability = computed(() =>
-  teachingStore.classroom.role === 'host' &&
-  teachingStore.classroom.sessionId != null &&
-  teachingStore.classroom.connected
-)
-const pushQuizCapability = (): void => {
-  postToDeck({ type: 'md2s:quiz-capability', enabled: quizCapability.value })
-}
-const pushQuizState = (): void => {
-  const q = teachingStore.classroom.question
-  const race = teachingStore.race
-  const phase = race.error ? 'error' : race.reveal ? 'revealed' : race.openId != null ? 'running' : 'idle'
-  // closeAt 是服务端权威；旧帧没有 closeAt 时才退回本地 openedAt 推算。
-  const countdownBase = race.closeAt || (race.openedAt && race.limitSec ? race.openedAt + race.limitSec * 1000 : 0)
-  const remainingMs = race.openId != null && countdownBase
-    ? Math.max(0, countdownBase - Date.now())
-    : 0
-  postToDeck(deckPlain({
-    type: 'md2s:quiz-state',
-    phase,
-    questionKey: q?.questionKey ?? null,
-    stem: q?.stem ?? null,
-    options: q?.options ?? null,
-    limitSec: race.limitSec,
-    remainingSec: Math.ceil(remainingMs / 1000),
-    answered: race.answered,
-    // 在线人数在 joined 广播里也可能只更新 classroom（尚未发题时 race.online 还是 0）。
-    // 取 race 优先、classroom 兜底，浮层一打开就能看到真实在线数。
-    online: race.online || teachingStore.classroom.online || 0,
-    reveal: race.reveal
-      ? {
-          answer: race.reveal.answer,
-          distribution: race.reveal.distribution,
-          fastest: race.reveal.fastest ?? null,
-          leaderboard: race.reveal.leaderboard
-        }
-      : null,
-    error: race.error || null
-  }))
-}
-watch(quizCapability, (enabled) => {
-  pushQuizCapability()
-  if (enabled) {
-    // 预拉本发布物题列表：页面「发题」按钮可能先于任何面板点击出现
-    teachingStore.loadRaceQuestions()
-  } else {
-    // 退房/下课：撤页面按钮并收浮层态
-    pushQuizState()
-  }
-})
-// 发题被闸时给教师一句能行动的话。笼统的「不在本发布物的题列表」分不清三种
-// 病因：讲义没发布 / 房间绑的是别的讲义（课表 auto 会绑该班最新发布物）/
-// 改了讲义没重发布（内容指纹变了）。2026-11-28 真机：放映未发布的 4-3-1，
-// 房间还是 4-8-1 的发布物，教师只见「发题失败」不知所以。
-const quizOpenBlockReason = (key: string): string => {
-  const docReleases = pathname.value ? teachingStore.releasesFor(pathname.value) : []
-  if (!docReleases.length) {
-    return '本讲义尚未发布——请先在教学菜单「发布」本讲义，再对本讲义重新开课'
-  }
-  const roomRelease = teachingStore.classroom.releaseId
-  if (roomRelease != null && !docReleases.some(r => r.releaseId === roomRelease)) {
-    return '课堂绑定的是其他讲义的发布物——请先下课，再放映本讲义重新开课'
-  }
-  return `题目 ${key} 与发布物不同步（讲义改过未重发布）——请重新发布本讲义后再发题`
-}
-watch(
-  () => [
-    teachingStore.race.openId,
-    teachingStore.race.openedAt,
-    teachingStore.race.closeAt,
-    teachingStore.race.limitSec,
-    teachingStore.race.answered,
-    teachingStore.race.online,
-    teachingStore.race.reveal,
-    teachingStore.race.error,
-    teachingStore.classroom.question,
-    teachingStore.classroom.online
-  ],
-  () => {
-    if (quizCapability.value) pushQuizState()
-  }
-)
 
 const sendBuild = (preservePage = false): void => {
   // 每次重建先清旧提示：警告是「这次构建」的结论，修好（补图/改主题名）后
@@ -596,36 +368,6 @@ const sendBuild = (preservePage = false): void => {
     }
   })
 }
-
-// —— 课堂跟随（学生端 M2b）——
-// deck 页面与本组件跨源，能直调 player.go 的只有页面侧的 exec-present.js，
-// 所以跟随只有一条消息 md2s:follow；判定（进没进会话、角色、锁不锁）抽在
-// util/classroomFollow 里单测。教师端虽然也 join 房间（要上报页码），但 role=host
-// 时判定恒给「不跟随」，老师翻页不会被自己广播的页号拉回。
-const followTarget = computed(() =>
-  followTargetOf({
-    sessionId: classroom.value.sessionId,
-    page: classroom.value.page,
-    followLocked: classroom.value.followLocked,
-    role: classroom.value.role
-  })
-)
-
-/** 上次发 follow 的时刻：md2s:change 回弹要一个冷却窗口，否则会抖成死循环。 */
-let followSentAt = 0
-
-const sendFollow = (): void => {
-  // 只对放映（present）有意义：slide 是整堆物理页的列表态，没有"当前页"。
-  if (props.leaf !== 'present') return
-  followSentAt = Date.now()
-  postToDeck({
-    type: 'md2s:follow',
-    page: followTarget.value.page,
-    locked: followTarget.value.locked
-  })
-}
-
-watch([() => followTarget.value.page, () => followTarget.value.locked], () => sendFollow())
 
 // —— 点击驱动同步（§6.2 降级 2026-11-21，仅 slide 列表态）——滚动不再驱动
 // 同步；只消费**光标行变化**（文/本落光标，离散触发）→ md2s:locate 让 deck
@@ -881,48 +623,10 @@ const onMessage = (ev: MessageEvent): void => {
       // DOM 已分页、player 已就绪：此刻装饰 ▶ 才能进 refreshSteps 的步进表。
       // 第三方 HTML 放映稿无文览源码，没有可跑代码块，跳过 ▶ 下发。
       if (!isHtml.value) void sendExecCapability()
-      // 发题按钮能力必须在此补推：watch(quizCapability) 非 immediate，若 ready 前
-      // capability 已 true（挂载时登录态已恢复 / autoStart 已自动开房），watch 不会
-      // 二次触发，而重建后的 exec-present 是全新实例（内存 quizEnabled 复位 false）
-      // → 永远收不到推送 → 放映页一个发题按钮都不出现。与执行能力同在 ready 下发。
-      pushQuizCapability()
-      // 同一 watch 非 immediate 也漏了题列表预拉：按钮出来了但 race.questions 空，
-      // 点下去报「题目不在本发布物的题列表」。capability 已 true 时在此补一次（幂等）。
-      if (quizCapability.value) {
-        teachingStore.loadRaceQuestions()
-        // 断线重进/恢复已发题房间：页面重建后内存态是空的，补一次实况快照。
-        pushQuizState()
-      }
-      // 跟随必须在 ready 之后发：重建/首帧之前 player 还不存在，消息会被丢弃。
-      sendFollow()
       break
     case 'md2s:change': {
       index.value = Number(data.index) || index.value
       total.value = Number(data.total) || total.value
-      // 缺口 B（2026-11-15）：deck 侧随 change 带来本页 quiz 标记 id，
-      // 发题面板据此把本页题置顶。载荷缺字段（旧 deck 资源）时清空即可。
-      teachingStore.setPageQuizKeys(
-        Array.isArray((data as { quizKeys?: unknown }).quizKeys)
-          ? ((data as { quizKeys: unknown[] }).quizKeys.filter(
-              (k): k is string => typeof k === 'string'
-            ) as string[])
-          : []
-      )
-      // 教师端上课：翻到哪页就把哪页报给服务端（内部按页号去重，只在 host 角色下发）。
-      // 必须在回弹判定之前——老师翻页是「源」，回弹只对学生成立。
-      teachingStore.reportPage(index.value)
-      // 锁定跟随：学生自己翻走了就拉回老师那页。goto 本身也会触发一次 change
-      // （此时 index === 老师页），所以只在「不等 + 过了冷却」时才回弹。
-      if (
-        shouldSnapBack(
-          index.value,
-          followTarget.value.page,
-          followTarget.value.locked,
-          Date.now() - followSentAt
-        )
-      ) {
-        sendFollow()
-      }
       break
     }
     case 'md2s:warn':
@@ -1006,44 +710,6 @@ const onMessage = (ev: MessageEvent): void => {
       exportWaiter?.(data)
       exportWaiter = null
       break
-    case 'md2s:quiz-open': {
-      // 页面内「发题」按钮：宿主执行发题，成功/失败都回推 quiz-state
-      const key = String((data as { questionKey?: unknown }).questionKey ?? '')
-      const limitRaw = Number((data as { limitSec?: unknown }).limitSec)
-      const limit = Number.isFinite(limitRaw) && limitRaw > 0 ? limitRaw : undefined
-      const q = teachingStore.race.questions.find(item => item.questionKey === key)
-      if (!q) {
-        // 空表多为回帧丢失（断线重连/装载竞态）：顺手重拉一次，教师再点即可成；
-        // 错误现在会经 quiz-state（error 相位）在浮层里显形，不再无声吞掉。
-        if (!teachingStore.race.loading && teachingStore.race.questions.length === 0) {
-          teachingStore.loadRaceQuestions()
-        }
-        teachingStore.race.error = quizOpenBlockReason(key)
-        pushQuizState()
-        break
-      }
-      void teachingStore.openRaceQuestion(q, limit).then(() => pushQuizState())
-      break
-    }
-    case 'md2s:quiz-close':
-      // 页面浮层 Esc 自行关闭的对称通知，宿主无动作（实况推送继续，供重开取数）
-      break
-    case 'md2s:quiz-action': {
-      // 统一浮层的教师操作：文览与文枢走同一套 teaching.race.*，不再各判一次。
-      const action = String((data as { action?: unknown }).action ?? '')
-      if (action === 'close') {
-        teachingStore.closeRaceRound()
-      } else if (action === 'void') {
-        teachingStore.voidRaceRound()
-      } else if (action === 'reopen') {
-        const key = String((data as { questionKey?: unknown }).questionKey ?? '')
-        const limitRaw = Number((data as { limitSec?: unknown }).limitSec)
-        const limit = Number.isFinite(limitRaw) && limitRaw > 0 ? limitRaw : undefined
-        const q = teachingStore.race.questions.find(item => item.questionKey === key)
-        if (q) void teachingStore.openRaceQuestion(q, limit).then(() => pushQuizState())
-      }
-      break
-    }
     case 'md2s:esc':
       exit()
       break
@@ -1181,9 +847,6 @@ onMounted(() => {
   offExecEvent = window.mdcode2run.onEvent(handleExecEvent)
   if (listensWindowKeys) window.addEventListener('keydown', onKeydown)
   void startServer()
-  // 课表命中自动开房（ADR-24）+ 文档对齐（2026-11-15 缺口 A）：幂等静默——
-  // 未登录/未命中不打扰普通放映；当前文档有发布物时优先开该文档的房
-  void teachingStore.autoStart(pathname.value)
 })
 
 onBeforeUnmount(() => {
@@ -1199,102 +862,6 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.deck-qr {
-  position: absolute;
-  right: 16px;
-  top: 16px;
-  z-index: 30;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  background: rgba(255, 255, 255, 0.96);
-  border-radius: 10px;
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
-}
-.deck-qr-img {
-  width: 112px;
-  height: 112px;
-  display: block;
-}
-/* 无图时给明确状态，别让 <img src=""> 只显示 alt 文本冒充「图层已出」 */
-.deck-qr-fallback {
-  flex: none;
-  width: 112px;
-  height: 112px;
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 8px;
-  border-radius: 6px;
-  background: #f2f3f5;
-  color: #666;
-  font-size: 11px;
-  line-height: 1.4;
-  text-align: center;
-  word-break: break-all;
-}
-.deck-qr-meta {
-  max-width: 168px;
-  color: #1a1a1a;
-  font-size: 12px;
-  line-height: 1.5;
-}
-.deck-qr-course {
-  font-weight: 600;
-}
-.deck-qr-class {
-  opacity: 0.75;
-}
-.deck-qr-hide {
-  align-self: flex-start;
-  border: 0;
-  background: transparent;
-  color: #1a1a1a;
-  font-size: 14px;
-  cursor: pointer;
-  opacity: 0.55;
-}
-.deck-qr-hide:hover {
-  opacity: 1;
-}
-/* 教师无发布物提示（封面右上角，与二维码互斥；轻量、可关、不拦截放映交互） */
-.deck-room-notice {
-  position: absolute;
-  right: 16px;
-  top: 16px;
-  z-index: 30;
-  max-width: 300px;
-  padding: 10px 30px 10px 12px;
-  border-radius: 10px;
-  background: rgba(180, 83, 9, 0.9);
-  color: #ffedd5;
-  font-size: 12px;
-  line-height: 1.6;
-  user-select: none;
-}
-.deck-room-notice-text {
-  font-weight: 600;
-}
-.deck-room-notice-sub {
-  opacity: 0.85;
-  font-size: 11px;
-}
-.deck-room-notice-close {
-  position: absolute;
-  right: 8px;
-  top: 6px;
-  border: 0;
-  background: transparent;
-  color: #ffedd5;
-  font-size: 14px;
-  cursor: pointer;
-  opacity: 0.7;
-}
-.deck-room-notice-close:hover {
-  opacity: 1;
-}
 .deck-pane {
   position: relative;
   height: 100%;
