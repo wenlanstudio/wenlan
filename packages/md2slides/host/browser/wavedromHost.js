@@ -3,8 +3,8 @@
 /**
  * wavedromHost.js — **浏览器侧**渲染 wavedrom（数字波形/时序图）。
  *
- * 与编辑器同规格（wenlan muya render.ts:406-424）：块配置走 parseJsonBlock
- * （BlockCodeConfig 头 + 宽松 JSON，core/render/blockSource.js 是那份规则的移植），
+ * 与编辑器同规格（wenlan muya render.ts）：块配置走 parseJsonBlock（宽松 JSON，
+ * core/render/blockSource.js 是那份规则的移植），
  * `renderAny(0, value, waveSkin)` 产出 ONML 树再 stringify 成标记——muya 注释里
  * 点名的坑在这里同样要躲：`renderWaveForm` 走 document 全局 id 查找，同页两张
  * 波形图会互相顶；renderAny+stringify 是纯函数式的，无此竞态。
@@ -30,9 +30,9 @@ const renderWavedrom = async (block, opts = {}) => {
 
   let value
   try {
-    ;({ value } = parseJsonBlock(block.source))
+    value = parseJsonBlock(block.source)
   } catch (error) {
-    throw new Error(`wavedrom 配置解析失败（JSON，容忍块配置头/注释/尾逗号）：${error.message}`)
+    throw new Error(`wavedrom 配置解析失败（JSON，容忍注释/尾逗号）：${error.message}`)
   }
 
   const host = document.createElement("div")

@@ -3,10 +3,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { renderDiagram } from '../render';
 
 /**
- * Chart blocks as they are written in real documents: a config header on top
- * and the option behind an assignment, neither of which is JSON. These ran
- * through the actual renderer rather than a stub, because the failure they
- * guard was in the reading, not in anything a stub would notice.
+ * Chart blocks as they are written in real documents: comments plus the option
+ * behind an assignment, neither of which is JSON. These run through the actual
+ * renderer rather than a stub, because the failure they guard was in the reading.
  */
 
 const hosts: HTMLElement[] = [];
@@ -62,12 +61,7 @@ async function draw(
     });
 }
 
-const WAVEDROM = `// ==BlockCodeConfig==
-// @align            center
-// @width            auto
-// ==/BlockCodeConfig==
-
-// Tutorial: https://wavedrom.com/tutorial.html
+const WAVEDROM = `// Tutorial: https://wavedrom.com/tutorial.html
 {
   signal: [
     { name: "pclk", wave: "p......." },
@@ -76,27 +70,18 @@ const WAVEDROM = `// ==BlockCodeConfig==
   ]
 }`;
 
-const ECHARTS = `// ==BlockCodeConfig==
-// @renderer         svg
-// @height           300px
-// ==/BlockCodeConfig==
-
-// Built-in variables:
+const ECHARTS = `// Built-in variables:
 //   myChart: ECharts instance
 option = {
   series: [{ name: "Access From", type: "pie", radius: ["40%", "70%"], data: [{ value: 1548, name: "Search" }] }],
 }`;
 
-const CHARTJS = `// ==BlockCodeConfig==
-// @height           300px
-// ==/BlockCodeConfig==
-
-config = {
+const CHARTJS = `config = {
   type: "bar",
   data: { labels: ["Red"], datasets: [{ label: "# of Votes", data: [12] }] },
 }`;
 
-describe('renderDiagram — a chart block with a config header', () => {
+describe('renderDiagram — a chart block with comments and assignment', () => {
     it('draws the waveform', async () => {
         const target = makeTarget();
 
@@ -108,7 +93,7 @@ describe('renderDiagram — a chart block with a config header', () => {
     // The live preview is drawn on a canvas — that is where the tooltip and the
     // legend live — but happy-dom hands out no 2D context, so what is testable
     // here is the vector render an export asks for.
-    it('draws the ECharts chart on the stage the header asked for', async () => {
+    it('draws the ECharts chart with a default height', async () => {
         const target = makeTarget();
 
         await draw('echarts', ECHARTS, target, true);
@@ -133,13 +118,14 @@ describe('renderDiagram — a chart block with a config header', () => {
         expect(stage.style.marginRight).toBe('auto');
     }, 30000);
 
-    it('sizes the Chart.js canvas from the header', async () => {
+    it('sizes the Chart.js canvas at the renderer default', async () => {
         const target = makeTarget();
 
         // Chart.js paints through a 2D canvas context, which happy-dom does not
         // provide — what matters here is the canvas it was handed, not the drawing.
+        // Block config headers are gone; the canvas falls back to CHART_HEIGHT.
         await draw('chart', CHARTJS, target).catch(() => undefined);
 
-        expect(target.querySelector('canvas')?.height).toBe(300);
+        expect(target.querySelector('canvas')?.height).toBe(400);
     }, 30000);
 });

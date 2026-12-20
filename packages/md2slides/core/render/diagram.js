@@ -53,8 +53,8 @@ const fitBox = (size, boxW, boxH, maxUpscale = Infinity) => {
  *   ——竖长图（flowchart 230×593 这种）按宽放大会把高度顶过页高，宽度规则让位给高度。
  *   栅格倍率自适应：位图 ≥ 2× 显示像素（retina 级清晰），上限 6（矢量栅格很便宜）。
  *
- * 作者显式声明的尺寸不走这条规则（vega spec 写了数值 width、chart 写了 @width）——
- * 声明就是意图，按声明显示。
+ * 作者显式声明的尺寸不走这条规则（vega spec 写了数值 width）——声明就是意图，
+ * 按声明显示。块配置头已移除，chart/abc 等由宿主给固定缺省尺寸。
  *
  * @returns {{width: number, height: number, scale: number}|null} 固有尺寸非法时 null
  */

@@ -3,20 +3,19 @@
 /**
  * chartHost.js — **浏览器侧**渲染 chart.js（canvas 出图，getDataURL 免栅格）。
  *
- * 与编辑器同规格（wenlan muya render.ts:97-116）：块配置走 parseJsonBlock
- * （BlockCodeConfig 头 + 宽松 JSON），尺寸从 `@width`/`@height` 读像素，缺省
- * 640×400（编辑器的 CHART_WIDTH/CHART_HEIGHT）；`animation:false` 抓不到入场首帧
- * 空图，`responsive:false` 让图表画在自己声明的尺寸上（离屏容器量不到宽）。
+ * 与编辑器同规格（wenlan muya render.ts）：块配置走 parseJsonBlock（宽松 JSON），
+ * 尺寸走固定缺省（编辑器 640×400，deck 800×450 是网页媒介语义）；`animation:false`
+ * 抓不到入场首帧空图，`responsive:false` 让图表画在固定尺寸上（离屏容器量不到宽）。
  *
  * 位图倍率 devicePixelRatio:2（echartsHost 的 pixelRatio:2 同理——出高清图不改变
  * 显示尺寸）。chart.js 的画布是透明的，PPTX 里会发灰：读回前垫一层底色
  * （分派点注入的实测 section 背景），再 compose 成最终 PNG。
  */
 
-const { parseJsonBlock, pixelSize } = require("../../core/render/blockSource")
+const { parseJsonBlock } = require("../../core/render/blockSource")
 
 // 缺省画布跟 deck 的 echartsHost 同款 800×450：幻灯片媒介上的可读缺省（640×400 是
-// 编辑器的缺省，网页媒介语义）。作者写了 @width/@height 就按声明的来。
+// 编辑器的缺省，网页媒介语义）。块配置头已移除，尺寸一律走这两个缺省。
 const DEFAULT_WIDTH = 800
 const DEFAULT_HEIGHT = 450
 const PIXEL_RATIO = 2
@@ -44,13 +43,13 @@ const renderChart = async (block, opts = {}) => {
   try {
     parsed = parseJsonBlock(block.source)
   } catch (error) {
-    throw new Error(`chart 配置解析失败（JSON，容忍块配置头/注释/尾逗号）：${error.message}`)
+    throw new Error(`chart 配置解析失败（JSON，容忍注释/尾逗号）：${error.message}`)
   }
-  const { options, value } = parsed
+  const value = parsed
 
   // 显示尺寸 = CSS 尺寸；位图是 PIXEL_RATIO 倍的高清图，`<img>` 按原尺寸显示。
-  const width = pixelSize(options.width) ?? DEFAULT_WIDTH
-  const height = pixelSize(options.height) ?? DEFAULT_HEIGHT
+  const width = DEFAULT_WIDTH
+  const height = DEFAULT_HEIGHT
 
   // 画布必须真挂到文档上（离屏即可）：不进 DOM 的 canvas Chart.js 不落笔
   // （真机验过：构造完画布仍全透明，读回是纯底色）。

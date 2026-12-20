@@ -1,48 +1,17 @@
 /**
- * The configuration blocks Typora popularised — and the ones people paste into
- * documents after writing them there — are JavaScript fragments, not JSON:
+ * Chart/wavedrom block bodies are JavaScript fragments, not JSON: they carry
+ * comments, a `config = { ... }` assignment, single quotes and trailing commas.
+ * Handing that to `JSON.parse` verbatim renders `< Invalid Diagram Code >`.
+ * The reader here relaxes exactly those surface forms into valid JSON.
  *
- * ```chart
- * // ==BlockCodeConfig==
- * // @height           300px
- * // @backgroundColor  transparent
- * // ==/BlockCodeConfig==
- *
- * config = { type: "bar", data: { ... } }
- * ```
- *
- * Handing that to `JSON.parse` verbatim is what made every one of those blocks
- * render as `< Invalid Diagram Code >`, while the line-oriented types beside
- * them (PlantUML, ABC) were fine. Read them here first: lift the display
- * options out of the header, drop the comments and the assignment, and accept
- * the single quotes and trailing commas people leave in a hand-edited config.
+ * A third-party plugin's `// ==BlockCodeConfig==` header (with @width/@height/
+ * @align/@backgroundColor/@renderer) is deliberately NOT supported — those
+ * options were never a Typora-standard syntax and are gone from the product.
+ * Renderers own their own sizing; this module only parses the value.
  */
-
-/** Lower-cased `@`-options from the block config header. */
-export type TBlockOptions = Readonly<Record<string, string>>;
-
-export interface IBlockSkeleton {
-    options: TBlockOptions;
-    /** The code once the header and comment lines are gone. */
-    body: string;
-}
-
-export interface IParsedBlock<T> {
-    options: TBlockOptions;
-    value: T;
-}
-
-const CONFIG_OPEN = '==BlockCodeConfig==';
-const CONFIG_CLOSE = '==/BlockCodeConfig==';
 
 /** A trailing `x = ` in front of the object literal: `option = { ... }`. */
 const ASSIGNMENT = /^\s*(?:(?:const|let|var)\s+[\w$]+|[\w$]+(?:\.[\w$]+)*)\s*=(?!=)/;
-
-function leadingComment(line: string): string | null {
-    const trimmed = line.trim();
-
-    return trimmed.startsWith('//') ? trimmed.slice(2).trim() : null;
-}
 
 /** How far past a quoted run `start` points at, escapes included. */
 function skipString(src: string, start: number): number {
@@ -272,100 +241,18 @@ export function relaxJson(src: string): string {
     return out.join('');
 }
 
-/**
- * Split a block into its display options and the code it actually holds.
- *
- * `//` only opens a comment at the start of a line: anything else would eat
- * the `//` of every URL in the config.
- */
-export function parseDiagramBlock(code: string): IBlockSkeleton {
-    const options: Record<string, string> = {};
-    const lines: string[] = [];
-    let inConfig = false;
-
-    for (const rawLine of code.split('\n')) {
-        const line = rawLine.replace(/\r$/, '');
-        const comment = leadingComment(line);
-
-        if (comment !== null) {
-            if (comment === CONFIG_OPEN) {
-                inConfig = true;
-            }
-            else if (comment === CONFIG_CLOSE) {
-                inConfig = false;
-            }
-            else if (inConfig && comment.startsWith('@')) {
-                const [key, ...rest] = comment.slice(1).trim().split(/\s+/);
-                if (key)
-                    options[key.toLowerCase()] = rest.join(' ').trim();
-            }
-            continue;
-        }
-
-        // A header whose closing marker went missing ends at the first line
-        // that is real code, so the block does not lose its whole body to it.
-        if (inConfig)
-            inConfig = false;
-
-        lines.push(line);
-    }
-
-    return { options, body: lines.join('\n').trim() };
-}
-
 /** Drop a leading `x = ` so what is left is the value itself. */
 export function stripAssignment(src: string): string {
     return src.replace(ASSIGNMENT, '').trim();
 }
 
 /**
- * Read a chart block: its options, and the object literal it evaluates to.
+ * Read a chart block's object literal. Comments and the assignment are
+ * relaxed away by `relaxJson`/`stripAssignment`; the result is the value only.
  *
  * @throws SyntaxError when there is no object there to read — the caller turns
  * that into the `< Invalid Diagram Code >` notice naming the diagram type.
  */
-export function parseJsonBlock<T = Record<string, unknown>>(code: string): IParsedBlock<T> {
-    const { options, body } = parseDiagramBlock(code);
-    const value = JSON.parse(relaxJson(stripAssignment(body))) as T;
-
-    return { options, value };
-}
-
-/**
- * Read out a `@width`/`@height` of the form `300px`, for a renderer that needs
- * a number rather than a CSS length. Returns null for anything else, including
- * the `auto` the blocks default to.
- */
-export function pixelSize(value: string | undefined): number | null {
-    const match = /^([\d.]+)px$/.exec(value ?? '');
-
-    return match ? Number.parseFloat(match[1]) : null;
-}
-
-const JUSTIFY: Readonly<Record<string, string>> = {
-    left: 'flex-start',
-    center: 'center',
-    right: 'flex-end',
-};
-
-/**
- * Put the block config header's display options on the preview container,
- * which is the whole reason people write them.
- */
-export function applyBlockStyle(target: HTMLElement, options: TBlockOptions): void {
-    for (const key of ['width', 'height']) {
-        const value = options[key];
-        if (value && value !== 'auto')
-            target.style.setProperty(key, value);
-    }
-
-    const backgroundColor = options.backgroundcolor;
-    if (backgroundColor && backgroundColor !== 'transparent' && backgroundColor !== 'auto')
-        target.style.backgroundColor = backgroundColor;
-
-    const justify = JUSTIFY[options.align ?? ''];
-    if (justify) {
-        target.style.display = 'flex';
-        target.style.justifyContent = justify;
-    }
+export function parseJsonBlock<T = Record<string, unknown>>(code: string): T {
+    return JSON.parse(stripAssignment(relaxJson(String(code ?? '').trim()))) as T;
 }

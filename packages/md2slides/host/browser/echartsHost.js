@@ -52,8 +52,8 @@ const injectDarkTextDefaults = (option, color) => {
 
 /**
  * 围栏里的 echarts 配置：与编辑器同一个读取器（core blockSource 的
- * parseJsonBlock），同方言同行为——块配置头、`option =` 赋值前缀、注释、
- * 尾逗号、无引号键、单引号串，文视图吃得下什么这里就吃得下什么，一文多览
+ * parseJsonBlock），同方言同行为——`option =` 赋值前缀、注释、尾逗号、
+ * 无引号键、单引号串，文视图吃得下什么这里就吃得下什么，一文多览
  * 不许某一览悄悄掉队。编辑器吃不下而 eval 曾吃下的孤僻写法（十六进制数字等）
  * 两边一致拒收，也不再 eval（来路不明的文档同样进不了这个口子）。
  */
@@ -61,7 +61,7 @@ const parseOption = src => {
   const text = String(src ?? "").trim()
   if (!text) throw new Error("echarts 块是空的")
   try {
-    return parseJsonBlock(text).value
+    return parseJsonBlock(text)
   } catch (error) {
     throw new Error(`echarts 配置解析失败：${error.message}`)
   }

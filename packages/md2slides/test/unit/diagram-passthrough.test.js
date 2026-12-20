@@ -5,9 +5,8 @@
  *
  *  · DIAGRAM_TYPES 与编辑器（wenlan muya fence.ts）对齐：七类新类型 + 别名都在；
  *  · 图表块识别（chartBlocksOf / typeOfBlock）对围栏语言别名（chartjs）同样命中；
- *  · blockSource（Typora 块配置头 + 宽松 JSON）与编辑器同规格——chart/wavedrom/
- *    drawio 的围栏里带着 `// ==BlockCodeConfig==` 头、`config = {...}` 赋值与
- *    尾逗号也解析得出；
+ *  · blockSource（宽松 JSON）与编辑器同规格——chart/wavedrom/drawio 的围栏里
+ *    带着 `config = {...}` 赋值与尾逗号也解析得出；第三方插件的块配置头已移除；
  *  · drawioHost 的纯函数面（XML/graphConfig 判别、本地路径→/f?p= 改道、PNG IHDR）。
  *
  * 渲染本身是浏览器的活，在 e2e（fixtures/diagram-more.md）里真浏览器回归。
@@ -23,7 +22,7 @@ const {
   chartBlocksOf,
 } = require("../../core/render/diagramHost")
 const { slideDisplay } = require("../../core/render/diagram")
-const { parseDiagramBlock, parseJsonBlock, pixelSize } = require("../../core/render/blockSource")
+const { parseJsonBlock } = require("../../core/render/blockSource")
 const { embedUrl, pngSize, sourcePath, localUrl } = require("../../host/browser/drawioHost")
 const { parseOption } = require("../../host/browser/echartsHost")
 const { DIAGRAM_LIBS, LIB_KEY_OF_LANG } = require("../../host/browser/libAssets")
@@ -58,35 +57,25 @@ test("围栏识别：chartjs 别名命中 chart、vega-lite 带连字符照认",
   assert.equal(blocks[0].type, "chart")
 })
 
-test("块配置头：@width/@height 拎出、赋值前缀剥掉、尾逗号容忍", () => {
+test("赋值前缀剥掉、尾逗号容忍、注释与单引号串照读", () => {
   // 与编辑器同规格：注释/尾逗号/无引号键/单引号串容忍（编辑器 relaxJson
   // 重写单引号串，deck 照抄同一刀，两边不许有方言差）。
   const source = [
-    "// ==BlockCodeConfig==",
-    "// @width 560px",
-    "// @height 300px",
-    "// @backgroundColor transparent",
-    "// ==/BlockCodeConfig==",
-    "",
+    "// 说明：这里不是 JSON",
     "config = {",
     "  type: 'bar',",
     "  data: { labels: ['一', '二'], datasets: [{ data: [1, 2,] }] },",
     "}",
   ].join("\n")
 
-  const { options, value } = parseJsonBlock(source)
-  assert.equal(options.width, "560px")
-  assert.equal(options.height, "300px")
-  assert.equal(options.backgroundcolor, "transparent")
+  const value = parseJsonBlock(source)
   assert.equal(value.type, "bar")
   assert.deepEqual(value.data.labels, ["一", "二"])
   assert.deepEqual(value.data.datasets[0].data, [1, 2])
-  assert.equal(pixelSize(options.width), 560)
-  assert.equal(pixelSize(options.height), 300)
 })
 
 test("单引号串：值、键、内嵌双引号、撇号转义、JS 转义族都读得动", () => {
-  const { value } = parseJsonBlock(
+  const value = parseJsonBlock(
     [
       "option = {",
       "  'title': { text: 'say \"hi\"' },",
@@ -125,13 +114,9 @@ test("echarts parseOption 与编辑器同方言：官方示例的 var option + �
   assert.deepEqual(option.series[0].data, [5, 20, 36, 10, 10, 20])
 })
 
-test("echarts parseOption 同样吃块配置头、注释与尾逗号", () => {
+test("echarts parseOption 同样吃注释与尾逗号", () => {
   const option = parseOption(
     [
-      "// ==BlockCodeConfig==",
-      "// @height 300px",
-      "// ==/BlockCodeConfig==",
-      "",
       "// 内置变量：myChart",
       "option = {",
       "  series: [{",
@@ -150,19 +135,8 @@ test("echarts parseOption 拒收真正的坏配置，报错带首因", () => {
   assert.throws(() => parseOption("X:1\nK:C"), /解析失败/)
 })
 
-test("块配置头没收尾标记时在第一行真代码处结束", () => {
-  const { options, body } = parseDiagramBlock([
-    "// ==BlockCodeConfig==",
-    "// @height 120px",
-    "X:1",
-    "T:音阶",
-  ].join("\n"))
-  assert.equal(options.height, "120px")
-  assert.ok(body.startsWith("X:1"), "真代码必须留在 body 里")
-})
-
 test("URL 里的 // 不被当注释吃掉", () => {
-  const { value } = parseJsonBlock('{ "url": "http://cdn.example/a.png" }')
+  const value = parseJsonBlock('{ "url": "http://cdn.example/a.png" }')
   assert.equal(value.url, "http://cdn.example/a.png")
 })
 

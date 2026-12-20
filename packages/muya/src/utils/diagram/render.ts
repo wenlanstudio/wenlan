@@ -1,6 +1,6 @@
 import type { TDiagramType } from '../../state/types';
 import type { TExternalDiagramRenderer } from '../../types';
-import { applyBlockStyle, parseDiagramBlock, parseJsonBlock, pixelSize } from './blockSource';
+import { parseJsonBlock } from './blockSource';
 import { loadDrawioDiagram, renderDrawio } from './drawio';
 import loadRenderer from './index';
 import { isQuizCardType, renderQuizCard } from './quizCard';
@@ -60,9 +60,8 @@ function renderECharts(
     dark: boolean,
     vector: boolean,
 ): void {
-    const { options, value } = parseJsonBlock(code);
-    applyBlockStyle(target, options);
-    if (!options.height && !target.style.height)
+    const value = parseJsonBlock(code);
+    if (!target.style.height)
         target.style.height = ECHARTS_HEIGHT;
 
     // Rendering replaces `target`'s contents, but echarts keeps a registry
@@ -71,16 +70,15 @@ function renderECharts(
     render.dispose(target);
 
     // Export re-renders into an offscreen host (`position:fixed;left:-99999px`)
-    // whose width is shrink-to-fit. With no `@width` on the block the container
-    // measures 0, and the svg renderer draws a 0-width chart — rasterising that
-    // gives a 1px blank PNG. Tell ECharts the stage size explicitly for vector
-    // output; a live preview keeps its canvas and the editor's column width.
+    // whose width is shrink-to-fit, so the container measures 0 and the svg
+    // renderer would draw a 0-width chart — a 1px blank PNG. Give vector
+    // output an explicit fallback size; live canvas keeps the editor's column.
     const initOpts: { renderer: 'svg' | 'canvas'; width?: number; height?: number } = {
         renderer: vector ? 'svg' : 'canvas',
     };
     if (vector) {
-        initOpts.width = target.clientWidth || pixelSize(options.width) || CHART_WIDTH;
-        initOpts.height = target.clientHeight || pixelSize(options.height) || CHART_HEIGHT;
+        initOpts.width = target.clientWidth || CHART_WIDTH;
+        initOpts.height = target.clientHeight || CHART_HEIGHT;
     }
     const chart = render.init(target, dark ? 'dark' : undefined, initOpts);
 
@@ -113,16 +111,15 @@ function centreCanvasStage(target: HTMLElement): void {
 }
 
 function renderChartJs(render: TLoadedRenderer, target: HTMLElement, code: string): void {
-    const { options, value } = parseJsonBlock<IChartConfig>(code);
-    applyBlockStyle(target, options);
+    const value = parseJsonBlock<IChartConfig>(code);
     target.innerHTML = '';
     const canvas = document.createElement('canvas');
-    canvas.width = pixelSize(options.width) ?? CHART_WIDTH;
-    canvas.height = pixelSize(options.height) ?? CHART_HEIGHT;
+    canvas.width = CHART_WIDTH;
+    canvas.height = CHART_HEIGHT;
     target.appendChild(canvas);
 
-    // Export re-renders into an offscreen host, so the chart must draw at
-    // its own declared size instead of tracking the container.
+    // Export re-renders into an offscreen host, so the chart draws at its
+    // own fallback size instead of tracking the zero-width container.
     const Chart = render;
     const config = { ...value, options: { animation: false, responsive: false, ...value.options } };
     // Chart.js keeps its own canvas registry; destroying the previous
@@ -539,9 +536,7 @@ export async function renderDiagram({
         putCachedDiagramMarkup(cacheKey, svg.outerHTML);
     }
     else if (type === 'wavedrom') {
-        const { options, value } = parseJsonBlock(code);
-        applyBlockStyle(target, options);
-        // Cache the ONML markup (block styling above stays outside the cache).
+        const value = parseJsonBlock(code);
         const cacheKey = diagramMarkupKey([type, code]);
         const cached = getCachedDiagramMarkup(cacheKey);
         if (cached !== null) {
@@ -564,10 +559,8 @@ export async function renderDiagram({
         renderChartJs(render, target, code);
     }
     else if (type === 'abc') {
-        const { options, body } = parseDiagramBlock(code);
-        applyBlockStyle(target, options);
         target.innerHTML = '';
-        render.renderAbc(target, body, { responsive: 'resize' });
+        render.renderAbc(target, code, { responsive: 'resize' });
     }
     else if (type === 'drawio') {
         const xml = await loadDrawioDiagram(code);

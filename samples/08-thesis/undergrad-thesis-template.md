@@ -243,9 +243,6 @@ Table: [模块名称]功能测试用例 {#tbl:tc}
 [说明测试环境、工具、并发梯度，再用统计图展示响应时间与吞吐量。]
 
 ```echarts
-// ==BlockCodeConfig==
-// @height  320px
-// ==/BlockCodeConfig==
 {
   "tooltip": { "trigger": "axis" },
   "legend": { "data": ["平均响应时间(ms)"], "top": 8 },

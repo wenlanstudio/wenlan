@@ -58,7 +58,7 @@ export async function loadDrawioDiagram(code: string): Promise<string> {
     if (code.trimStart().startsWith('<'))
         return code.trim();
 
-    const { value } = parseJsonBlock<IDrawioSource>(code);
+    const value = parseJsonBlock<IDrawioSource>(code);
     const source = typeof value?.source === 'string' ? value.source.trim() : '';
     if (!source)
         throw new Error('The DrawIO block has no source — set `source` in its graphConfig.');

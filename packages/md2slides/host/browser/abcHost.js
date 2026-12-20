@@ -3,10 +3,9 @@
 /**
  * abcHost.js — **浏览器侧**渲染 abc（abcjs，乐谱/简谱记谱）。
  *
- * 与编辑器同规格（wenlan muya render.ts:431-436）：块配置头（BlockCodeConfig）
- * 用 parseDiagramBlock 拎出展示选项，正文交给 `renderAbc`；编辑器给
+ * 与编辑器同规格（wenlan muya render.ts）：正文交给 `renderAbc`；编辑器给
  * `{responsive: 'resize'}`（svg 铺满容器跟随缩放），deck 给固定容器让 abcjs 出
- * 自然谱宽——位图尺寸稳定，分页量得准。
+ * 自然谱宽——位图尺寸稳定，分页量得准。块配置头已移除，宽度走固定缺省。
  *
  * 一个围栏多支曲子时 abcjs 会落不止一张 SVG：单张走与 mermaid 同款的
  * rasterizeSvg；多张把整个容器经 html-to-image 一次性 compose 成 PNG（两页之间
@@ -15,7 +14,6 @@
  */
 
 const { rasterizeSvg, svgSize, slideDisplay } = require("../../core/render/diagram")
-const { parseDiagramBlock, pixelSize } = require("../../core/render/blockSource")
 
 const DEFAULT_WIDTH = 720
 
@@ -33,12 +31,12 @@ const renderAbc = async (block, opts = {}) => {
     throw new Error("页面里没有 abc 运行时（globalThis.ABCJS 未定义）——先注入 host/lib/abcjs-basic-min.js")
   }
 
-  const { options, body } = parseDiagramBlock(block.source)
+  const body = String(block.source ?? "").trim()
   if (!body) throw new Error("abc 块是空的")
 
   const host = document.createElement("div")
   host.style.cssText =
-    `position:absolute;left:-99999px;top:0;width:${pixelSize(options.width) ?? DEFAULT_WIDTH}px;`
+    `position:absolute;left:-99999px;top:0;width:${DEFAULT_WIDTH}px;`
   document.body.appendChild(host)
 
   try {

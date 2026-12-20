@@ -61,7 +61,7 @@ const resolveXml = async source => {
 
   let value
   try {
-    ;({ value } = parseJsonBlock(text))
+    value = parseJsonBlock(text)
   } catch (error) {
     throw new Error(`drawio 块既不是 XML 也不是可解析的 graphConfig：${error.message}`)
   }
