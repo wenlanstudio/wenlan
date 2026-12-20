@@ -94,7 +94,9 @@ export default defineConfig({
     },
     optimizeDeps: {
       // Vite's dev client exposes define.global at runtime for optimized deps.
-      include: ['pako', 'pathe']
+      // `@wenlanstudio/quiz-spec` is a linked workspace CJS package; pre-bundle
+      // it so dev gets named ESM exports for muya's quizCard imports.
+      include: ['pako', 'pathe', '@wenlanstudio/quiz-spec']
     },
     plugins: [vue(), svgLoader()] as PluginOption[],
     css: {
