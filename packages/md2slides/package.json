@@ -76,6 +76,9 @@
     "test": "npm run test:unit && npm run test:teaching && node tools/check-deps.js && node tools/check-diagram-libs.js && node tools/smoke.js && node tools/build-host.js && node e2e/check.js",
     "pack:marktext": "node tools/build-host.js && node tools/pack-marktext.js"
   },
+  "dependencies": {
+    "@wenlanstudio/quiz-spec": "workspace:*"
+  },
   "devDependencies": {
     "jsdom": "^26.1.0",
     "pptxgenjs": "^4.0.1",

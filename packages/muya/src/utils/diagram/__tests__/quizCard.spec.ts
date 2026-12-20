@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
+import type { IQuizAnswerPayload, IQuizInteractionOptions } from '../quizCard';
 import { describe, expect, it } from 'vitest';
 import { isQuizCardType, quizSkeletonText, renderQuizCard } from '../quizCard';
-import type { IQuizAnswerPayload } from '../quizCard';
 
 /**
  * quizCard.spec.ts — 题面 JSON 围栏（C′）的题卡渲染。
@@ -69,6 +69,16 @@ describe('quiz card rendering', () => {
             const root = render(JSON.stringify({ stem: '题干', answer: '文本' }), fenceType);
             expect(root.querySelectorAll('.mu-quiz-options').length).toBe(0);
         }
+    });
+
+    it('strips hand-typed option prefixes through the shared spec', () => {
+        const root = render(JSON.stringify({
+            stem: '共享 spec 归一选项',
+            options: ['A. 单机模式', '(B) 伪分布式'],
+            answer: 'A',
+        }));
+        const texts = [...root.querySelectorAll('.mu-quiz-text')].map(t => t.textContent);
+        expect(texts).toEqual(['单机模式', '伪分布式']);
     });
 
     it('judge sugar: quiz-single + type=judge renders 正确/错误 with ✓/✗', () => {
@@ -225,11 +235,14 @@ describe('bad structures must throw', () => {
 
 describe('exam interaction skin (ASSESSMENT-DELIVERY §五)', () => {
     const WITH_ANSWER = JSON.stringify({
-        id: 'EX-1', stem: '选一个', options: ['甲', '乙', '丙'],
-        answer: 'B', explain: '秘密解析',
+        id: 'EX-1',
+        stem: '选一个',
+        options: ['甲', '乙', '丙'],
+        answer: 'B',
+        explain: '秘密解析',
     });
 
-    function renderInteractive(code = WITH_ANSWER, type = 'quiz-single', opts: any = {}) {
+    function renderInteractive(code = WITH_ANSWER, type = 'quiz-single', opts: IQuizInteractionOptions = {}) {
         const target = document.createElement('div');
         renderQuizCard(target, code, type, undefined, opts);
         return target;
@@ -260,7 +273,9 @@ describe('exam interaction skin (ASSESSMENT-DELIVERY §五)', () => {
 
     it('multi choice toggles independently', () => {
         const root = renderInteractive(JSON.stringify({
-            stem: '选多个', options: ['甲', '乙', '丙'], answer: 'AC',
+            stem: '选多个',
+            options: ['甲', '乙', '丙'],
+            answer: 'AC',
         }), 'quiz-multi');
         const options = root.querySelectorAll('.mu-quiz-option');
         (options[0] as HTMLElement).click();
@@ -284,7 +299,8 @@ describe('exam interaction skin (ASSESSMENT-DELIVERY §五)', () => {
 
     it('restores draft selection and locks submitted cards', () => {
         const root = renderInteractive(WITH_ANSWER, 'quiz-single', {
-            initialSelected: [1], locked: true,
+            initialSelected: [1],
+            locked: true,
         });
         expect(root.querySelectorAll('.mu-quiz-option')[1].classList.contains('mu-quiz-selected')).toBe(true);
         expect(root.querySelector('.mu-quiz-card')!.classList.contains('mu-quiz-locked')).toBe(true);
@@ -295,8 +311,7 @@ describe('exam interaction skin (ASSESSMENT-DELIVERY §五)', () => {
 
     it('fill cards collect typed text through the same payload', () => {
         const seen: IQuizAnswerPayload[] = [];
-        const root = renderInteractive(JSON.stringify({ stem: '填空', answer: '秘密' }),
-            'quiz-fill', { onSelect: (p: IQuizAnswerPayload) => seen.push(p) });
+        const root = renderInteractive(JSON.stringify({ stem: '填空', answer: '秘密' }), 'quiz-fill', { onSelect: (p: IQuizAnswerPayload) => seen.push(p) });
         const input = root.querySelector('.mu-quiz-input') as HTMLInputElement;
         input.value = '我的作答';
         input.dispatchEvent(new Event('input'));

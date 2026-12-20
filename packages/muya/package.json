@@ -60,6 +60,7 @@
     "dependencies": {
         "@floating-ui/dom": "^1.8.0",
         "@marktext/file-icons": "^1.0.6",
+        "@wenlanstudio/quiz-spec": "workspace:*",
         "@viz-js/viz": "^3.31.0",
         "abcjs": "^6.7.2",
         "chart.js": "^4.5.1",

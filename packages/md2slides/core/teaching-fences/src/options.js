@@ -8,24 +8,11 @@
  *
  * 位置依赖检测喂给 W1 提示（不拒发）：选项文字引用了字母或位置
  * （「以上都对」「A 和 B」）的题，乱序后会自相矛盾，教师该用 `shuffle=no`。
+ *
+ * stripOptionPrefix 的实现已迁到 @wenlanstudio/quiz-spec，与 muya 显示层共用。
  */
 
-/** 手打字母前缀：`A.` `A、` `A)` `A）` `(A)` `(A、`…（A–F，忽略大小写）。 */
-const RE_PREFIX = /^\(?([A-Fa-f])[.、)）]\s*/
-
-/**
- * @param {string} text 选项文字（列表标记已剥）
- * @returns {{text: string, letter: string|null}} letter = 剥掉的手打字母（大写）
- */
-function stripOptionPrefix(text) {
-  const raw = String(text ?? "")
-  const m = RE_PREFIX.exec(raw)
-  if (!m) return { text: raw.trim(), letter: null }
-  // 前缀剥掉后不能剩个空选项（"A." 单独一行是笔误不是选项）
-  const rest = raw.slice(m[0].length).trim()
-  if (!rest) return { text: raw.trim(), letter: null }
-  return { text: rest, letter: m[1].toUpperCase() }
-}
+const { stripOptionPrefix } = require("@wenlanstudio/quiz-spec")
 
 /** 位置/字母依赖的信号词与模式（窄匹配：宁可漏报也不冤枉正常选项）。 */
 const DEPENDENT_PHRASES = ["以上都", "以上都不", "以上均是", "以上均不是", "都不对", "都对"]

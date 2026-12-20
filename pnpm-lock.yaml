@@ -333,6 +333,10 @@ importers:
         version: 1.18.0
 
   packages/md2slides:
+    dependencies:
+      '@wenlanstudio/quiz-spec':
+        specifier: workspace:*
+        version: link:../quiz-spec
     devDependencies:
       jsdom:
         specifier: ^26.1.0
@@ -364,6 +368,9 @@ importers:
       '@marktext/file-icons':
         specifier: ^1.0.6
         version: 1.0.6
+      '@wenlanstudio/quiz-spec':
+        specifier: workspace:*
+        version: link:../quiz-spec
       '@viz-js/viz':
         specifier: ^3.31.0
         version: 3.31.0
@@ -555,6 +562,8 @@ importers:
       intl-segmenter-polyfill:
         specifier: ^0.4.4
         version: 0.4.4
+
+  packages/quiz-spec: {}
 
   packages/web:
     devDependencies:

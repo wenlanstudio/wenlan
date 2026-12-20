@@ -1,0 +1,22 @@
+{
+  "name": "@wenlanstudio/quiz-spec",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Pure-data quiz card spec shared by muya and md2slides.",
+  "license": "MIT",
+  "main": "index.js",
+  "types": "index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    }
+  },
+  "files": [
+    "index.js",
+    "index.d.ts"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  }
+}

@@ -1,4 +1,4 @@
-import { relaxJson } from './blockSource';
+import { parseQuizSpec } from '@wenlanstudio/quiz-spec';
 
 /**
  * quizCard.ts — 题面 JSON 围栏（```quiz-single 一族，C′）→ 题卡 DOM。
@@ -6,9 +6,10 @@ import { relaxJson } from './blockSource';
  * 与其它图表同一管线：围栏语言 → 卡片，复用 diagram 块的只读预览区。区别在
  * 零外部依赖——纯 DOM + CSS，不进 loadRenderer，离线 e2e 与导出都安全。
  *
- * 解析宽容度与 md2slides 发布门同一份 relaxJson 逻辑（chart/wavedrom 口径），
- * 结构坏掉时 throw——diagramPreview 的 catch 接住，照 `< Invalid Diagram Code >`
- * 的既有样式把原因亮给老师，不静默吞笔误。
+ * 题目语义与 md2slides 发布门共用 @wenlanstudio/quiz-spec：宽松 JSON、答案
+ * 规则、选项前缀与教学元数据都从同一份 spec 来。结构坏掉或老师笔误时 throw，
+ * diagramPreview 的 catch 接住，照 `< Invalid Diagram Code >` 的既有样式把
+ * 原因亮给老师，不静默吞笔误。
  *
  * 答案/解析默认收起（秘密边界：教师版可见但要揭晓），「揭晓」按钮切换显示；
  * 点击按钮必须拦住冒泡——preview 的 click 语义是「展开 JSON 源码编辑」，
@@ -25,13 +26,6 @@ const QUIZ_CARD_TYPES: ReadonlySet<string> = new Set([
     'quiz-essay',
 ]);
 
-const FENCE_DEFAULT_TYPE: Readonly<Record<string, string>> = {
-    'quiz-single': 'single',
-    'quiz-multi': 'multi',
-    'quiz-fill': 'fill',
-    'quiz-essay': 'essay',
-};
-
 /** 题型 → i18n 键。 */
 const TYPE_KEYS: Readonly<Record<string, string>> = {
     single: 'Single Choice',
@@ -40,18 +34,6 @@ const TYPE_KEYS: Readonly<Record<string, string>> = {
     fill: 'Fill in the Blank',
     essay: 'Short Answer',
 };
-
-interface IQuizCardSpec {
-    id?: unknown;
-    type?: unknown;
-    stem?: unknown;
-    options?: unknown;
-    answer?: unknown;
-    point?: unknown;
-    difficulty?: unknown;
-    kp?: unknown;
-    explain?: unknown;
-}
 
 /** 解析完的展示视图：kind 决定卡片形态，correctIndexes 点亮正确选项。 */
 interface IResolvedQuiz {
@@ -138,144 +120,71 @@ export function renderQuizCard(
 }
 
 // ---------------------------------------------------------------------------
-// spec 解析（显示级；发布门的权威实现在 md2slides teaching-fences）
+// spec 解析（显示级投影；唯一语义实现在 @wenlanstudio/quiz-spec）
 // ---------------------------------------------------------------------------
 
-function parseQuizBody(code: string): IQuizCardSpec {
-    try {
-        const parsed: unknown = JSON.parse(relaxJson(code.trim()));
-        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-            throw new Error('quiz card body must be a JSON object');
-        }
-        return parsed as IQuizCardSpec;
-    }
-    catch (error) {
-        throw new Error(
-            `quiz card body is not valid JSON: ${error instanceof Error ? error.message : String(error)}`,
-        );
-    }
-}
-
-/** 围栏语言即题型；JSON 的 type 只收 "judge"（且只写进 quiz-single）。 */
-function resolveKind(spec: IQuizCardSpec, fenceType: string): IResolvedQuiz['kind'] {
-    const kind = FENCE_DEFAULT_TYPE[fenceType] as IResolvedQuiz['kind'];
-    if (spec.type == null || spec.type === kind)
-        return kind;
-    if (kind === 'single' && spec.type === 'judge')
-        return 'judge';
-    throw new Error(`fence ${fenceType} does not take type=${String(spec.type)}`);
-}
-
-/** 选项：judge 补「正确/错误」，single/multi 必须有，fill/essay 禁止。 */
-function resolveOptions(spec: IQuizCardSpec, kind: IResolvedQuiz['kind']): string[] {
-    const takesOptions = kind === 'single' || kind === 'multi' || kind === 'judge';
-    if (!takesOptions) {
-        if (spec.options != null) {
-            throw new Error(`quiz card type=${kind} does not take "options"`);
-        }
-        return [];
-    }
-    if (kind === 'judge') {
-        // 与发布门同一口径：judge 不收 options（发布门记 problem 拒发，这里 throw）
-        if (spec.options != null) {
-            throw new Error('quiz card type=judge does not take "options"');
-        }
-        return ['正确', '错误'];
-    }
-    const texts = (Array.isArray(spec.options) ? spec.options : []).map(o => String(o));
-    if (!texts.length) {
-        throw new Error('quiz card is missing "options"');
-    }
-    return texts;
-}
-
-function resolveQuizSpec(code: string, fenceType: string): IResolvedQuiz {
-    const spec = parseQuizBody(code);
-    const kind = resolveKind(spec, fenceType);
-    const stem = typeof spec.stem === 'string' ? spec.stem.trim() : '';
-    if (!stem)
-        throw new Error('quiz card is missing "stem"');
-
-    const isWritten = kind === 'fill' || kind === 'essay';
-    return {
-        kind,
-        stem,
-        options: resolveOptions(spec, kind),
-        correctIndexes: kind === 'judge'
-            ? correctOfJudge(spec.answer)
-            : kind === 'single' || kind === 'multi'
-                ? correctOfChoice(spec.answer, kind)
-                : [],
-        answerText: isWritten && typeof spec.answer === 'string' && spec.answer.trim()
-            ? spec.answer.trim()
-            : null,
-        explain: typeof spec.explain === 'string' && spec.explain.trim() ? spec.explain.trim() : null,
-        difficulty: resolveDifficulty(spec.difficulty),
-        kps: collectKps(spec.kp),
-        point: typeof spec.point === 'number' && Number.isInteger(spec.point) && spec.point > 0
-            ? spec.point
-            : null,
-        id: spec.id == null ? null : String(spec.id),
-    };
-}
-
 /**
- * single/multi：严格只认大写字母写法（"A" / "AB"）→ 正确项下标。
- * 写了但不合规直接 throw，让老师一眼看到笔误；省略答案则不点亮（学生版可不带答案）。
+ * 显示层只把「老师一眼必须看见」的笔误升级成错误卡：
+ * 结构坏、题型冲突、答案写法错、题型不该带 options。难度越界、缺答案、
+ * kp 路径之类留给发布门，显示层照常出卡（学生版可不带答案）。
  */
-function correctOfChoice(answer: unknown, kind: 'single' | 'multi'): number[] {
-    if (answer == null)
-        return [];
-    if (kind === 'single') {
-        if (typeof answer === 'string' && /^[A-F]$/.test(answer))
-            return [answer.charCodeAt(0) - 65];
-        throw new Error('quiz card single answer must be one uppercase letter A-F');
-    }
-    if (typeof answer === 'string' && /^[A-F]{1,6}$/.test(answer)) {
-        const indexes = [...answer].map(ch => ch.charCodeAt(0) - 65);
-        if (new Set(indexes).size === indexes.length)
-            return indexes;
-    }
-    throw new Error('quiz card multi answer must be an uppercase letter string like "AB"');
-}
-
-/**
- * 难度（五级整数星级，题库表结构设计 §3.3）：1 最易、5 最难，题卡按 ★ 个数显示。
- * 数字或数字串收在范围内，其余（含三值字符串旧口径）不显示徽章——显示级宽容。
- */
-function resolveDifficulty(value: unknown): number | null {
-    if (typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 5)
-        return value;
-    if (typeof value === 'string' && /^\d+$/.test(value.trim())) {
-        const n = Number(value.trim());
-        return n >= 1 && n <= 5 ? n : null;
+function displayProblemMessage(problem: { code: string; message: string; field?: string }): string | null {
+    if (problem.field === 'type')
+        return problem.message;
+    if (problem.field === 'options' && problem.code === 'QUIZ_JSON_FIELD')
+        return problem.message;
+    if (problem.field === 'answer' && problem.code === 'QUIZ_BAD_ANSWER') {
+        if (problem.message.includes('judge'))
+            return 'quiz card judge answer must be true or false';
+        if (problem.message.includes('multi'))
+            return 'quiz card multi answer must be an uppercase letter string like "AB"';
+        return 'quiz card single answer must be one uppercase letter A-F';
     }
     return null;
 }
 
-/** judge：严格只认布尔 true / false；写了别的写法直接 throw。 */
-function correctOfJudge(answer: unknown): number[] {
-    if (answer == null)
-        return [];
-    if (typeof answer === 'boolean')
-        return [answer ? 0 : 1];
-    throw new Error('quiz card judge answer must be true or false');
-}
-
-/** kp：字符串或字符串数组 → 去重列表（显示级宽容，不做发布门那套路径校验）。 */
-function collectKps(kp: unknown): string[] {
-    if (kp == null)
-        return [];
-    const list = Array.isArray(kp) ? kp : [kp];
-    const out: string[] = [];
-    for (const item of list) {
-        if (typeof item !== 'string' || !item.trim())
-            continue;
-        const path = item.trim();
-        if (!out.includes(path))
-            out.push(path);
+function resolveQuizSpec(code: string, fenceType: string): IResolvedQuiz {
+    const parsed = parseQuizSpec(code, fenceType);
+    if (!parsed.ok) {
+        if (parsed.code === 'QUIZ_JSON_UNREADABLE') {
+            throw new Error(parsed.reason === 'object'
+                ? 'quiz card body must be a JSON object'
+                : `quiz card body is not valid JSON: ${parsed.message}`);
+        }
+        if (parsed.code === 'QUIZ_NO_STEM')
+            throw new Error('quiz card is missing "stem"');
+        if (parsed.code === 'QUIZ_NO_OPTIONS')
+            throw new Error('quiz card is missing "options"');
+        throw new Error(parsed.message);
     }
-    return out;
+    for (const problem of parsed.problems) {
+        const message = displayProblemMessage(problem);
+        if (message)
+            throw new Error(message);
+    }
+
+    const fields = parsed.fields;
+    const answer = fields.answer;
+    const correctIndexes = Array.isArray(answer)
+        ? answer
+        : typeof answer === 'number'
+            ? [answer]
+            : [];
+    const isWritten = fields.kind === 'fill' || fields.kind === 'essay';
+    return {
+        kind: fields.kind,
+        stem: fields.stem,
+        options: fields.options.map(option => option.text),
+        correctIndexes,
+        answerText: isWritten && typeof answer === 'string' ? answer : null,
+        explain: fields.explanation,
+        difficulty: fields.difficulty,
+        kps: fields.kp,
+        point: typeof fields.point === 'number' && Number.isInteger(fields.point) && fields.point > 0
+            ? fields.point
+            : null,
+        id: fields.id,
+    };
 }
 
 // ---------------------------------------------------------------------------
@@ -298,9 +207,11 @@ function buildQuizCardDom(
         // 考试交互态：秘密区（答案/解析/揭晓按钮）整块不出现——学生版变体已删
         // answer/explain，这里二次保证即便 JSON 残留也不泄露。
         card.classList.add('mu-quiz-interactive');
-        if (interaction.locked) card.classList.add('mu-quiz-locked');
+        if (interaction.locked)
+            card.classList.add('mu-quiz-locked');
         card.appendChild(buildInteractionArea(card, quiz, translate, interaction));
-    } else {
+    }
+    else {
         card.appendChild(buildAnswerArea(quiz, translate));
         const button = document.createElement('button');
         button.type = 'button';
@@ -344,28 +255,38 @@ function buildInteractionArea(
     if (quiz.kind === 'fill' || quiz.kind === 'essay') {
         const input = document.createElement(quiz.kind === 'essay' ? 'textarea' : 'input');
         input.classList.add('mu-quiz-input');
-        if (quiz.kind === 'fill') (input as HTMLInputElement).type = 'text';
+        if (quiz.kind === 'fill')
+            (input as HTMLInputElement).type = 'text';
         input.setAttribute('aria-label', translate('Your Answer'));
         input.placeholder = translate('Your Answer');
         input.disabled = locked;
         input.addEventListener('input', fireSelect);
         area.appendChild(input);
-    } else {
+    }
+    else {
         const list = card.querySelector('.mu-quiz-options');
         // 复用 buildBody 已渲染的选项 DOM，把它们变成可点（同一套 DOM，不写第二套）
         const options = list ?? document.createElement('div');
         options.classList.add('mu-quiz-interactive-options');
         options.querySelectorAll('.mu-quiz-option').forEach((el, index) => {
             const option = el as HTMLElement;
-            if (selected.has(index)) option.classList.add('mu-quiz-selected');
+            if (selected.has(index))
+                option.classList.add('mu-quiz-selected');
             option.setAttribute('role', quiz.kind === 'multi' ? 'checkbox' : 'radio');
             option.setAttribute('aria-checked', String(selected.has(index)));
             option.tabIndex = locked ? -1 : 0;
             const toggle = () => {
-                if (locked) return;
+                if (locked)
+                    return;
                 if (quiz.kind === 'multi') {
-                    if (selected.has(index)) selected.delete(index); else selected.add(index);
-                } else {
+                    if (selected.has(index)) {
+                        selected.delete(index);
+                    }
+                    else {
+                        selected.add(index);
+                    }
+                }
+                else {
                     selected.clear();
                     selected.add(index);
                 }
@@ -388,7 +309,8 @@ function buildInteractionArea(
                 }
             });
         });
-        if (!list) area.appendChild(options); // fill/essay 无选项列表时不会被调用
+        if (!list)
+            area.appendChild(options); // fill/essay 无选项列表时不会被调用
     }
 
     const submit = document.createElement('button');
@@ -399,7 +321,8 @@ function buildInteractionArea(
     submit.addEventListener('click', (event) => {
         event.preventDefault();
         event.stopPropagation();
-        if (locked) return;
+        if (locked)
+            return;
         interaction.onSubmit?.(payload());
     });
     area.appendChild(submit);
