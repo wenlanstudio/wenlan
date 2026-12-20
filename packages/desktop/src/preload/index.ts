@@ -443,6 +443,17 @@ const authAPI = {
   }
 }
 
+// 教学题卡 WS：token 只在 main，renderer 只发消息/收脱敏广播。
+const quizAPI = {
+  connect: (): Promise<void> => invoke('quiz::connect'),
+  send: (type: string, content: string): Promise<void> => invoke('quiz::send', type, content),
+  onMessage: (listener: (frame: { type: string; content: string }) => void): (() => void) => {
+    const sub = (_e: IpcRendererEvent, frame: { type: string; content: string }): void => listener(frame)
+    ipcRenderer.on('quiz::message', sub)
+    return () => ipcRenderer.removeListener('quiz::message', sub)
+  }
+}
+
 // 课程工作区：根目录位置与目录选择都在 main（偏好 + 原生对话框）。
 const teachingWorkspaceAPI = {
   getProjectsRoot: (): Promise<string> => invoke('teaching::get-projects-root'),
@@ -476,6 +487,7 @@ try {
   contextBridge.exposeInMainWorld('md2slides', md2slidesAPI)
   contextBridge.exposeInMainWorld('mdcode2run', mdcode2runAPI)
   contextBridge.exposeInMainWorld('auth', authAPI)
+  contextBridge.exposeInMainWorld('quiz', quizAPI)
   contextBridge.exposeInMainWorld('project', projectAPI)
   contextBridge.exposeInMainWorld('teachingWorkspace', teachingWorkspaceAPI)
 } catch (error) {

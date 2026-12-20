@@ -401,6 +401,7 @@ const EXEC_TIMEOUT_MS = 60000
 type ExecReq = { reqId: string; docPath: string; line: number; jobId?: string }
 let execReq: ExecReq | null = null
 let offExecEvent: (() => void) | null = null
+let offQuizEvent: (() => void) | null = null
 
 /**
  * 围栏体正文键（▶ 连接用）：与引擎 parseFences 的体提取同构——开启行缩进在体内
@@ -582,6 +583,23 @@ const retry = (): void => {
   void startServer()
 }
 
+/** 文枢题卡 WS 广播 → deck 页：只转脱敏状态/揭晓，不把 token 带过 iframe。 */
+const handleQuizMessage = (frame: { type: string; content: string }): void => {
+  let data: Record<string, unknown> = {}
+  try {
+    data = JSON.parse(frame.content || '{}') as Record<string, unknown>
+  } catch {
+    return
+  }
+  if (frame.type === 'teaching-quiz-stats') {
+    postToDeck({ type: 'md2s:quiz-stats', ...data })
+  } else if (frame.type === 'teaching-quiz-reveal') {
+    postToDeck({ type: 'md2s:quiz-reveal', ...data })
+  } else if (frame.type === 'teaching-quiz-error') {
+    postToDeck({ type: 'md2s:quiz-error', message: String(data.message ?? '发题失败') })
+  }
+}
+
 const onMessage = (ev: MessageEvent): void => {
   // 只信自家 iframe 的消息（跨源页面里可能有别的 window）。
   if (!deckFrame.value || ev.source !== deckFrame.value.contentWindow) return
@@ -713,6 +731,19 @@ const onMessage = (ev: MessageEvent): void => {
     case 'md2s:export-result':
       exportWaiter?.(data)
       exportWaiter = null
+      break
+    case 'md2s:quiz-publish': {
+      const spec = (data.spec ?? {}) as Record<string, unknown>
+      const qid = String(data.qid ?? spec.id ?? '')
+      void window.quiz.send('teaching-quiz-publish', JSON.stringify({ ...spec, qid }))
+      break
+    }
+    case 'md2s:quiz-reveal':
+      void window.quiz.send('teaching-quiz-close', JSON.stringify({ qid: String(data.qid ?? '') }))
+      break
+    case 'md2s:quiz-exit':
+    case 'md2s:quiz-void':
+      void window.quiz.send('teaching-quiz-exit', JSON.stringify({ qid: String(data.qid ?? '') }))
       break
     case 'md2s:esc':
       exit()
@@ -851,6 +882,8 @@ onMounted(() => {
   deckPaneAlive += 1
   window.addEventListener('message', onMessage)
   offExecEvent = window.mdcode2run.onEvent(handleExecEvent)
+  offQuizEvent = window.quiz.onMessage(handleQuizMessage)
+  void window.quiz.connect()
   if (listensWindowKeys) window.addEventListener('keydown', onKeydown)
   void startServer()
 })
@@ -859,6 +892,8 @@ onBeforeUnmount(() => {
   window.removeEventListener('message', onMessage)
   offExecEvent?.()
   offExecEvent = null
+  offQuizEvent?.()
+  offQuizEvent = null
   execReq = null
   if (listensWindowKeys) window.removeEventListener('keydown', onKeydown)
   window.clearTimeout(rebuildTimer)

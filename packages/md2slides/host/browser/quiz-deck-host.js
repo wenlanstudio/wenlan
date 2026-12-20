@@ -72,20 +72,20 @@ function createQuizDeckHost(options = {}) {
     return { answer, answerLabel: label || "—", distribution: [], leaderboard: [] }
   }
 
-  const stateFor = (q, phase) => ({
+  const stateFor = (q, phase, extra = {}) => ({
     phase,
     questionKey: q.qid,
     stem: q.stem,
     options: [...q.options],
     limitSec: q.limitSec,
     remainingSec: remaining,
-    online: 0,
-    answered: 0,
-    reveal: phase === "revealed" ? revealOf(q) : null,
-    leaderboard: [],
+    online: extra.online || 0,
+    answered: extra.answered || 0,
+    reveal: extra.reveal || (phase === "revealed" ? revealOf(q) : null),
+    leaderboard: extra.leaderboard || [],
     showControls: true,
     voidArmed,
-    localPreview: true,
+    localPreview: extra.localPreview !== false,
   })
 
   const stopTimer = () => {
@@ -244,10 +244,48 @@ function createQuizDeckHost(options = {}) {
     questions = []
   }
 
+  /** 文枢 WS 统计回灌：教师浮层显示真实在线/已答，不再是本地 0。 */
+  const applyStats = stats => {
+    const q = current()
+    const deck = getDeck()
+    if (!q || !overlayRoot || !deck || typeof deck.render !== "function") return
+    const phase = overlayRoot.__quizDeck?.state?.phase === "revealed" ? "revealed" : "running"
+    const reveal = phase === "revealed" ? (overlayRoot.__quizDeck.state.reveal || revealOf(q)) : null
+    deck.render(overlayRoot, stateFor(q, phase, {
+      online: stats?.online || 0,
+      answered: stats?.answered || 0,
+      reveal,
+      localPreview: false,
+    }))
+  }
+
+  /** 文枢 WS 揭晓回灌：答案与分布以服务端归一结果为准。 */
+  const applyRemoteReveal = payload => {
+    const q = current()
+    const deck = getDeck()
+    if (!q || !overlayRoot || !deck || typeof deck.render !== "function") return
+    stopTimer()
+    const reveal = revealOf(q)
+    if (payload?.answer) {
+      reveal.answer = String(payload.answer)
+      reveal.answerLabel = String(payload.answer)
+    }
+    if (Array.isArray(payload?.distribution)) reveal.distribution = payload.distribution
+    if (Array.isArray(payload?.leaderboard)) reveal.leaderboard = payload.leaderboard
+    deck.render(overlayRoot, stateFor(q, "revealed", {
+      online: payload?.online || 0,
+      answered: payload?.answered || 0,
+      reveal,
+      localPreview: false,
+    }))
+  }
+
   return {
     decorate,
     destroy,
     launch,
+    applyStats,
+    applyRemoteReveal,
     questions: () => questions.map(q => publicSpec(q)),
     current: () => {
       const q = current()

@@ -285,6 +285,12 @@ declare global {
     onStateChanged(listener: (state: AuthState) => void): () => void
   }
 
+  interface QuizAPI {
+    connect(): Promise<void>
+    send(type: string, content: string): Promise<void>
+    onMessage(listener: (frame: { type: string; content: string }) => void): () => void
+  }
+
   interface ProjectAPI {
     getInfo(dir: string): Promise<ProjectInfo>
     becomeProject(dir: string): Promise<ProjectInfo>
@@ -359,6 +365,7 @@ declare global {
     fonts: FontsAPI
     diagram: DiagramAPI
     auth: AuthAPI
+    quiz: QuizAPI
     project: ProjectAPI
     teachingWorkspace: TeachingWorkspaceAPI
     /** 仅浏览器版存在：侧栏「云文档」tab 的数据源。 */

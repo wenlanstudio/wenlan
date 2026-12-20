@@ -904,6 +904,9 @@ window.addEventListener("message", ev => {
   if (ev.source !== window.parent) return
   if (data.type === "md2s:build") void build(data)
   else if (data.type === "md2s:locate") locateLine(data.line)
+  else if (data.type === "md2s:quiz-stats") quizHost?.applyStats(data)
+  else if (data.type === "md2s:quiz-reveal") quizHost?.applyRemoteReveal(data)
+  else if (data.type === "md2s:quiz-error") console.warn("[deck] quiz:", data.message)
   else if (data.type === "md2s:export") void enqueue(() => doExport(data))
   else if (data.type === "md2s:rpc-result" && pending.has(data.id)) {
     const p = pending.get(data.id)

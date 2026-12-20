@@ -150,6 +150,9 @@ export interface IpcInvokeChannels {
   'auth::remove-profile': { args: [key: string]; ret: void }
   // 打开教学启动壳（E2 壳，B 方案后仅供机房/演示的进阶入口）
   'auth::open-teaching-window': { args: []; ret: void }
+  // D 阶段题卡 WS：token 留在 main，renderer 只发消息/收广播。
+  'quiz::connect': { args: []; ret: void }
+  'quiz::send': { args: [type: string, content: string]; ret: void }
   // 课程工作区（E3.0）：位置存 main 偏好，renderer 只拿路径/触发打开。
   'teaching::get-projects-root': { args: []; ret: string }
   'teaching::open-projects-root': { args: [options?: { activateTab?: boolean }]; ret: string }
