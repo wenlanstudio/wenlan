@@ -26,9 +26,9 @@ const chartRegistry = new WeakMap<HTMLElement, { destroy: () => void }>();
 
 const RAPHAEL_DESC = /^Created with Rapha/;
 
-// Stage sizes for the renderers that need to be told how big to draw, either
-// because their container is still empty (ECharts) or because they only draw
-// into a canvas of their own (Chart.js).
+// Stage sizes for the renderers that need to be told how big to draw: ECharts
+// measures its container (zero-wide in an offscreen export host), while
+// Chart.js only draws into a canvas of its own.
 const ECHARTS_HEIGHT = '300px';
 const CHART_WIDTH = 640;
 const CHART_HEIGHT = 400;
@@ -69,10 +69,25 @@ function renderECharts(
     // entry keyed on the element until disposed — re-initialising without
     // this logs a warning and leaves the old instance unreachable.
     render.dispose(target);
-    const chart = render.init(target, dark ? 'dark' : undefined, {
+
+    // Export re-renders into an offscreen host (`position:fixed;left:-99999px`)
+    // whose width is shrink-to-fit. With no `@width` on the block the container
+    // measures 0, and the svg renderer draws a 0-width chart — rasterising that
+    // gives a 1px blank PNG. Tell ECharts the stage size explicitly for vector
+    // output; a live preview keeps its canvas and the editor's column width.
+    const initOpts: { renderer: 'svg' | 'canvas'; width?: number; height?: number } = {
         renderer: vector ? 'svg' : 'canvas',
-    });
-    chart.setOption(value);
+    };
+    if (vector) {
+        initOpts.width = target.clientWidth || pixelSize(options.width) || CHART_WIDTH;
+        initOpts.height = target.clientHeight || pixelSize(options.height) || CHART_HEIGHT;
+    }
+    const chart = render.init(target, dark ? 'dark' : undefined, initOpts);
+
+    // The svg is serialised immediately after `setOption`. With animation on,
+    // that is frame zero: axes, grid and legend are there, but the series have
+    // not been drawn yet — the exported chart looks empty even at the right size.
+    chart.setOption(vector ? { ...value, animation: false } : value);
     if (!vector)
         centreCanvasStage(target);
 }
@@ -202,6 +217,57 @@ export function finalizeRenderedDiagram(target: HTMLElement, fallbackLabel: stri
     };
 }
 
+// An export serialises `target` as soon as `renderDiagram` resolves, but
+// `drawSVG` (js-sequence-diagrams / flowchart.js) paints its `<svg>` from a
+// theme callback after the font loads — on a cold cache nothing is there yet
+// and the fence falls back to exporting as code. `finalizeRenderedDiagram`
+// solves the same race for the live preview with a MutationObserver; this is
+// its Promise counterpart for callers that need the drawing immediately.
+const DIAGRAM_READY_TIMEOUT = 5000;
+
+function hasReadySvg(target: HTMLElement): boolean {
+    const svg = target.querySelector('svg');
+    if (!svg)
+        return false;
+    if (svg.getAttribute('viewBox'))
+        return true;
+    return Number.parseFloat(svg.getAttribute('width') ?? '') > 0
+        && Number.parseFloat(svg.getAttribute('height') ?? '') > 0;
+}
+
+/** Resolves true once a `drawSVG` diagram has landed, false on timeout. */
+export function waitForRenderedDiagram(target: HTMLElement): Promise<boolean> {
+    if (hasReadySvg(target))
+        return Promise.resolve(true);
+
+    return new Promise((resolve) => {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const observer = new MutationObserver(() => {
+            if (!hasReadySvg(target))
+                return;
+            observer.disconnect();
+            clearTimeout(timer);
+            resolve(true);
+        });
+        observer.observe(target, {
+            childList: true,
+            subtree: true,
+            attributes: true,
+            attributeFilter: ['width', 'height', 'viewBox'],
+        });
+        timer = setTimeout(() => {
+            observer.disconnect();
+            resolve(false);
+        }, DIAGRAM_READY_TIMEOUT);
+        // The svg may land in the gap between the first check and observe().
+        if (hasReadySvg(target)) {
+            observer.disconnect();
+            clearTimeout(timer);
+            resolve(true);
+        }
+    });
+}
+
 const FRONTMATTER = /^---\r?\n[\s\S]*?\r?\n---\r?\n/;
 
 /**
@@ -276,6 +342,13 @@ export async function renderDiagramForExport({
         : options.code;
 
     await renderDiagram({ ...options, code, vector: true });
+
+    // flowchart.js / js-sequence-diagrams draw asynchronously (they wait for
+    // their font before painting the svg), and an export serialises `target`
+    // the moment this promise settles. Without this wait a cold font cache
+    // leaves no svg to read and the fence is exported as code instead.
+    if (options.type === 'flowchart' || options.type === 'sequence')
+        await waitForRenderedDiagram(options.target);
 }
 
 export async function renderDiagram({

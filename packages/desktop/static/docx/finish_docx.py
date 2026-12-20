@@ -1113,8 +1113,12 @@ def finish(docx_path, format_path):
 
     # 首个 h1 是题目（而非摘要/参考文献这类结构段）时独占封面节；有 cover 字段
     # 也一样要分节——_apply_cover 插进去的校名等会落在这个封面节里。
+    # lite（页视图对未声明 format 文档的默认）不走论文结构：首个 h1 是正文
+    # 章节，标题直接随正文流排，不拆封面节（否则章节名会独占一页）。
     title_is_cover = (
-        first_heading is not None and not STRUCTURAL_HEAD.match(_text_of(first_heading))
+        not spec.get("lite")
+        and first_heading is not None
+        and not STRUCTURAL_HEAD.match(_text_of(first_heading))
     )
 
     has_cover = False

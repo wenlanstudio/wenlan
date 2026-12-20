@@ -1,7 +1,9 @@
+import path from 'path'
 import { describe, expect, it } from 'vitest'
 import type { PandocReaderExtensions } from 'main_renderer/utils/pandoc'
 import {
   crossrefInstallGuide,
+  crossrefOverrideCandidates,
   docxReaderFrom,
   parseCrossrefVersion,
   parsePandocVersion,
@@ -206,8 +208,44 @@ describe('版本匹配（比到主.次，忽略补丁）', () => {
   })
 })
 
+describe('crossref override 路径归一（真机实测：env 常填成安装目录）', () => {
+  const asDir = () => ({ isDirectory: () => true })
+  const asFile = () => ({ isDirectory: () => false })
+
+  it('填 pandoc 安装目录 → 补出 pandoc-crossref(.exe) 两个候选', () => {
+    const dir = 'D:\\Program Files\\pandoc-3.8.3'
+    expect(crossrefOverrideCandidates(dir, asDir)).toEqual([
+      path.join(dir, 'pandoc-crossref.exe'),
+      path.join(dir, 'pandoc-crossref')
+    ])
+  })
+
+  it('填完整 exe 路径 → 原样返回，不追加候选', () => {
+    const exe = 'D:\\tools\\pandoc-crossref.exe'
+    expect(crossrefOverrideCandidates(exe, asFile)).toEqual([exe])
+  })
+
+  it('去首尾空白与成对引号', () => {
+    expect(crossrefOverrideCandidates('  "D:\\tools\\pandoc-crossref.exe"  ', asFile)).toEqual([
+      'D:\\tools\\pandoc-crossref.exe'
+    ])
+  })
+
+  it('路径不存在（stat 抛错）→ 原样交给校验判定，不擅自回退', () => {
+    expect(
+      crossrefOverrideCandidates('D:\\nope', () => {
+        throw new Error('ENOENT')
+      })
+    ).toEqual(['D:\\nope'])
+  })
+
+  it('空串 → 无候选', () => {
+    expect(crossrefOverrideCandidates('', asDir)).toEqual([])
+  })
+})
+
 describe('crossref 安装指引', () => {
-  it('未找到：给出下载链接、匹配版本、放置目录与环境变量', () => {
+  it('未找到：给出下载链接、匹配版本、放置目录与设置页入口', () => {
     const guide = crossrefInstallGuide(
       '3.8.3',
       { crossrefVersion: null, builtWithPandoc: null },
@@ -217,7 +255,7 @@ describe('crossref 安装指引', () => {
     expect(guide).toContain('https://github.com/lierdakil/pandoc-crossref/releases')
     expect(guide).toContain('built with Pandoc v3.8')
     expect(guide).toContain('pandoc.exe 同目录')
-    expect(guide).toContain('WENLAN_PANDOC_CROSSREF')
+    expect(guide).toContain('设置 → 常规 → Pandoc 转换')
     // 通知摘要只展示前 5 行，指引不能超
     expect(guide.split('\n').length).toBeLessThanOrEqual(4)
   })

@@ -386,6 +386,7 @@
         "watcher": "Observador",
         "spelling": "Ortografia",
         "custom css": "CSS personalizado",
+        "page": "Página",
         "codeexec": "Execução de código"
       },
       "items": {
@@ -471,8 +472,38 @@
       "image": "Imagem",
       "keybindings": "Atalhos de Teclado",
       "account": "Conta",
+      "page": "Página",
       "codeExec": "Execução de código",
       "ai": "IA externa"
+    },
+    "page": {
+      "title": "Configuração de página",
+      "description": "Padrões para exportação docx. paper e format.page no frontmatter têm prioridade.",
+      "overrideNotes": "Values here are used only when the document does not declare them in frontmatter.",
+      "geometry": "Page geometry",
+      "paper": "Paper size",
+      "paperA4": "A4",
+      "paperLetter": "Letter",
+      "marginTop": "Top margin",
+      "marginRight": "Right margin",
+      "marginBottom": "Bottom margin",
+      "marginLeft": "Left margin",
+      "gutter": "Gutter",
+      "headerDistance": "Header distance",
+      "footerDistance": "Footer distance",
+      "lengthNotes": "CSS length: cm / mm / pt / in.",
+      "headerText": "Header text (even pages)",
+      "headerTextNotes": "Even-page header; odd pages use the current chapter heading. Leave empty to use the document title.",
+      "numbering": "Front matter page numbers",
+      "numberingNotes": "Cover: no header or page number. Abstract and TOC: no header. Body: Arabic numbers starting at 1.",
+      "abstractPageNumber": "Abstract page number",
+      "abstractPageNumberNotes": "None by default. Upper Roman numerals start at I and continue into the TOC when enabled.",
+      "abstractNone": "None",
+      "abstractUpperRoman": "Upper Roman (I, II, III)",
+      "tocContinue": "TOC continues abstract numbering",
+      "tocContinueNotes": "Off: TOC restarts at I. Has no effect when the abstract has no page number.",
+      "alternateHeader": "Different odd/even headers",
+      "alternateHeaderNotes": "On: odd pages (chapter openings) show the thesis title, even pages the chapter title; each chapter starts on an odd page, and Word inserts a blank even page when a chapter ends on an odd page; body page numbers are continuous Arabic numerals from 1. Off by default."
     },
     "general": {
       "title": "Geral",
@@ -532,6 +563,14 @@
         "notFound": "Não encontrado",
         "recheck": "Verificar novamente"
       },
+        "crossref": {
+          "path": "Caminho do pandoc-crossref",
+          "pathNotes": "Vazio = detecção automática (PATH / ao lado do pandoc / pastas de instalação); a variável WENLAN_PANDOC_CROSSREF ainda tem prioridade.",
+          "recheck": "Verificar novamente",
+          "found": "pandoc-crossref v{version} encontrado, corresponde ao pandoc {pandoc}",
+          "mismatch": "pandoc-crossref v{version} (compilado com {builtWith}) não corresponde ao pandoc {pandoc}",
+          "notFound": "pandoc-crossref não encontrado"
+        },
       "devMode": {
         "title": "Modo de programador",
         "description": "Mostrar todos os ficheiros na árvore de pastas (incluindo código), restaurar a barra de separadores múltiplos e abrir ficheiros de código editáveis por predefinição. Não pode ser desativado enquanto houver separadores de ficheiros de código abertos."

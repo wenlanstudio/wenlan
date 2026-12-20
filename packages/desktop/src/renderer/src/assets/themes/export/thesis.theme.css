@@ -53,6 +53,7 @@
 .markdown-body p {
   margin: var(--fmt-body-margin, 0 0 0);
   text-indent: var(--fmt-body-text-indent, 2em);
+  text-align: var(--fmt-body-text-align, justify);
 }
 
 .markdown-body h1,
@@ -79,6 +80,7 @@
   font-family: var(--fmt-h2-font-family, 'SimHei'), var(--thesis-hei);
   font-size: var(--fmt-h2-font-size, 14pt);
   font-weight: var(--fmt-h2-font-weight, bold);
+  text-align: var(--fmt-h2-text-align, center);
   text-indent: var(--fmt-h2-text-indent, 0);
   margin: var(--fmt-h2-margin, 18pt 0 12pt);
 }
@@ -97,6 +99,7 @@
   font-family: var(--fmt-h4-font-family, 'SimHei'), var(--thesis-hei);
   font-size: var(--fmt-h4-font-size, 12pt);
   font-weight: var(--fmt-h4-font-weight, bold);
+  font-style: var(--fmt-h4-font-style, normal);
   text-indent: var(--fmt-h4-text-indent, 0);
   margin: var(--fmt-h4-margin, 12pt 0 6pt);
 }
@@ -115,6 +118,7 @@
 /* 三线表：顶/底粗线、栏目细线，无竖线无斑马纹；表文五号居中 */
 .markdown-body table {
   border-collapse: collapse;
+  width: var(--fmt-table-width, 100%);
   font-size: var(--fmt-table-font-size, 10.5pt);
 }
 
@@ -151,7 +155,29 @@
   text-align: var(--fmt-caption-text-align, center);
   text-indent: var(--fmt-caption-text-indent, 0);
   font-size: var(--fmt-caption-font-size, 10.5pt);
+  font-style: var(--fmt-caption-font-style, normal);
   color: var(--thesis-ink);
+}
+
+/* 参考文献：citeproc 已在 [n] 后插入制表符；padding + 负 text-indent 实现
+   悬挂（首行序号顶格、续行对齐内容），与 docx 的 w:hanging + w:tabs 同构。 */
+.markdown-body .references {
+  font-size: var(--fmt-bibliography-font-size, 10.5pt);
+  line-height: var(--fmt-bibliography-line-height, 1.25);
+  tab-size: var(--fmt-bibliography-tab-stop, 2ch);
+}
+.markdown-body .references li,
+.markdown-body .references p {
+  text-indent: calc(
+    var(--fmt-bibliography-text-indent, 0) - var(--fmt-bibliography-hanging, 2ch)
+  );
+  padding-left: var(--fmt-bibliography-hanging, 2ch);
+}
+
+/* 关键词段：不吃正文首行缩进（docx 侧由 finish_docx.py 按前缀识别兜底）。 */
+.markdown-body .keyword,
+.markdown-body .keyword p {
+  text-indent: var(--fmt-keyword-text-indent, 0);
 }
 
 .markdown-body blockquote {
@@ -224,6 +250,7 @@
   font-family: var(--fmt-h2-font-family, 'SimHei'), var(--thesis-hei) !important;
   font-size: var(--fmt-h2-font-size, 14pt) !important;
   font-weight: var(--fmt-h2-font-weight, bold) !important;
+  text-align: var(--fmt-h2-text-align, center) !important;
   text-indent: var(--fmt-h2-text-indent, 0) !important;
   margin: var(--fmt-h2-margin, 18pt 0 12pt) !important;
 }
@@ -242,6 +269,7 @@
   font-family: var(--fmt-h4-font-family, 'SimHei'), var(--thesis-hei) !important;
   font-size: var(--fmt-h4-font-size, 12pt) !important;
   font-weight: var(--fmt-h4-font-weight, bold) !important;
+  font-style: var(--fmt-h4-font-style, normal) !important;
   text-indent: var(--fmt-h4-text-indent, 0) !important;
   margin: var(--fmt-h4-margin, 12pt 0 6pt) !important;
 }

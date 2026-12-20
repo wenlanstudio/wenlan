@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { finalizeRenderedDiagram, renderDiagram, withMermaidInit } from '../render';
+import { finalizeRenderedDiagram, renderDiagram, waitForRenderedDiagram, withMermaidInit } from '../render';
 import { clearDiagramMarkupCache } from '../renderCache';
 
 // The WASM compiler is the fallback engine: stub it so the exe-first and
@@ -178,6 +178,56 @@ describe('finalizeRenderedDiagram — accessible name', () => {
         finalizeRenderedDiagram(target, FALLBACK);
 
         expect(target.getAttribute('aria-label')).toBe(FALLBACK);
+    });
+});
+
+describe('waitForRenderedDiagram — asynchronous drawSVG', () => {
+    it('resolves immediately when a sized svg is already there', async () => {
+        const target = makeTarget('<svg width="640" height="480"></svg>');
+
+        await expect(waitForRenderedDiagram(target)).resolves.toBe(true);
+    });
+
+    it('waits for an svg that lands after the render resolved', async () => {
+        const target = makeTarget();
+        const waiting = waitForRenderedDiagram(target);
+
+        setTimeout(() => {
+            target.innerHTML = '<svg width="762" height="369"></svg>';
+        }, 10);
+
+        await expect(waiting).resolves.toBe(true);
+        expect(target.querySelector('svg')).not.toBeNull();
+    });
+
+    it('waits for the dimensions when the svg mounts before them', async () => {
+        const target = makeTarget();
+        const waiting = waitForRenderedDiagram(target);
+        target.innerHTML = '<svg></svg>';
+        const svg = target.querySelector('svg')!;
+
+        setTimeout(() => {
+            svg.setAttribute('width', '762');
+            svg.setAttribute('height', '369');
+        }, 10);
+
+        await expect(waiting).resolves.toBe(true);
+        expect(svg.getAttribute('width')).toBe('762');
+    });
+
+    it('times out instead of hanging when the diagram never lands', async () => {
+        vi.useFakeTimers();
+        try {
+            const target = makeTarget();
+            const waiting = waitForRenderedDiagram(target);
+
+            await vi.advanceTimersByTimeAsync(5000);
+
+            await expect(waiting).resolves.toBe(false);
+        }
+        finally {
+            vi.useRealTimers();
+        }
     });
 });
 

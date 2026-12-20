@@ -11,7 +11,17 @@ cover:
   student-id: '[学号]'
   advisor: '[指导教师]'
 keywords: '[关键词1, 关键词2, 关键词3]'
-format: thesis
+format:
+  preset: thesis
+  page:                 # 只影响 docx，按学校模板改数值
+    margin-top: 2.5cm
+    margin-bottom: 2.5cm
+    margin-left: 3.0cm
+    margin-right: 2.5cm
+    gutter: 0.5cm
+    header-distance: 1.5cm
+    footer-distance: 1.75cm
+    header-text: '本科毕业论文'
 bibliography: references.bib
 paper: a4
 headingDivider: 1
@@ -26,7 +36,11 @@ semicolons: false
 【format: thesis 管什么】
   docx 导出：按 thesis 预设现场生成 reference.docx，正文宋体小四（12pt）、西文
   Times New Roman、1.5 倍行距、首行缩进 2 字符；h1 黑体三号居中，h2 四号黑体，
-  h3/h4 小四黑体；图题/表题五号居中。改 fm 里的 format 覆盖项即可改整篇格式。
+  h3/h4 小四黑体；图题/表题五号居中；三线表铺满版心；参考文献悬挂 2 字符
+  （[n] 后制表符对齐内容）；关键词段不缩进且「关键词：」落黑体。
+  format.page 写页边距、装订线、页眉页脚距离与正文页眉文字（封面/前置节无页眉）
+  ——这组参数只进 docx；页视图 / PDF 仍按 paper: 与各自默认边距。
+  改 fm 里的 format 覆盖项即可改整篇格式。
   页视图 / PDF：同一预设驱动纸面主题（原 paperTheme 键已由 format 取代），
   屏显页数 = printToPDF 页数。paper: a4 声明 A4；headingDivider: 1 让一级标题
   另起一页；paginate / header 分别给放映页码和页眉文字；semicolons: false 关掉
@@ -47,8 +61,11 @@ semicolons: false
     改由 pandoc 在「Abstract 之后、正文第一章之前」生成目录，标题「目　录」独立成页。
     目录是 Word 域：导出时写了 w:updateFields，Word 打开会自动刷新页码；没刷新就
     Ctrl+A → F9。
-  · 分节页码自动生成：封面不编页码；摘要 / Abstract / 目录用罗马数字（i、ii…）；
-    正文从 1 重新起算。每个一级标题（各章、参考文献、致谢）另起一页。
+  · 分节页码自动生成：封面不编页码且无页眉；摘要 / Abstract 默认无页码、无页眉
+    （设置页「页面」Tab 可开启大写罗马页码）；目录无页眉、用大写罗马数字（I、II…），
+    开启摘要页码后默认与摘要连续；正文用阿拉伯数字从 1 重新起算。默认页眉一条里
+    同时显示题目与当前章名（避免 Word 为奇偶页眉插空白页），要恢复奇偶页眉可在
+    format.page 写 `alternate-header: true`。每个一级标题（各章、参考文献、致谢）另起一页。
   · 封面：题目 / 副标题 / 作者 / 日期 来自 title / subtitle / author / date；
     cover: 块补学校字段——school 置顶成校名大字，其余按「学院 / 专业 / 班级 / 学号 /
     指导教师」译成「标签：值」排在作者与日期之间（键的先后就是显示顺序）。
@@ -284,6 +301,6 @@ Table: [模块名称]功能测试用例 {#tbl:tc}
   [ ] references.bib 条目与正文引用一一对应，无 [doe2020?] 这类未定义引用
   [ ] 中英文摘要、关键词齐全
   [ ] Word 打开 docx 后核对目录已刷新（没刷新就 Ctrl+A → F9），逐页核对分页与题注位置
-  [ ] 页码：封面无码、摘要/目录罗马数字、正文从 1（自动生成，核对即可）
+  [ ] 页码：封面无码、摘要默认无码（可开大写罗马）、目录大写罗马、正文从 1（自动生成，核对即可）
   [ ] 按学校模板核对封面 cover: 字段与格式终审要求
 -->

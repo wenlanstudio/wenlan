@@ -3,7 +3,11 @@ import { readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { pandocSwitchState } from '@/prefComponents/general/pandoc'
+import { crossrefStatus } from '@/prefComponents/general/crossref'
 import type { PandocCommandInfo } from '@shared/types/pandoc'
+import type { CrossrefCheckInfo } from '@shared/types/crossref'
+
+const LOCALES = ['de', 'en', 'es', 'fr', 'ja', 'ko', 'nl', 'pt', 'ru', 'tr', 'zh-CN', 'zh-TW']
 
 const here = dirname(fileURLToPath(import.meta.url))
 const pkg = resolve(here, '../../..')
@@ -51,6 +55,50 @@ describe('Pandoc switch availability', () => {
     const general = messages.preferences.general.pandoc as Record<string, string>
     for (const key of ['title', 'description', 'detailedDescription', 'recheck']) {
       expect(general[key]).toBeTypeOf('string')
+    }
+  })
+})
+
+describe('crossref status line', () => {
+  const base: CrossrefCheckInfo = {
+    command: 'C:\\tools\\pandoc-crossref.exe',
+    crossrefVersion: '0.3.23',
+    builtWithPandoc: '3.8.3',
+    matched: true,
+    pandocVersion: '3.8.3',
+    guide: ''
+  }
+
+  it('says nothing before the check answers', () => {
+    expect(crossrefStatus(null)).toEqual({ note: '', params: {} })
+  })
+
+  it('reports a missing binary', () => {
+    expect(crossrefStatus({ ...base, command: null }).note).toBe(
+      'preferences.general.crossref.notFound'
+    )
+  })
+
+  it('reports a version mismatch with all three versions', () => {
+    const status = crossrefStatus({ ...base, matched: false, builtWithPandoc: '3.14' })
+    expect(status.note).toBe('preferences.general.crossref.mismatch')
+    expect(status.params).toEqual({ version: '0.3.23', builtWith: '3.14', pandoc: '3.8.3' })
+  })
+
+  it('reports a match with crossref and pandoc versions', () => {
+    expect(crossrefStatus(base)).toEqual({
+      note: 'preferences.general.crossref.found',
+      params: { version: '0.3.23', pandoc: '3.8.3' }
+    })
+  })
+
+  it('all locales define the messages the pane reads', () => {
+    for (const lang of LOCALES) {
+      const messages = JSON.parse(readFileSync(join(pkg, 'static/locales', `${lang}.json`), 'utf8'))
+      const crossref = messages.preferences.general.crossref as Record<string, string>
+      for (const key of ['path', 'pathNotes', 'recheck', 'found', 'mismatch', 'notFound']) {
+        expect(crossref[key], `${lang}.crossref.${key}`).toBeTypeOf('string')
+      }
     }
   })
 })

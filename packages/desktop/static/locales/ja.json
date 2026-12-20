@@ -386,6 +386,7 @@
         "watcher": "ウォッチャー",
         "spelling": "スペリング",
         "custom css": "カスタム CSS",
+        "page": "ページ",
         "codeexec": "コード実行"
       },
       "items": {
@@ -471,8 +472,38 @@
       "image": "画像",
       "keybindings": "キーバインド",
       "account": "アカウント",
+      "page": "ページ",
       "codeExec": "コード実行",
       "ai": "外部 AI"
+    },
+    "page": {
+      "title": "ページ設定",
+      "description": "docx 書き出しの既定値。frontmatter の paper と format.page が優先されます。",
+      "overrideNotes": "Values here are used only when the document does not declare them in frontmatter.",
+      "geometry": "Page geometry",
+      "paper": "Paper size",
+      "paperA4": "A4",
+      "paperLetter": "Letter",
+      "marginTop": "Top margin",
+      "marginRight": "Right margin",
+      "marginBottom": "Bottom margin",
+      "marginLeft": "Left margin",
+      "gutter": "Gutter",
+      "headerDistance": "Header distance",
+      "footerDistance": "Footer distance",
+      "lengthNotes": "CSS length: cm / mm / pt / in.",
+      "headerText": "Header text (even pages)",
+      "headerTextNotes": "Even-page header; odd pages use the current chapter heading. Leave empty to use the document title.",
+      "numbering": "Front matter page numbers",
+      "numberingNotes": "Cover: no header or page number. Abstract and TOC: no header. Body: Arabic numbers starting at 1.",
+      "abstractPageNumber": "Abstract page number",
+      "abstractPageNumberNotes": "None by default. Upper Roman numerals start at I and continue into the TOC when enabled.",
+      "abstractNone": "None",
+      "abstractUpperRoman": "Upper Roman (I, II, III)",
+      "tocContinue": "TOC continues abstract numbering",
+      "tocContinueNotes": "Off: TOC restarts at I. Has no effect when the abstract has no page number.",
+      "alternateHeader": "Different odd/even headers",
+      "alternateHeaderNotes": "On: odd pages (chapter openings) show the thesis title, even pages the chapter title; each chapter starts on an odd page, and Word inserts a blank even page when a chapter ends on an odd page; body page numbers are continuous Arabic numerals from 1. Off by default."
     },
     "general": {
       "title": "全般",
@@ -532,6 +563,14 @@
         "notFound": "見つかりません",
         "recheck": "再検出"
       },
+        "crossref": {
+          "path": "pandoc-crossref のパス",
+          "pathNotes": "空 = 自動検出（PATH / pandoc と同じ場所 / インストール先）；環境変数 WENLAN_PANDOC_CROSSREF は引き続き優先されます。",
+          "recheck": "再検出",
+          "found": "pandoc-crossref v{version} を検出、pandoc {pandoc} と一致",
+          "mismatch": "pandoc-crossref v{version}（{builtWith} 用ビルド）は pandoc {pandoc} と一致しません",
+          "notFound": "pandoc-crossref が見つかりません"
+        },
       "devMode": {
         "title": "開発モード",
         "description": "フォルダーツリーにすべてのファイル（コードを含む）を表示し、マルチタブバーを復活させ、コードファイルを既定で編集可能にして開きます。コードファイルのタブが開いている間はオフにできません。"

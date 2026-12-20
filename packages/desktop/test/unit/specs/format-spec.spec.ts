@@ -6,6 +6,7 @@ import {
   FORMAT_SLOTS,
   THESIS_PRESET,
   applyFormatVars,
+  applyPageDefaults,
   formatToCssVars,
   formatToJson,
   formatVars,
@@ -221,5 +222,179 @@ describe('thesis.theme.css 与 THESIS_PRESET 契约', () => {
     expect(css).toContain('var(--fmt-body-font-size, 12pt)')
     expect(css).toContain('var(--fmt-h1-font-size, 16pt)')
     expect(css).toContain('var(--fmt-table-border-top, 1.5pt solid #000)')
+  })
+})
+
+describe('page 块与论文细化 slot', () => {
+  const md = `---
+format:
+  preset: thesis
+  page:
+    margin-top: 2.5cm
+    margin-left: 3.0cm
+    gutter: 0.5cm
+    header-distance: 1.5cm
+    header-text: 本科毕业论文
+  bibliography:
+    hanging: 3ch
+  keyword:
+    text-indent: 0
+---
+正文`
+
+  it('page 子块解析为几何对象，不误挂到任何 slot', () => {
+    const spec = parseFormatSpec(md)!
+    expect(spec.page).toEqual({
+      'margin-top': '2.5cm',
+      'margin-left': '3.0cm',
+      gutter: '0.5cm',
+      'header-distance': '1.5cm',
+      'header-text': '本科毕业论文'
+    })
+    expect((spec.styles.body as Record<string, string>)['margin-top']).toBeUndefined()
+    expect(spec.styles.body['font-size']).toBe('12pt') // 预设未被污染
+  })
+
+  it('未声明 page → 无 page 字段', () => {
+    expect(parseFormatSpec('---\nformat: thesis\n---\n正文')!.page).toBeUndefined()
+  })
+
+  it('容器行带行内注释仍识别为容器（page / slot 均不受注释干扰）', () => {
+    const spec = parseFormatSpec(`---
+format:
+  preset: thesis
+  page:                 # 只影响 docx，按学校模板改数值
+    margin-top: 2.5cm
+    header-text: '本科毕业论文'
+  body:                 # 正文覆盖
+    font-size: 13pt
+---
+正文`)!
+    expect(spec.page).toEqual({
+      'margin-top': '2.5cm',
+      'header-text': '本科毕业论文'
+    })
+    expect(spec.styles.body['font-size']).toBe('13pt')
+    // 带引号的颜色值不被当成注释
+    const withColor = parseFormatSpec(`---\nformat: thesis\n---\n正文`)
+    expect(withColor!.styles.body.color).toBe('#000')
+  })
+
+  it('新增 slot 带论文细化默认值', () => {
+    const spec = parseFormatSpec('---\nformat: thesis\n---\n正文')!
+    expect(spec.styles.bibliography.hanging).toBe('2ch')
+    expect(spec.styles.bibliography['tab-stop']).toBe('2ch')
+    expect(spec.styles.keyword['text-indent']).toBe('0')
+    expect(spec.styles.table.width).toBe('100%')
+  })
+
+  it('slot 覆盖与 page 各自独立，JSON 都交给 docx 后端', () => {
+    const spec = parseFormatSpec(md)!
+    expect(spec.styles.bibliography.hanging).toBe('3ch')
+    expect(spec.styles.bibliography['font-size']).toBe('10.5pt') // 继承预设
+    const json = JSON.parse(formatToJson(spec))
+    expect(json.page['header-text']).toBe('本科毕业论文')
+    expect(json.styles.bibliography.hanging).toBe('3ch')
+  })
+
+  it('typography 配置：中英空格默认保留，可切 remove', () => {
+    const base = parseFormatSpec('---\nformat: thesis\n---\n正文')!
+    expect(base.typography).toBeUndefined()
+
+    const spec = parseFormatSpec(`---
+format:
+  preset: thesis
+  typography:
+    cjk-latin-space: remove
+  body:
+    font-size: 14pt
+---
+正文`)!
+    expect(spec.typography).toEqual({ 'cjk-latin-space': 'remove' })
+    expect(spec.styles.body['font-size']).toBe('14pt') // typography 不吞后续 slot
+    expect(JSON.parse(formatToJson(spec)).typography['cjk-latin-space']).toBe('remove')
+  })
+
+  it('crossref 配置：默认每章编号，可切 global；JSON 交给 docx 后端', () => {
+    const base = parseFormatSpec('---\nformat: thesis\n---\n正文')!
+    expect(base.crossref).toBeUndefined()
+
+    const chapter = parseFormatSpec(`---
+format:
+  preset: thesis
+  crossref:
+    numbering: chapter
+    chapter-level: 2
+  body:
+    font-size: 14pt
+---
+正文`)!
+    expect(chapter.crossref).toEqual({ numbering: 'chapter', 'chapter-level': 2 })
+    expect(chapter.styles.body['font-size']).toBe('14pt') // crossref 不吞后续 slot
+
+    const global = parseFormatSpec(`---
+format:
+  crossref:
+    numbering: global
+---
+正文`)!
+    expect(global.crossref).toEqual({ numbering: 'global' })
+    const json = JSON.parse(formatToJson(chapter))
+    expect(json.crossref.numbering).toBe('chapter')
+  })
+
+  it('page 页码配置：大写罗马/连续性/奇偶页眉开关解析为布尔字符串', () => {
+    const spec = parseFormatSpec(`---
+format:
+  page:
+    abstract-page-number: upperRoman
+    toc-continue-abstract: false
+    alternate-header: true
+---
+正文`)!
+    expect(spec.page).toEqual({
+      'abstract-page-number': 'upperRoman',
+      'toc-continue-abstract': 'false',
+      'alternate-header': 'true'
+    })
+    const unknown = parseFormatSpec(`---
+format:
+  page:
+    abstract-page-number: lowerRoman
+    toc-continue-abstract: yes
+---
+正文`)!
+    expect(unknown.page).toEqual({
+      'abstract-page-number': 'none',
+      'toc-continue-abstract': 'true'
+    })
+  })
+
+  it('applyPageDefaults：设置页给默认，frontmatter 覆盖；不污染原 spec', () => {
+    const spec = parseFormatSpec(`---
+paper: letter
+format:
+  page:
+    margin-left: 4cm
+---
+正文`)!
+    const merged = applyPageDefaults(spec, {
+      docxPaper: 'a4',
+      docxMarginTop: '2.5cm',
+      docxMarginLeft: '3cm',
+      docxAbstractPageNumber: 'upperRoman',
+      docxTocContinueAbstract: false,
+      docxAlternateHeader: false
+    })
+    expect(merged.paper).toBe('letter')
+    expect(merged.page).toEqual({
+      'margin-left': '4cm',
+      'margin-top': '2.5cm',
+      'abstract-page-number': 'upperRoman',
+      'toc-continue-abstract': 'false',
+      'alternate-header': 'false'
+    })
+    expect(spec.page).toEqual({ 'margin-left': '4cm' }) // 原 spec 不变
+    expect(JSON.parse(formatToJson(merged)).page['margin-top']).toBe('2.5cm')
   })
 })

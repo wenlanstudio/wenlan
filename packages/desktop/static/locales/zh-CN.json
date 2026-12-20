@@ -386,6 +386,7 @@
         "watcher": "监听器",
         "spelling": "拼写",
         "custom css": "自定义 CSS",
+        "page": "页面",
         "codeexec": "代码执行"
       },
       "items": {
@@ -471,8 +472,38 @@
       "image": "图片",
       "keybindings": "快捷键",
       "account": "账户",
+      "page": "页面",
       "codeExec": "代码执行",
       "ai": "外部 AI"
+    },
+    "page": {
+      "title": "页面设置",
+      "description": "docx 导出的全局默认值。文档 frontmatter 里的 paper 与 format.page 优先。",
+      "overrideNotes": "仅当文档 frontmatter 未声明该项时才生效。",
+      "geometry": "页面几何",
+      "paper": "纸型",
+      "paperA4": "A4",
+      "paperLetter": "Letter",
+      "marginTop": "上边距",
+      "marginRight": "右边距",
+      "marginBottom": "下边距",
+      "marginLeft": "左边距",
+      "gutter": "装订线",
+      "headerDistance": "页眉距边界",
+      "footerDistance": "页脚距边界",
+      "lengthNotes": "CSS 长度单位：cm / mm / pt / in。",
+      "headerText": "页眉文字（偶数页）",
+      "headerTextNotes": "偶数页页眉；奇数页自动取当前章标题。留空则用论文题目。",
+      "numbering": "前置页页码",
+      "numberingNotes": "封面无页眉页码；摘要与目录无页眉；正文用阿拉伯数字从 1 开始。",
+      "abstractPageNumber": "摘要页码",
+      "abstractPageNumberNotes": "默认无页码；启用后用大写罗马数字从 I 起，可与目录连续。",
+      "abstractNone": "无页码",
+      "abstractUpperRoman": "大写罗马（I、II、III）",
+      "tocContinue": "目录与摘要连续编页码",
+      "tocContinueNotes": "关闭则目录从 I 重新起算；摘要无页码时本项无效。",
+      "alternateHeader": "奇偶页眉不同",
+      "alternateHeaderNotes": "开启后奇数页（章首页）显示论文题目、偶数页显示章标题；每章从奇数页起，章末为奇数页时 Word 自动补一张偶数空白页；正文页码阿拉伯从 1 连续。默认关闭。"
     },
     "general": {
       "title": "通用",
@@ -532,6 +563,14 @@
         "notFound": "未找到",
         "recheck": "重新检测"
       },
+        "crossref": {
+          "path": "pandoc-crossref 路径",
+          "pathNotes": "留空 = 自动探测（PATH / pandoc 同目录 / 安装目录）；环境变量 WENLAN_PANDOC_CROSSREF 仍可覆盖",
+          "recheck": "重新检测",
+          "found": "已找到 pandoc-crossref v{version}，与本机 pandoc {pandoc} 匹配",
+          "mismatch": "pandoc-crossref v{version}（为 pandoc {builtWith} 编译）与本机 pandoc {pandoc} 不匹配",
+          "notFound": "未找到 pandoc-crossref"
+        },
       "devMode": {
         "title": "开发模式",
         "description": "仅极客视图可用：目录树显示全部文件（含代码）、启用多标签页、代码文件默认可编辑。有已打开的代码文件标签时无法关闭。"

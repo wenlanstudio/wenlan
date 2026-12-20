@@ -96,6 +96,9 @@ export interface FormatSpec {
   crossref?: CrossrefSpec
   /** 中英混排空格处理；未声明时保留原样。 */
   typography?: TypographySpec
+  /** thesis-lite 默认标记（页视图对未声明 format 文档的合成 spec）；finish_docx
+   *  据此跳过论文结构分节（首个 h1 不再独占封面节）。 */
+  lite?: boolean
   /** 页面几何覆盖项；未声明时 finish_docx.py 用 Word 常规值兜底。 */
   page?: PageSpec
   /**
