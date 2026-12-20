@@ -91,8 +91,11 @@ function registerQuizFence(instance) {
           stemTok.attrSet(ATTR_QUIZ, rec.id)
           stemTok.attrSet(ATTR_META, JSON.stringify({
             answer: rec.answer,
+            answerText: typeof rec.answer === "string" ? rec.answer : null,
             limit: rec.limit,
             id: rec.id,
+            kind: fields.kind,
+            type: fields.type,
           }))
           optionsTok.attrSet(ATTR_OPTIONS, rec.id)
         }

@@ -52,6 +52,7 @@ test("JSON 围栏不渲染成代码块，题干与选项挂上题目卡属性", 
   assert.equal(meta.answer, 1, "answer=B 归一成 0 基序号 1")
   assert.equal(meta.id, "qf1")
   assert.equal(meta.limit, 30)
+  assert.equal(meta.kind, "single", "meta 带上共享 spec 的题型，放映宿主不再猜")
 })
 
 test("题面走同一套 Markdown / KaTeX：公式、加粗都渲染，且不重复", () => {
@@ -73,8 +74,8 @@ test("readQuizzes 读出 JSON 题：KaTeX 的三份副本要还原成作者写�
   const quizzes = readQuizzes(doc)
   assert.deepEqual(quizzes.map(q => q.qid), ["qf1"])
   assert.deepEqual(quizzes[0].options, [
-    "A. $n(n+1)$", "B. $n(n+1)/2$", "C. $n^2$",
-  ])
+    "$n(n+1)$", "$n(n+1)/2$", "$n^2$",
+  ], "自动生成的字母前缀不能带进放映浮层（浮层自己出 A/B/C）")
   assert.match(quizzes[0].stem, /求 \$\\sum_\{i=1\}\^n i\$ 的值？/)
   assert.equal(quizzes[0].answer, 1)
 })

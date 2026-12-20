@@ -3,8 +3,9 @@
 /**
  * bundle.js — 把 `core/` 的 CommonJS 模块搬进浏览器。
  *
- * 为什么不引打包器：`core/` 是一张**静态的、只有相对 require** 的 CommonJS 图
- * （`tools/check-deps.js` 天天在守着这件事）。既然如此，为一次 e2e 拖进 esbuild 就
+ * 为什么不引打包器：`core/` 是一张**静态的 CommonJS 图**：相对 require 由
+ * `tools/check-deps.js` 天天在守，工作区共享包按 Node 解析后同样当源码搬进来。
+ * 既然如此，为一次 e2e 拖进 esbuild 就
  * 不值：把源码按原样塞进页面，再配一个几十行的 `require` 实现即可。
  * 附带的好处更重要——浏览器里跑的是**与 Node 侧逐字相同的源码**，
  * 不经转译，也就不存在"打包后行为变了"这类说不清的偏差。
@@ -22,11 +23,15 @@ const path = require("path")
 
 const ROOT = path.resolve(__dirname, "..")
 
-/** 与 `check-deps.js` 同一条正则：只认相对路径的静态 require。 */
-const RE_REQUIRE = /require\(\s*(["'])(\.[^"']+)\1\s*\)/g
+/** 静态 require：相对路径 + 工作区共享包（@wenlanstudio/* 走 Node 解析后当源码打包）。 */
+const RE_REQUIRE = /require\(\s*(["'])((?:\.|@wenlanstudio\/)[^"']+)\1\s*\)/g
 
 /** CommonJS 解析，缩到本仓库用到的那几种写法。 */
 const resolveSpec = (fromDir, spec) => {
+  // 工作区共享包（@wenlanstudio/*）按源码打包，避免浏览器侧再塞一份 external stub。
+  if (spec.startsWith("@wenlanstudio/")) {
+    try { return require.resolve(spec, { paths: [fromDir] }) } catch { return null }
+  }
   const base = path.resolve(fromDir, spec)
   return [base, `${base}.js`, `${base}.json`, path.join(base, "index.js")].find(
     c => fs.existsSync(c) && fs.statSync(c).isFile(),
@@ -36,7 +41,7 @@ const resolveSpec = (fromDir, spec) => {
 const posix = p => p.split(path.sep).join("/")
 const relOf = file => posix(path.relative(ROOT, file))
 
-const DEFAULT_ROOTS = ["core", "export", "e2e", "kit", "host/browser"]
+const DEFAULT_ROOTS = ["core", "export", "e2e", "kit", "host/browser", "../quiz-spec"]
 
 /**
  * 默认范围：`core/`、`export/`、`e2e/`、`kit/`，外加 `host/browser/`——浏览器侧图表
@@ -51,7 +56,6 @@ const DEFAULT_ROOTS = ["core", "export", "e2e", "kit", "host/browser"]
  */
 const isSource = (file, roots = DEFAULT_ROOTS) => {
   const rel = relOf(file)
-  if (rel.startsWith("..")) return false
   return roots.some(root => rel === root || rel.startsWith(`${root}/`))
 }
 

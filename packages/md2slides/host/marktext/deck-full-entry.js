@@ -21,6 +21,10 @@
  *              | {type:"md2s:error", stage:"build", message}
  *              | {type:"md2s:error", stage:"validate", code:"E_CONTRACT_VIOLATION",
  *                 contractVersion, message, issues[], rawCount}   （HTML 契约校验拒绝）
+ *              | {type:"md2s:quiz-publish", qid, spec}             （教师点「发题」）
+ *              | {type:"md2s:quiz-reveal", qid, answer, answerLabel}
+ *              | {type:"md2s:quiz-void", qid} | {type:"md2s:quiz-next", from, to}
+ *              | {type:"md2s:quiz-exit", qid}
  *              | {type:"md2s:rpc", id, kind:"diagram", diagramType, source}
  *   宿主 → 页面  {type:"md2s:rpc-result", id, ok, dataUrl?|error?}   （图表托渲染应答）
  *   宿主 → 页面  {type:"md2s:export", id, kind:"image"|"editable",
@@ -47,6 +51,7 @@
  */
 
 const deckCore = require("../browser/deck-core")
+const { createQuizDeckHost } = require("../browser/quiz-deck-host")
 const { LIB_KEY_OF_LANG } = require("../browser/libAssets")
 const { compose } = require("../../core/compose")
 const { sectionsOf } = require("../../core/section")
@@ -184,6 +189,22 @@ const rpcDiagram = async block => {
 // ---------------------------------------------------------------------------
 
 const post = msg => window.parent.postMessage(msg, "*")
+
+// ---------------------------------------------------------------------------
+// 发题宿主适配器（C）：题卡语义来自 quiz-spec，UI 来自单独注入的 quiz-deck.js。
+// rebuild 会整块换 #deck——先拆旧按钮/浮层，再在新 DOM 上重新装饰。
+// ---------------------------------------------------------------------------
+let quizHost = null
+const teardownQuiz = () => {
+  if (!quizHost) return
+  quizHost.destroy()
+  quizHost = null
+}
+const setupQuiz = () => {
+  teardownQuiz()
+  quizHost = createQuizDeckHost({ document, emit: post, getDeck: () => window.Md2sQuizDeck })
+  quizHost.decorate()
+}
 
 /** 本地相对图片 → 宿主服务的 /f?p=（deck.js 同款改道；服务端 allowRoots 钉死白名单）。 */
 const rewriteImages = (doc, mdDir) => {
@@ -530,6 +551,7 @@ const buildHtml = async (msg, started) => {
   })
   const warnings = view === "list" ? applyListView(sw) : 0
   if (view === "list") window.scrollTo(0, savedScroll)
+  setupQuiz()
 
   // SHOULD 级建议随 warn 提示，不阻止放映。
   const notes = []
@@ -562,6 +584,7 @@ const buildHtml = async (msg, started) => {
 const doBuild = async msg => {
   const started = performance.now()
   missingImages = []
+  teardownQuiz()
   // 首帧（#deck 为空）才隐藏：rebuild 保留旧画面，消分屏打字反复闪黑。
   // 裸渲染跳变由宿主层进度遮罩（半透明深色）盖住，不靠 visibility:hidden。
   const root = document.getElementById("deck")
@@ -644,6 +667,7 @@ const doBuild = async msg => {
     })
     const warnings = view === "list" ? applyListView(deck.slideWidth) : 0
     if (view === "list") window.scrollTo(0, savedScroll)
+    setupQuiz()
     // 非致命提示合并成一条：面板只有一个胶囊，各自 post 会互相覆盖。
     const notes = []
     if (deck.themeWarning) notes.push(deck.themeWarning)
@@ -896,6 +920,8 @@ window.deckFull = {
   getPlayer: deckCore.getPlayer,
   // §6.2 locate 诊断：宿主页表与最近一次解析结果。
   locateDebug: () => ({ pages: locatePages ? locatePages.map(p => p.start + '-' + p.end) : null, lastLine: locateLastLine }),
+  // C 阶段发题诊断：题卡数、当前题、浮层状态（宿主 e2e 用）。
+  quizDebug: () => (quizHost ? quizHost.debug() : null),
 }
 
 // Esc 转发：焦点在 deck 里时退出键到不了宿主（跨源，键盘事件不过来），转成

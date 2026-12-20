@@ -360,7 +360,7 @@ const ir = async (opts = {}) => {
   // 不是讲义内容，导出右栏留白（2026-11-26 定稿）。两者共用 skipSelector：
   // 顶层代码块里它们是 <code> 的兄弟/子元素，codeLines 读不到兄弟、子元素靠
   // ir.js 的 stop 跳过；列表项里的代码块会经 listItems 的 runsOf 摊平——两边都要剔。
-  const EXEC_UI = "[data-md2s-activatable],[data-md2s-short-cell]"
+  const EXEC_UI = "[data-md2s-activatable],[data-md2s-short-cell],[data-md2s-quiz-launch]"
   let result, issues, stats
   try {
     result = await extractIr(document, {
@@ -410,7 +410,7 @@ const exportImages = async (opts = {}) => {
     // 图片型栅格时隐藏 exec 桥注入的运行按钮（▶，data-md2s-activatable）与两栏活格的
     // 结果格（data-md2s-short-cell）——前者不该出片，后者按 2026-11-26 定稿「导出
     // 右栏留白」。格子 display:none 后 grid 行自动收缩回代码行自身，右列留空。
-    "[data-md2s-activatable],[data-md2s-short-cell]{display:none!important;}"
+    "[data-md2s-activatable],[data-md2s-short-cell],[data-md2s-quiz-launch]{display:none!important;}"
   document.head.appendChild(style)
   // 契约 v1 §4.1：逐页栅格也取静态终态，冻结宿主触发的动画。
   player?.freezeAnims?.()

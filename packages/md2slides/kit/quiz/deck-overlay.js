@@ -8,11 +8,11 @@
  * state 契约：
  *   phase: 'idle' | 'running' | 'revealed' | 'error'
  *   questionKey, stem, options[], limitSec, remainingSec, online, answered
- *   reveal: { answer, distribution[], fastest, leaderboard[] }
+ *   reveal: { answer, answerLabel, distribution[], fastest, leaderboard[] }
  *   leaderboard: [{ rank, studentNo, studentName, score, correct, answers, offRoster }]
- *   message, showControls, voidArmed
+ *   message, showControls, voidArmed, localPreview
  * opts 契约：
- *   onClose(), onAction(action)  // action: close | void | reopen | exit
+ *   onClose(), onAction(action)  // action: close | void | reopen | next | exit
  */
 (function (global) {
   "use strict";
@@ -182,6 +182,8 @@
     var phase = state.phase || "idle";
     var revealed = phase === "revealed" && !!state.reveal;
     var answer = revealed ? (state.reveal.answer || "") : "";
+    var answerLabel = revealed ? (state.reveal.answerLabel || answer || "") : "";
+    var answerKeys = String(answer).split("");
     var options = state.options || [];
     var qkey = root.querySelector(".md2s-quiz-key");
     var limit = root.querySelector(".md2s-quiz-limit");
@@ -227,7 +229,7 @@
       optsBox.innerHTML = "";
       options.forEach(function (text, i) {
         var row = document.createElement("div");
-        row.className = "md2s-quiz-opt" + (revealed && answer === letterOf(i) ? " md2s-quiz-correct" : "");
+        row.className = "md2s-quiz-opt" + (revealed && answerKeys.indexOf(letterOf(i)) >= 0 ? " md2s-quiz-correct" : "");
         var b = document.createElement("b");
         b.textContent = letterOf(i) + ".";
         var span = document.createElement("span");
@@ -240,7 +242,7 @@
 
     visible(root, ".md2s-quiz-answer", revealed);
     answerEl.innerHTML = revealed
-      ? "正确答案 <b>" + esc(answer || "—") + "</b>"
+      ? "正确答案 <b>" + esc(answerLabel || "—") + "</b>"
       : "";
 
     if (phase === "running") {
@@ -258,14 +260,18 @@
       visible(root, ".md2s-quiz-prog", false);
       var dist0 = state.reveal.distribution || [];
       var total = dist0.reduce(function (a, b) { return a + (Number(b) || 0); }, 0);
-      var ai = answer ? answer.charCodeAt(0) - 65 : -1;
-      var right = ai >= 0 ? (dist0[ai] || 0) : 0;
+      var right = 0;
+      dist0.forEach(function (n, i) {
+        if (answerKeys.indexOf(letterOf(i)) >= 0) right += Number(n) || 0;
+      });
       var rate = total ? Math.round((right / total) * 100) : 0;
       var fast = state.reveal.fastest && state.reveal.fastest.durationMs
         ? " · 最快 " + esc(state.reveal.fastest.studentNo || "—") +
           "（" + (state.reveal.fastest.durationMs / 1000).toFixed(1) + "s）"
         : "";
-      stat.innerHTML = "正确率 <b>" + rate + "%</b>" + fast;
+      stat.innerHTML = total
+        ? "正确率 <b>" + rate + "%</b>" + fast
+        : (state.localPreview ? "本地预览 · 作答回传待接入" : "正确率 <b>—</b>");
     } else {
       clock.className = "md2s-quiz-clock md2s-quiz-waiting";
       clock.textContent = "等待发题";
@@ -283,7 +289,7 @@
       options.forEach(function (_, i) {
         var count = Number(distCounts[i]) || 0;
         var row = document.createElement("div");
-        row.className = "md2s-quiz-drow" + (revealed && answer === letterOf(i) ? " md2s-quiz-correct" : "");
+        row.className = "md2s-quiz-drow" + (revealed && answerKeys.indexOf(letterOf(i)) >= 0 ? " md2s-quiz-correct" : "");
         var l = document.createElement("span"); l.className = "dletter"; l.textContent = letterOf(i);
         var bar = document.createElement("span"); bar.className = "dbar";
         var fill = document.createElement("i");
@@ -338,7 +344,7 @@
         var defs = phase === "running"
           ? [["close", "收卷揭晓", "md2s-quiz-primary"], ["void", "作废", "md2s-quiz-danger"], ["exit", "退出", ""]]
           : phase === "revealed"
-            ? [["reopen", "再来一次", "md2s-quiz-primary"], ["exit", "退出", ""]]
+            ? [["next", "下一题", "md2s-quiz-primary"], ["reopen", "再来一次", ""], ["exit", "退出", ""]]
             : [["exit", "退出", ""]];
         defs.forEach(function (d) {
           var btn = document.createElement("button");

@@ -77,7 +77,7 @@ const main = () => {
   const entry = path.join(ROOT, "host", "marktext", "deck-full-entry.js")
   const out = path.join(MDIST, "deck-full.js")
   const bundle = buildBundle(entry, {
-    sourceRoots: ["core", "export", "kit", "host/browser", "host/marktext", "lib"],
+    sourceRoots: ["core", "export", "kit", "host/browser", "host/marktext", "lib", "../quiz-spec"],
   })
   fs.writeFileSync(out, PAGE_LOADER.replace(/__BUNDLE__/g, () => JSON.stringify(bundle)), "utf8")
   const kb = (fs.statSync(out).size / 1024).toFixed(0)
