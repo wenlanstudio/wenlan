@@ -14,6 +14,16 @@ import zhCN from '../../desktop/static/locales/zh-CN.json'
 
 initHost()
 
+/** 浏览器本地出片后的下载出口（图片型 PPTX 走这里，不经服务器） */
+function downloadBlob(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  link.click()
+  window.setTimeout(() => URL.revokeObjectURL(url), 10000)
+}
+
 /**
  * 设置浮层必须懒加载：它会连带加载渲染层源码，而渲染层模块在 import 期就要读
  * window.electron / window.path——那些全局由本文件末尾装上，静态 import 会抢在前面。
@@ -517,12 +527,53 @@ const electron = fallback({
       if (action === 'start') return { ok: true, origin: window.location.origin }
       return { ok: true }
     },
-    // 网页版暂不开放导出：导出要过投影服务逐页截屏，服务器负担重且网页版尚不稳定。
-    // 宿主协议与服务端导出接口都保留，以后要开只需改回这里。
-    exportPptx: async (_request: { kind: string, out: string }) => ({
-      ok: false,
-      error: '网页版暂不支持导出 PPTX，请使用本地版文览导出'
-    }),
+    // 图片型：浏览器本地出片，不碰服务器。可编辑型：把浏览器算好的 IR + media 交给
+    // 文枢网页代调后端，后端只调 Python sidecar；教师角色由服务端硬校验。
+    exportPptx: async (request: {
+      kind: 'image' | 'editable'
+      out: string
+      images?: string[]
+      imagesDir?: string
+      pages?: number
+      ir?: unknown
+      media?: Array<{ name: string, dataUrl: string }>
+      mediaDir?: string
+      issues?: string[]
+    }): Promise<{ ok: true, pages?: number, warnings?: string[] } | { ok: false, error: string }> => {
+      const filename = String(request.out || '').split(/[\\/]/).pop() || '文档.pptx'
+      try {
+        if (request.kind === 'image') {
+          const urls = request.images ?? []
+          if (!urls.length) return { ok: false, error: '没有可导出的页（deck 渲染失败？）' }
+          const { default: PptxGenJS } = await import('pptxgenjs')
+          const pptx = new PptxGenJS()
+          pptx.defineLayout({ name: 'MD2S_16x9', width: 13.333, height: 7.5 })
+          pptx.layout = 'MD2S_16x9'
+          for (const url of urls) {
+            const b64 = String(url).split(',')[1] || ''
+            const slide = pptx.addSlide()
+            slide.addImage({ data: `image/png;base64,${b64}`, x: 0, y: 0, w: 13.333, h: 7.5 })
+          }
+          const blob = await pptx.write({ outputType: 'blob' } as never) as unknown as Blob
+          downloadBlob(blob, filename)
+          return { ok: true, pages: urls.length }
+        }
+        if (request.issues?.length) {
+          return { ok: false, error: `导出前内容校验未通过：\n  ${request.issues.slice(0, 5).join('\n  ')}` }
+        }
+        if (!request.ir) return { ok: false, error: '缺少 IR（取数阶段失败？）' }
+        if (!isEmbedded()) return { ok: false, error: '可编辑导出需从文枢网页登录进入文览 web' }
+        await hostRequest('export-editable', {
+          ir: request.ir,
+          media: request.media,
+          issues: request.issues,
+          filename
+        })
+        return { ok: true, warnings: [] }
+      } catch (error) {
+        return { ok: false, error: error instanceof Error ? error.message : String(error) }
+      }
+    },
   },
   mdcode2run: fallback({
     onEvent: () => () => {},

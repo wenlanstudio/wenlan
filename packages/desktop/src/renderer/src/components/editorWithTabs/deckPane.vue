@@ -110,8 +110,8 @@
         >
           独占
         </button>
-        <!-- 浏览器版不提供导出：导出要走投影服务逐页截屏，网页版暂不开放（服务端导出另议） -->
-        <template v-if="!isHtml && !browserHost">
+        <!-- 浏览器版：图片型浏览器本地出；可编辑型仅教师可见（服务端再做硬鉴权） -->
+        <template v-if="!isHtml">
           <button
             class="bar-button"
             :disabled="exporting || total === 0"
@@ -121,9 +121,10 @@
             {{ exporting ? '导出中…' : '导出PPTX' }}
           </button>
           <button
+            v-if="canEditableExport"
             class="bar-button"
             :disabled="exporting || total === 0"
-            title="导出为可编辑 PPTX（母版原生，可改字 / 换配色；需 Python + python-pptx）"
+            title="导出为可编辑 PPTX（母版原生，可改字 / 换配色；仅教师）"
             @click="onExport('editable')"
           >
             {{ exporting ? '导出中…' : '导出可编辑PPTX' }}
@@ -165,6 +166,7 @@ import { t } from '@/i18n'
 import notice from '@/services/notification'
 import { isBrowserHost } from '@/util'
 import { useEditorStore } from '@/store/editor'
+import { useAuthStore } from '@/store/auth'
 import { useEditorViewStore } from '@/store/editorView'
 import { usePreferencesStore } from '@/store/preferences'
 import { POSITION_SYNC_ENABLED, matchesCurrentMarkdown, onDocAnchorChange, writeDocAnchor } from '@/util/docAnchor'
@@ -242,8 +244,10 @@ const index = ref(0)
 const total = ref(0)
 const warnings = ref(0)
 const exporting = ref(false)
-/** 浏览器版宿主不提供 PPTX 导出（导出按钮隐藏，桥接侧同样一律拒绝） */
+/** 浏览器版宿主：图片型导出走浏览器本地；可编辑型只给教师，服务端另有硬鉴权 */
 const browserHost = isBrowserHost
+const authStore = useAuthStore()
+const canEditableExport = computed(() => !browserHost || authStore.hasTeacherRole)
 
 /**
  * 图表渲染进度（md2s:progress）。
@@ -771,9 +775,11 @@ const onExport = async (kind: 'image' | 'editable'): Promise<void> => {
     const result = await window.md2slides.exportPptx({
       kind,
       out,
+      images: data.images as string[] | undefined,
       imagesDir: data.imagesDir as string | undefined,
       pages: data.pages as number | undefined,
       ir: data.ir,
+      media: data.media as Array<{ name: string, dataUrl: string }> | undefined,
       mediaDir: data.mediaDir as string | undefined,
       issues: data.issues as string[] | undefined
     })

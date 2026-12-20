@@ -164,6 +164,12 @@ function createWebServer(config) {
 
     const isDeck = DECK_PREFIXES.some(prefix =>
       pathname === prefix.replace(/\/$/, "") || pathname.startsWith(prefix))
+    // 构建产物 base 为 /editor/（vite.config.ts build），dist/index.html 里的资源路径是
+    // /editor/assets/xxx；页面资源服务按 dist 根目录解析，需剥掉这个前缀才能命中文件。
+    // 只剥页面资源，deck 资产前缀另有目录，不动。
+    if (!isDeck && (pathname === "/editor" || pathname.startsWith("/editor/"))) {
+      pathname = pathname.slice("/editor".length) || "/"
+    }
     const root = isDeck ? deckRoot : webRoot
     let file = findFile(root, pathname === "/" ? "/index.html" : pathname)
     if (!file && !isDeck && !path.extname(pathname)) {

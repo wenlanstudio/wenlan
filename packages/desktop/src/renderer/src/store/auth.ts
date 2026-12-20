@@ -88,5 +88,5 @@ export const useAuthStore = defineStore('auth', () => {
     })
   }
 
-  return { state, ready, isStudent, isEducationAccount, isEducationUser, init, apply, listen }
+  return { state, ready, isStudent, isEducationAccount, hasTeacherRole, isEducationUser, init, apply, listen }
 })

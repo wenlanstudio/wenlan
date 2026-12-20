@@ -827,7 +827,8 @@ const doExport = async msg => {
       }
       const { dir } = await exportSideChannel.done(sid)
       sid = null
-      post({ type: "md2s:export-result", id: msg.id, ok: true, imagesDir: dir, pages: images.length })
+      // images 一并返回：浏览器版宿主在浏览器本地出图片型 PPTX，不读服务端临时目录。
+      post({ type: "md2s:export-result", id: msg.id, ok: true, images, imagesDir: dir, pages: images.length })
       return
     }
     const { ir, issues, media } = await deckCore.ir({
@@ -862,6 +863,8 @@ const doExport = async msg => {
       ok: true,
       ir,
       issues,
+      // media 一并返回：浏览器版把 IR + 媒体交给文枢后端，后端只调 Python sidecar。
+      media: safeMedia,
       mediaDir: dir,
       mediaCount: safeMedia.length,
     })

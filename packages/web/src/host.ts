@@ -15,7 +15,7 @@ const SOURCE = 'wenlan-web'
 const HOST_SOURCE = 'wenshu-web'
 
 export type HostOp =
-  | 'list' | 'open' | 'create' | 'save' | 'delete' | 'export' | 'auth' | 'logout'
+  | 'list' | 'open' | 'create' | 'save' | 'delete' | 'export' | 'export-editable' | 'auth' | 'logout'
   | 'create-folder' | 'move' | 'list-tenants' | 'auth-request' | 'send-sms'
 
 interface Pending {
@@ -32,6 +32,7 @@ const TIMEOUT_MS: Record<HostOp, number> = {
   save: 30000,
   delete: 30000,
   export: 180000,
+  'export-editable': 180000,
   auth: 15000,
   logout: 15000,
   'list-tenants': 15000,
