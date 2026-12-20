@@ -14,23 +14,23 @@ import bus from '../bus'
  */
 
 export interface PublishPrefill {
-  materialId?: number
-  materialName?: string
   courseId?: number
   /** 发布目标文件路径。右键 / 侧栏多选时传入；不传则回落到当前打开文件。 */
   pathname?: string
   pathnames?: string[]
 }
 
+/**
+ * 发布落点：t_document kind=handout（2026-12-19 旧链退役）。
+ * 新链无版本概念——写即发布、学生实时读；本地只记文档 id 与已授权班级。
+ */
 export interface LastPublish {
-  materialId: number
-  versionId: number
-  versionNo: number
+  documentId: number
   releaseCount: number
   contentHash: string
 }
 
-/** 发布时按文档路径记在 localStorage 的本地元数据（内容未变复用版本、同版累加班数）。 */
+/** 发布时按文档路径记在 localStorage 的本地元数据。旧链 meta 无 documentId，读取时按新建处理。 */
 export interface SavedPublishMeta extends LastPublish {
   courseId: number
   classIds: number[]
@@ -94,14 +94,21 @@ export const useTeachingStore = defineStore('teaching', () => {
    * （发布定格：服务端是内容权威）。
    */
   const openStudentRelease = async(release: StudentRelease): Promise<string> => {
-    const res = await window.auth.request<StudentMarkdown>({
-      url: '/teaching/student/release/markdown',
-      params: { releaseId: release.releaseId }
+    // 教学云文档新链：按文档 id 读实时正文（ACL + 名单校验，到点前服务端裁答案）。
+    // 旧 releaseId 在 teachingTree 里已映射成文档 id，这里直接复用。
+    const res = await window.auth.request<{ id: number; content: string; redacted: boolean }>({
+      url: '/document/handout/student/get',
+      params: { id: release.releaseId }
     })
     if (!res.ok) {
       return res.error ?? `HTTP ${res.status}`
     }
-    const data = res.data
+    const data: StudentMarkdown = {
+      releaseId: res.data?.id ?? release.releaseId,
+      purpose: 1,
+      variant: 'original',
+      md: res.data?.content ?? ''
+    }
     if (!data?.md) {
       return t('teachingLab.copyEmpty')
     }
@@ -156,15 +163,15 @@ export const useTeachingStore = defineStore('teaching', () => {
     if (!rel?.docPath) {
       return t('teachingLab.noLab')
     }
-    const res = await window.auth.request<StudentMarkdown>({
-      url: '/teaching/student/release/markdown',
-      params: { releaseId: rel.releaseId }
+    const res = await window.auth.request<{ id: number; content: string; redacted: boolean }>({
+      url: '/document/handout/student/get',
+      params: { id: rel.releaseId }
     })
     if (!res.ok) return res.error ?? `HTTP ${res.status}`
     const put = await window.teachingWorkspace.labCopyPut({
       courseKey: rel.courseKey,
       fileName: rel.fileName,
-      content: res.data?.md ?? '',
+      content: res.data?.content ?? '',
       releaseId: rel.releaseId,
       force: true
     })
@@ -200,9 +207,7 @@ export const useTeachingStore = defineStore('teaching', () => {
     writeMeta(pathname, meta)
     metaRev.value++
     lastPublish.value = {
-      materialId: meta.materialId,
-      versionId: meta.versionId,
-      versionNo: meta.versionNo,
+      documentId: meta.documentId,
       releaseCount: meta.releaseCount,
       contentHash: meta.contentHash
     }
@@ -214,13 +219,14 @@ export const useTeachingStore = defineStore('teaching', () => {
       lastPublish.value = null
       return
     }
-    lastPublish.value = {
-      materialId: meta.materialId,
-      versionId: meta.versionId,
-      versionNo: meta.versionNo,
-      releaseCount: meta.releaseCount,
-      contentHash: meta.contentHash
-    }
+    // 旧链 meta 没有 documentId：不显示状态栏指示，发布时按新建处理。
+    lastPublish.value = meta.documentId
+      ? {
+          documentId: meta.documentId,
+          releaseCount: meta.releaseCount,
+          contentHash: meta.contentHash
+        }
+      : null
   }
 
   return {

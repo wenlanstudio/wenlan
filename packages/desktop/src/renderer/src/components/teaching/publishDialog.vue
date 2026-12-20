@@ -47,8 +47,6 @@
         <dd>{{ published.materialName }}</dd>
         <dt>{{ t('teaching.course') }}</dt>
         <dd>{{ published.courseName }}</dd>
-        <dt>{{ t('teaching.version') }}</dt>
-        <dd>v{{ published.versionNo }}</dd>
         <dt>{{ t('teaching.clazz') }}</dt>
         <dd>{{ published.classes.join('、') }}</dd>
       </dl>
@@ -86,21 +84,6 @@
         </div>
       </div>
 
-      <div
-        v-if="!isBatch"
-        class="form-row"
-      >
-        <span class="form-label">{{ t('teaching.material') }}</span>
-        <el-radio-group v-model="form.mode">
-          <el-radio label="existing">
-            {{ t('teaching.existingMaterial') }}
-          </el-radio>
-          <el-radio label="new">
-            {{ t('teaching.newMaterial') }}
-          </el-radio>
-        </el-radio-group>
-      </div>
-
       <div class="form-row">
         <span class="form-label">{{ t('teaching.course') }}</span>
         <div
@@ -109,25 +92,6 @@
         >
           {{ resolvedCourseName }}
         </div>
-      </div>
-
-      <div
-        v-if="form.mode === 'existing' && !isBatch"
-        class="form-row"
-      >
-        <span class="form-label">{{ t('teaching.material') }}</span>
-        <el-select
-          v-model="form.materialId"
-          :placeholder="t('teaching.material')"
-          @change="onMaterialChange"
-        >
-          <el-option
-            v-for="item in materials"
-            :key="item.id"
-            :label="item.name"
-            :value="item.id"
-          />
-        </el-select>
       </div>
 
       <div class="form-row">
@@ -188,21 +152,17 @@
 
 <script setup lang="ts">
 /**
- * 发布对话框（2026-12-14 简化：第一步文枢只做师生资料中转）。
+ * 发布对话框（2026-12-19 落点改造：旧链 material/release → t_document kind=handout）。
  *
- * 用户可见字段只有讲义 / 课程 / 班级：
- * - 讲义名取当前文档文件名（不手填）；版本不显示，沿用「内容未变复用、变了新建」
- *   的自动行为。
- * - 课程不再手填：课程名 = 用户打开的工程文件夹名（用户裁决），
- *   发布时按同名去 /teaching/course/simple-list 匹配 courseId；
- *   找不到同名课程就拦住发布并提示，绝不落到别的课程上。
- * - 发布物只做师生资料中转：后端拿 materialId / materialVersionId / classId 直发，
- *   投影引擎不在发布链上。
+ * 用户可见字段只有课程 / 班级（讲义名取文件名，版本概念已随旧链退役）：
+ * - 课程 = 用户打开的工程文件夹名，按同名匹配 courseId；匹配不到拦住发布。
+ * - 讲义 = 本地文件正文直接落成教学云文档（create → save → classes），
+ *   教师写、学生实时读，无版本、无审核。
  *
  * 保留的设计约束：
  * - 所有 admin-api 请求经 window.auth.request（token 只活 main）；
- * - 服务端 update-content 不比对内容：客户端用内容指纹复用 versionId；
- * - 一次 release/create 一个班，多班循环但共用同一个 versionId。
+ * - 同一本地文件重复发布复用 documentId（本地 meta 记录），只写正文 + 重置班级；
+ * - 旧链 meta 无 documentId：按新建处理，旧字段自然失效。
  */
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
@@ -221,11 +181,6 @@ interface SimpleItem {
   name: string
 }
 
-interface VersionItem {
-  id: number
-  versionNo: number
-}
-
 /** 一个待发布目标：路径 + 已加载内容；右键命中的文件未必是当前打开的那份。 */
 interface PublishTarget {
   pathname: string
@@ -238,7 +193,6 @@ interface PublishTarget {
 interface PublishResult {
   materialName: string
   courseName: string
-  versionNo: number
   classes: string[]
 }
 
@@ -253,16 +207,12 @@ const { currentFile } = storeToRefs(editorStore)
 const { publishVisible, prefill } = storeToRefs(teachingStore)
 
 const form = reactive({
-  mode: 'existing' as 'existing' | 'new',
-  materialId: null as number | null,
   courseId: null as number | null,
-  classIds: [] as number[],
-  versionMode: 'auto' as 'auto' | 'new' | 'reuse'
+  classIds: [] as number[]
 })
 
 const courses = ref<SimpleItem[]>([])
 const classes = ref<SimpleItem[]>([])
-const materials = ref<SimpleItem[]>([])
 const publishing = ref(false)
 const step = ref('')
 const error = ref('')
@@ -302,10 +252,8 @@ const blockReason = computed(() => {
 const canSubmit = computed(() => {
   if (blockReason.value || publishing.value) return false
   if (!form.courseId || form.classIds.length === 0) return false
-  // 批量按文件名匹配/新建讲义，不需要表单里的单项讲义选择。
-  if (isBatch.value) return true
-  if (form.mode === 'new') return !!fileName.value
-  return !!form.materialId
+  if (isBatch.value) return targets.value.length > 0
+  return !!fileName.value
 })
 
 const request = async <T,>(
@@ -336,9 +284,8 @@ const resolveCourse = (): void => {
     error.value = t('teaching.courseFolderMismatch', { name })
     return
   }
-  // 文件夹指向的课程和本地 meta 不同：旧讲义 / 班级不能带过去。
+  // 文件夹指向的课程和本地 meta 不同：旧文档 / 班级不能带过去。
   if (form.courseId !== meta.value?.courseId) {
-    form.materialId = null
     form.classIds = []
   }
 }
@@ -354,22 +301,9 @@ const loadClasses = async (courseId: number | null): Promise<void> => {
   })
 }
 
-const loadMaterials = async (courseId: number | null): Promise<void> => {
-  materials.value = await request<SimpleItem[]>('/teaching/material/simple-list', {
-    params: courseId ? { courseId } : {}
-  })
-}
-
-const onMaterialChange = (): void => {
-  // 版本下拉未做成显式选择：auto 模式从本地元数据复用，避免多余请求。
-}
-
 const resetForm = (): void => {
-  form.mode = 'existing'
-  form.materialId = prefill.value.materialId ?? meta.value?.materialId ?? null
   form.courseId = null
   form.classIds = meta.value?.classIds ? [...meta.value.classIds] : []
-  form.versionMode = 'auto'
   step.value = ''
   error.value = ''
   published.value = null
@@ -429,9 +363,6 @@ const onOpen = async (): Promise<void> => {
       void loadClasses(form.courseId).catch((e: Error) => {
         error.value = e.message
       })
-      void loadMaterials(form.courseId).catch((e: Error) => {
-        error.value = e.message
-      })
     })
     .catch((e: Error) => {
       error.value = e.message
@@ -443,136 +374,73 @@ const onVisibleChange = (value: boolean): void => {
   if (!value) teachingStore.closePublish()
 }
 
-/** 发布失败但版本已创建时，记住 versionId 供下次复用（版本不可变、无害）。 */
-const rememberFailedVersion = (
-  target: PublishTarget,
-  versionId: number,
-  versionNo: number
-): void => {
-  if (!form.courseId) return
-  teachingStore.remember(target.pathname, {
-    materialId: form.materialId ?? 0,
-    versionId,
-    versionNo,
-    releaseCount: 0,
-    contentHash: hashContent(target.content),
-    courseId: form.courseId,
-    classIds: [...form.classIds]
-  })
-}
-
 /**
- * 发布单个目标。单目标沿用表单里的「已有/新建讲义」选择；批量按文件名匹配
- * 服务端同名讲义，匹配不到才新建。每份各自做版本决策、写自己的本地元数据。
+ * 发布单个目标到新链：create（或复用本地 documentId）→ save 正文 → classes 授权。
+ * 新链无版本：写即发布、学生实时读。同一本地文件重复发布复用同一篇教学云文档。
  */
 const publishOne = async (
   target: PublishTarget
 ): Promise<{ summary: PublishResult | null; error: string }> => {
-  const matchedId = isBatch.value
-    ? materials.value.find((item) => item.name === target.name)?.id ?? null
-    : form.materialId
-  const mode = isBatch.value ? (matchedId ? 'existing' : 'new') : form.mode
   const localMeta = teachingStore.metaFor(target.pathname)
   const localHash = hashContent(target.content)
-  const localReusable =
-    mode === 'existing' && localMeta && localMeta.materialId === matchedId ? localMeta : null
-  const localResolvedMode: 'new' | 'reuse' =
-    mode === 'new'
-      ? 'new'
-      : form.versionMode === 'new'
-        ? 'new'
-        : form.versionMode === 'reuse' && localReusable
-          ? 'reuse'
-          : localReusable && localReusable.contentHash === localHash
-            ? 'reuse'
-            : 'new'
-
   const summary: PublishResult = {
     materialName: target.name,
     courseName: resolvedCourseName.value,
-    versionNo: 0,
     classes: form.classIds.map(
       (id) => classes.value.find((item) => item.id === id)?.name ?? `#${id}`
     )
   }
 
-  let createdVersionId: number | null = null
-  let createdVersionNo = 0
+  // IPC 走 structured clone：form.classIds 是 reactive Proxy，直接传会被拒（An object could not be cloned）。
+  // 所有跨进程 data 必须是纯对象 + 原始值/普通数组。
+  const classIds = [...form.classIds]
+  let documentId = localMeta?.documentId ?? null
 
   try {
-    let materialId = matchedId
-    let versionId: number
-    let versionNo: number
-
-    if (mode === 'new') {
+    if (!documentId) {
       step.value = t('teaching.stepSaving')
-      materialId = await request<number>('/teaching/material/create', {
+      const created = await request<{ id: number }>('/document/handout/create', {
         method: 'POST',
-        data: { courseId: form.courseId, name: target.name, content: target.content }
+        data: { courseId: form.courseId, title: target.name }
       })
-      // 讲义已在服务端落地：单目标立刻切到已有讲义，重试不会重复建。
-      form.mode = 'existing'
-      if (!isBatch.value) form.materialId = materialId
-      void loadMaterials(form.courseId).catch(() => undefined)
-      const detail = await request<{ currentVersionId: number; currentVersionNo: number }>(
-        '/teaching/material/get',
-        { params: { id: materialId as number } }
-      )
-      versionId = detail.currentVersionId
-      versionNo = detail.currentVersionNo
-      createdVersionId = versionId
-      createdVersionNo = versionNo
-    } else if (localResolvedMode === 'reuse' && localReusable) {
-      versionId = localReusable.versionId
-      versionNo = localReusable.versionNo
-    } else {
-      step.value = t('teaching.stepVersion')
-      versionId = await request<number>('/teaching/material/update-content', {
-        method: 'PUT',
-        data: { id: materialId, content: target.content }
-      })
-      createdVersionId = versionId
-      // update-content 只返回 versionId；版本号从倒序版本列表取首条。
-      const versions = await request<VersionItem[]>('/teaching/material/version/list', {
-        params: { materialId: materialId as number }
-      })
-      versionNo = versions[0]?.versionNo ?? (localMeta?.versionNo ?? 0) + 1
-      createdVersionNo = versionNo
+      documentId = created.id
     }
 
-    for (const classId of form.classIds) {
-      step.value = t('teaching.stepRelease')
-      await request<number>('/teaching/release/create', {
-        method: 'POST',
-        data: {
-          materialId,
-          materialVersionId: versionId,
-          classId
-        }
-      })
-    }
+    step.value = t('teaching.stepSaving')
+    await request('/document/save', {
+      method: 'PUT',
+      data: { id: documentId, content: target.content }
+    })
 
-    // 同一版本再发给别的班：「N 个班」按这一版累计（去重）。
-    const last = localMeta
-    const sameVersion = last && last.materialId === materialId && last.versionId === versionId
-    const prior = sameVersion ? last.classIds : []
-    const classIds = [...new Set([...prior, ...form.classIds])]
+    step.value = t('teaching.stepRelease')
+    await request('/document/handout/classes', {
+      method: 'PUT',
+      data: { documentId, classIds }
+    })
+
     teachingStore.remember(target.pathname, {
-      materialId: materialId as number,
-      versionId,
-      versionNo,
+      documentId,
       releaseCount: classIds.length,
       contentHash: localHash,
       courseId: form.courseId as number,
       classIds
     })
     step.value = ''
-    summary.versionNo = versionNo
     return { summary, error: '' }
   } catch (e) {
     step.value = ''
     const message = `${t('teaching.errorPrefix')}：${(e as Error).message}`
-    if (createdVersionId) rememberFailedVersion(target, createdVersionId, createdVersionNo)
+    // 文档可能已创建/已写正文：记下 id 供重试复用，避免重复建文档。
+    // classIds 保留用户所选（尚未授权成功），下次重开对话框仍能回显。
+    if (documentId && form.courseId) {
+      teachingStore.remember(target.pathname, {
+        documentId,
+        releaseCount: 0,
+        contentHash: localHash,
+        courseId: form.courseId,
+        classIds
+      })
+    }
     return { summary: null, error: message }
   }
 }

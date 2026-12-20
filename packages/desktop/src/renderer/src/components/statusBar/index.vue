@@ -52,7 +52,7 @@
       :title="t('teaching.publish')"
       @click="teachingStore.openPublish()"
     >
-      v{{ lastPublish.versionNo }} {{ t('teaching.statusPublished') }} · {{ lastPublish.releaseCount }} {{ t('teaching.statusClass') }}
+      {{ t('teaching.statusPublished') }} · {{ lastPublish.releaseCount }} {{ t('teaching.statusClass') }}
     </button>
     <!-- 学生端：讲义副本（可写，加笔记）的来源指示。不提供发布动作，只是一条静态指示。 -->
     <button
@@ -100,7 +100,7 @@
               command="republish"
               divided
             >
-              {{ t('teaching.publish') }} · v{{ lastPublish.versionNo }} · {{ lastPublish.releaseCount }} {{ t('teaching.statusClass') }}
+              {{ t('teaching.publish') }} · {{ lastPublish.releaseCount }} {{ t('teaching.statusClass') }}
             </el-dropdown-item>
           </el-dropdown-menu>
         </template>

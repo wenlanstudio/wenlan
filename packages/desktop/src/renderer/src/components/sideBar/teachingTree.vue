@@ -77,6 +77,14 @@
           >
             <span class="chevron">{{ expanded[course.id] ? '▾' : '▸' }}</span>
             <span class="course-name">{{ course.name }}</span>
+            <button
+              class="course-add"
+              type="button"
+              title="新建教学云文档"
+              @click.stop="createHandout(course.id)"
+            >
+              ＋
+            </button>
           </div>
           <div v-if="expanded[course.id]">
             <div class="group-row">
@@ -102,7 +110,15 @@
                 :title="material.name"
                 @click="openPublish(course.id, material)"
               >
-                {{ material.name }}
+                <span class="material-name">{{ material.name }}</span>
+                <button
+                  class="material-acl"
+                  type="button"
+                  title="设置可见班级"
+                  @click.stop="configureAcl(course.id, material)"
+                >
+                  ◉
+                </button>
               </div>
             </template>
             <div class="group-row muted">
@@ -137,6 +153,60 @@
         </div>
       </div>
     </div>
+
+    <!-- 新建教学云文档标题（Electron 禁用 window.prompt） -->
+    <el-dialog
+      v-model="createDialogVisible"
+      title="新建教学云文档"
+      width="420px"
+      append-to-body
+      @opened="focusCreateTitle"
+    >
+      <div class="acl-dialog-label">标题</div>
+      <el-input
+        v-model="createTitle"
+        placeholder="未命名讲义"
+        maxlength="200"
+        @keyup.enter="confirmCreate"
+      />
+      <template #footer>
+        <el-button @click="createDialogVisible = false">取消</el-button>
+        <el-button
+          type="primary"
+          @click="confirmCreate"
+        >
+          确定
+        </el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 设置可见班级（多选，替代 prompt 逗号输入） -->
+    <el-dialog
+      v-model="aclDialogVisible"
+      :title="`「${aclTarget?.name ?? ''}」可见班级`"
+      width="480px"
+      append-to-body
+    >
+      <div class="acl-dialog-label">勾选可见的教学班（不勾选=不授权）</div>
+      <el-checkbox-group v-model="aclSelected">
+        <el-checkbox
+          v-for="item in aclClasses"
+          :key="item.id"
+          :value="item.id"
+        >
+          {{ item.name }}
+        </el-checkbox>
+      </el-checkbox-group>
+      <template #footer>
+        <el-button @click="aclDialogVisible = false">取消</el-button>
+        <el-button
+          type="primary"
+          @click="confirmAcl"
+        >
+          确定
+        </el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -163,6 +233,17 @@ import { naturalCompare } from '@/store/treeCtrl'
 interface SimpleItem {
   id: number
   name: string
+}
+
+/** 教学云文档列表项（GET /document/handout/list 与 /student/list 共用形状） */
+interface HandoutItem {
+  id: number
+  courseId: number
+  courseName: string | null
+  courseCode: string | null
+  title: string
+  answerRevealAt: string | null
+  updateTime: string
 }
 
 interface StudentGroup {
@@ -243,21 +324,55 @@ const studentGroups = computed<StudentGroup[]>(() => {
   return out.sort((a, b) => naturalCompare(a.name, b.name))
 })
 
+/** 教师的教学云文档全量（一次拉回，按 courseId 分组到 courses/materials） */
+const handouts = ref<HandoutItem[]>([])
+
 const loadTeacher = async (): Promise<void> => {
-  const res = await window.auth.request<SimpleItem[]>({
-    url: '/teaching/course/simple-list'
+  const res = await window.auth.request<HandoutItem[]>({
+    url: '/document/handout/list'
   })
   if (!res.ok) throw new Error(res.error ?? `HTTP ${res.status}`)
-  // 展示序 = 名称自然序（与文件树 #27 同口径）。
-  courses.value = [...(res.data ?? [])].sort((a, b) => naturalCompare(a.name, b.name))
+  const list = res.data ?? []
+  handouts.value = list
+  // 课程从文档自带 courseId/courseName 推导（不再单独调 course/simple-list）
+  const byCourse = new Map<number, SimpleItem>()
+  for (const doc of list) {
+    if (doc.courseId != null && !byCourse.has(doc.courseId)) {
+      byCourse.set(doc.courseId, {
+        id: doc.courseId,
+        name: doc.courseName || `课程 ${doc.courseId}`
+      })
+    }
+  }
+  courses.value = [...byCourse.values()].sort((a, b) => naturalCompare(a.name, b.name))
+  // 每组讲义直接填好，展开时不再发请求
+  for (const course of courses.value) {
+    materials[course.id] = list
+      .filter(d => d.courseId === course.id)
+      .map(d => ({ id: d.id, name: d.title }))
+      .sort((a, b) => naturalCompare(a.name, b.name))
+  }
 }
 
+/** 学生可读的教学云文档（新链：ACL 命中，实时读）→ 映射成现有 StudentRelease 形状 */
 const loadStudent = async (): Promise<void> => {
-  const res = await window.auth.request<StudentRelease[]>({
-    url: '/teaching/student/releases'
+  const res = await window.auth.request<HandoutItem[]>({
+    url: '/document/handout/student/list'
   })
   if (!res.ok) throw new Error(res.error ?? `HTTP ${res.status}`)
-  releases.value = res.data ?? []
+  releases.value = (res.data ?? []).map(doc => ({
+    releaseId: doc.id,
+    materialId: doc.id,
+    materialName: doc.title,
+    versionNo: 0,
+    classId: 0,
+    className: '',
+    courseId: doc.courseId,
+    courseName: doc.courseName || `课程 ${doc.courseId}`,
+    courseCode: doc.courseCode,
+    purpose: 1,
+    publishTime: doc.updateTime
+  }))
 }
 
 const loadAll = async (): Promise<void> => {
@@ -278,21 +393,30 @@ const loadAll = async (): Promise<void> => {
 const materialLoads = new Map<number, Promise<void>>()
 
 const loadMaterials = (courseId: number, silent: boolean): Promise<void> => {
+  // 教学云文档在 loadTeacher 已按课程分组缓存，展开直接刷新不再发请求。
+  // 静默刷新时重新拉一次全量（教师可能在别处改了文档），保证实时可见。
   const inFlight = materialLoads.get(courseId)
   if (inFlight) return inFlight
   const task = (async () => {
     try {
-      const res = await window.auth.request<SimpleItem[]>({
-        url: '/teaching/material/simple-list',
-        params: { courseId }
+      if (!silent) {
+        // 首次展开：用缓存即可（loadTeacher 已填好）
+        if (materials[courseId] === undefined) materials[courseId] = []
+        return
+      }
+      // 静默刷新：重拉全量并重建分组
+      const res = await window.auth.request<HandoutItem[]>({
+        url: '/document/handout/list'
       })
       if (!res.ok) throw new Error(res.error ?? `HTTP ${res.status}`)
-      materials[courseId] = [...(res.data ?? [])].sort((a, b) =>
-        naturalCompare(a.name, b.name)
-      )
-      if (!silent) error.value = ''
+      const list = res.data ?? []
+      handouts.value = list
+      materials[courseId] = list
+        .filter(d => d.courseId === courseId)
+        .map(d => ({ id: d.id, name: d.title }))
+        .sort((a, b) => naturalCompare(a.name, b.name))
     } catch (e) {
-      // 静默刷新失败保留旧列表；首次加载失败才提示，并终止「…」态
+      // 静默刷新失败保留旧列表；首次加载失败才提示
       if (!silent) {
         if (materials[courseId] === undefined) materials[courseId] = []
         error.value = (e as Error).message
@@ -320,12 +444,24 @@ const reloadStudentForCourse = (courseId: number, silent: boolean): Promise<void
   if (inFlight) return inFlight
   const task = (async () => {
     try {
-      const res = await window.auth.request<StudentRelease[]>({
-        url: '/teaching/student/releases'
+      const res = await window.auth.request<HandoutItem[]>({
+        url: '/document/handout/student/list'
       })
       if (!res.ok) throw new Error(res.error ?? `HTTP ${res.status}`)
       // 只替换 releases，不动 expanded；失败时旧列表原样保留
-      releases.value = res.data ?? []
+      releases.value = (res.data ?? []).map(doc => ({
+        releaseId: doc.id,
+        materialId: doc.id,
+        materialName: doc.title,
+        versionNo: 0,
+        classId: 0,
+        className: '',
+        courseId: doc.courseId,
+        courseName: doc.courseName || `课程 ${doc.courseId}`,
+        courseCode: doc.courseCode,
+        purpose: 1,
+        publishTime: doc.updateTime
+      }))
       if (!silent) error.value = ''
     } catch (e) {
       if (!silent) error.value = (e as Error).message
@@ -344,16 +480,108 @@ const toggleGroup = (courseId: number): void => {
   void reloadStudentForCourse(courseId, studentGroups.value.length > 0)
 }
 
-const openPublish = (courseId: number, material: SimpleItem): void => {
-  teachingStore.openPublish({
-    materialId: material.id,
-    materialName: material.name,
-    courseId
-  })
+/**
+ * 教师点击教学云文档：直接打开云端编辑器（复用个人云文档同一套 tab/保存链）。
+ * 教学云文档 = t_document 一行，保存走 /document/save，与本地版 cloudDocs 完全兼容。
+ * 右键「设置可见班级」走本组件的 el-dialog 多选（见 confirmAcl）。
+ */
+const openPublish = async (courseId: number, material: SimpleItem): Promise<void> => {
+  if (!window.cloudDocs) {
+    error.value = '云文档服务不可用'
+    return
+  }
+  try {
+    await window.cloudDocs.open(String(material.id))
+    error.value = ''
+  } catch (e) {
+    error.value = (e as Error).message
+  }
 }
 
 const openStudent = async (release: StudentRelease): Promise<void> => {
   error.value = await teachingStore.openStudentRelease(release)
+}
+
+/** 新建教学云文档：Electron 禁用 window.prompt，改用 el-dialog 输入标题。 */
+const createDialogVisible = ref(false)
+const createCourseId = ref<number | null>(null)
+const createTitle = ref('未命名讲义')
+
+const createHandout = (courseId: number): void => {
+  createCourseId.value = courseId
+  createTitle.value = '未命名讲义'
+  createDialogVisible.value = true
+}
+
+const focusCreateTitle = (): void => {
+  // el-input 自动聚焦由 autofocus 处理；这里留空只为 @opened 钩子语义。
+}
+
+const confirmCreate = async (): Promise<void> => {
+  const courseId = createCourseId.value
+  if (courseId == null) return
+  createDialogVisible.value = false
+  try {
+    const res = await window.auth.request<HandoutItem>({
+      url: '/document/handout/create',
+      method: 'POST',
+      data: { courseId, title: createTitle.value.trim() || '未命名讲义' }
+    })
+    if (!res.ok) throw new Error(res.error ?? `HTTP ${res.status}`)
+    await loadTeacher()
+    expanded[courseId] = true
+    error.value = ''
+    // 新建后直接打开编辑
+    if (window.cloudDocs && res.data) await window.cloudDocs.open(String(res.data.id))
+  } catch (e) {
+    error.value = (e as Error).message
+  }
+}
+
+/** 设置可见班级：Electron 禁用 window.prompt，改用 el-dialog 多选。 */
+const aclDialogVisible = ref(false)
+const aclTarget = ref<SimpleItem | null>(null)
+const aclClasses = ref<SimpleItem[]>([])
+const aclSelected = ref<number[]>([])
+
+const configureAcl = async (courseId: number, material: SimpleItem): Promise<void> => {
+  try {
+    const cur = await window.auth.request<number[]>({
+      url: '/document/handout/classes',
+      params: { documentId: material.id }
+    })
+    if (!cur.ok) throw new Error(cur.error ?? `HTTP ${cur.status}`)
+    const classes = await window.auth.request<SimpleItem[]>({
+      url: '/teaching/class/simple-list',
+      params: { courseId }
+    })
+    if (!classes.ok) throw new Error(classes.error ?? `HTTP ${classes.status}`)
+    aclTarget.value = material
+    aclClasses.value = classes.data ?? []
+    aclSelected.value = [...(cur.data ?? [])]
+    aclDialogVisible.value = true
+  } catch (e) {
+    error.value = (e as Error).message
+  }
+}
+
+const confirmAcl = async (): Promise<void> => {
+  const target = aclTarget.value
+  if (!target) return
+  aclDialogVisible.value = false
+  try {
+    // 纯数组：IPC structured clone 不接收 reactive Proxy。
+    const classIds = [...aclSelected.value]
+    const res = await window.auth.request<boolean>({
+      url: '/document/handout/classes',
+      method: 'PUT',
+      data: { documentId: target.id, classIds }
+    })
+    if (!res.ok) throw new Error(res.error ?? `HTTP ${res.status}`)
+    error.value = ''
+  } catch (e) {
+    error.value = (e as Error).message
+  }
 }
 
 watch([loggedIn, profileKey, isStudent], ([value]) => {
@@ -457,6 +685,35 @@ onMounted(() => {
   border-radius: 4px;
 }
 
+.material-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.course-add,
+.material-acl {
+  flex: none;
+  border: 0;
+  background: transparent;
+  color: var(--editorColor50, #888);
+  cursor: pointer;
+  padding: 0 4px;
+  font-size: 12px;
+  line-height: 1;
+}
+
+.course-add {
+  margin-left: auto;
+}
+
+.course-add:hover,
+.material-acl:hover {
+  color: var(--editorColor, #333);
+}
+
 .local-projects {
   margin-top: 8px;
   border-top: 1px solid var(--wenlan-border, #d4d4d4);
@@ -466,5 +723,10 @@ onMounted(() => {
 .local-unbound {
   color: #b26a00;
   font-size: 11px;
+}
+
+.acl-dialog-label {
+  margin-bottom: 8px;
+  color: var(--editorColor, #333);
 }
 </style>
