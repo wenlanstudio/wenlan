@@ -118,6 +118,68 @@ describe('resolveTocHeadingElement', () => {
     expect(el?.textContent).toBe('Top Two')
   })
 
+  it('resolves by text when the DOM contains an extra direct heading', () => {
+    const container = document.createElement('div')
+    container.className = 'mu-editor'
+    container.innerHTML = `
+      <div class="mu-container">
+        <h1>Rendered document title</h1>
+        <h1>Top One</h1>
+        <h2>Top Two</h2>
+      </div>
+    `
+
+    // Index-only pairing would return "Top One" for uid-2 because the extra
+    // title shifts the DOM heading list by one.
+    const el = resolveTocHeadingElement(container, listToc, 'uid-2')
+    expect(el?.textContent).toBe('Top Two')
+  })
+
+  it('resolves by text when the TOC contains a heading absent from the top-level DOM', () => {
+    const container = document.createElement('div')
+    container.className = 'mu-editor'
+    container.innerHTML = `
+      <div class="mu-container">
+        <h1>Top One</h1>
+        <blockquote><h2>Nested heading</h2></blockquote>
+        <h2>Top Two</h2>
+        <h2>Top Three</h2>
+      </div>
+    `
+    const tocWithNestedHeading = [
+      { slug: 'uid-1', content: 'Top One', lvl: 1 },
+      { slug: 'uid-nested', content: 'Nested heading', lvl: 2 },
+      { slug: 'uid-2', content: 'Top Two', lvl: 2 },
+      { slug: 'uid-3', content: 'Top Three', lvl: 2 }
+    ]
+
+    // Index-only pairing would return "Top Three" for uid-2 because the
+    // nested TOC entry shifts the index by one.
+    const el = resolveTocHeadingElement(container, tocWithNestedHeading, 'uid-2')
+    expect(el?.textContent).toBe('Top Two')
+  })
+
+  it('keeps duplicate headings distinct by occurrence', () => {
+    const container = document.createElement('div')
+    container.className = 'mu-editor'
+    container.innerHTML = `
+      <div class="mu-container">
+        <h2>Repeat</h2>
+        <h2>Repeat</h2>
+      </div>
+    `
+    const duplicates = [
+      { slug: 'repeat-1', content: 'Repeat', lvl: 2 },
+      { slug: 'repeat-2', content: 'Repeat', lvl: 2 }
+    ]
+
+    expect(resolveTocHeadingElement(container, duplicates, 'repeat-1')?.textContent).toBe('Repeat')
+    expect(resolveTocHeadingElement(container, duplicates, 'repeat-2')?.textContent).toBe('Repeat')
+    expect(resolveTocHeadingElement(container, duplicates, 'repeat-2')).toBe(
+      container.querySelectorAll('.mu-container > h2')[1]
+    )
+  })
+
   it('returns null when the slug is not in the TOC', () => {
     const container = buildContainer()
     expect(resolveTocHeadingElement(container, listToc, 'missing')).toBeNull()

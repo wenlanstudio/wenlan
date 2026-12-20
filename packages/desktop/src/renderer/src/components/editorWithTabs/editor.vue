@@ -160,8 +160,7 @@ import { parsePaperTheme } from '@/util/paperPagination'
 import { applyFormatVars, parseFormatSpec } from '@/util/formatSpec'
 import {
   getTocHeadingScrollTop,
-  resolveTocHeadingElement,
-  TOP_LEVEL_HEADINGS_SELECTOR
+  resolveTocHeadingElement
 } from '@/util/tocNavigation'
 import { findActiveHeadingSlug, type HeadingPosition } from '@/util/findActiveHeading'
 import { addCommonStyle } from '@/util/theme'
@@ -1403,11 +1402,11 @@ const rebuildHeadingCache = (): void => {
     headingElementCache = []
     return
   }
-  const headingEls = container.querySelectorAll(TOP_LEVEL_HEADINGS_SELECTOR)
   headingElementCache = editorStore.listToc
-    .map((item, index) => {
-      const el = headingEls[index] as HTMLElement | undefined
-      if (!el || typeof item.slug !== 'string') return null
+    .map((item) => {
+      if (typeof item.slug !== 'string') return null
+      const el = resolveTocHeadingElement(container, editorStore.listToc, item.slug)
+      if (!(el instanceof HTMLElement)) return null
       return { slug: item.slug, el }
     })
     .filter((entry): entry is CachedHeading => entry != null)
@@ -1658,7 +1657,7 @@ const offDocAnchor = onDocAnchorChange((anchor) => {
 
 /**
  * Scrolls the editor to the heading for a TOC entry. See
- * `resolveTocHeadingElement` for why the slug is resolved by document order
+ * `resolveTocHeadingElement` for why the slug is resolved by heading text
  * against the top-level headings only.
  * @param slug The TOC entry's slug from the `scroll-to-header` bus event.
  */
