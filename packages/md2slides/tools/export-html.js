@@ -23,16 +23,6 @@ const ROOT = path.resolve(__dirname, "..")
 const posix = p => p.split(path.sep).join("/")
 
 /**
- * 课堂竞答（kit/quiz）在独立 HTML 放映器里的那一半：把三件套打成一段自包含脚本内联进去。
- *
- * 不复用主 bundle——那个里塞的是整条渲染管线，独立 HTML 只需要竞答这三件套；
- * 而且独立 HTML 里根本没有主 bundle 的运行时（放映器是一段手写的内联脚本）。
- *
- * 配置走 URL 参数：`slides.html?room=ABCD&pass=123456`（房间号 + 房口令，
- * 在 classbuzz 教师页上拿）。没配就不挂面板——讲义上一点痕迹都不留。
- */
-const QUIZ_BUNDLE = bundleScript(require.resolve("../kit/quiz/entry"))
-/**
  * 图片查看器的独立包（点图片 → 全屏缩放/拖动/同页切图）。
  * 注意 loader 只有一个槽 `window.__md2slides_bundle`：多个 bundle 是**顺序加载、
  * 加载后立刻取用**的契约，所以这段脚本必须紧跟在自己的 bundle 后面、且排在 quiz
@@ -283,30 +273,6 @@ html, body { margin: 0; height: 100%; background: #20252b; overflow: hidden; }
       if (v) { v.setAttribute("tabindex", "-1"); v.focus(); }
     }
   });
-})();
-</script>
-<script>
-${QUIZ_BUNDLE}
-</script>
-<script>
-/* —— 课堂竞答：房间号 + 房口令从 URL 取（?room=ABCD&pass=123456）——
-   取过一次记进 localStorage，下次直接开就行。没配就整段不跑：讲义上不留痕迹。 */
-(function () {
-  var q = new URLSearchParams(location.search);
-  var KEY = "md2slides_quiz";
-  var saved = {};
-  try { saved = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { saved = {}; }
-  var room = (q.get("room") || saved.room || "").trim().toUpperCase();
-  var pass = (q.get("pass") || saved.pass || "").trim().toUpperCase();
-  var url = (q.get("cburl") || saved.url || "ws://127.0.0.1:3000").trim();
-  if (!room || !pass) return;
-  try { localStorage.setItem(KEY, JSON.stringify({ room: room, pass: pass, url: url })); } catch (e) {}
-  var api = window.installMd2slides({});
-  var client = api.createQuizClient({ url: url, room: room, passcode: pass });
-  var panel = api.mountQuizPanel(document, { client: client });
-  // 讲义里一道题都没有 → 面板压根没建（active 为 false），这时也不必连：
-  // 连了没人用，白占一条连接。讲义上一点痕迹都不留。
-  if (panel && panel.active) client.connect();
 })();
 </script>
 </body></html>`

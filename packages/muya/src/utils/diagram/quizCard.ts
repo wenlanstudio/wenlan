@@ -14,8 +14,8 @@ import { relaxJson } from './blockSource';
  * 点击按钮必须拦住冒泡——preview 的 click 语义是「展开 JSON 源码编辑」，
  * 揭晓不该把源码面板拽出来。
  *
- * 显示层的答案归一是发布门（md2slides normalizeJsonAnswer）的镜像：这里只
- * 负责「点亮正确项」，判分与入库一律以发布门为准。
+ * 显示层与发布门共用同一套严格答案写法：single "A"–"F"、multi "AB"、judge
+ * true/false、fill/essay 文本。这里负责「点亮正确项」，判分与入库以发布门为准。
  */
 
 const QUIZ_CARD_TYPES: ReadonlySet<string> = new Set([
@@ -219,35 +219,24 @@ function resolveQuizSpec(code: string, fenceType: string): IResolvedQuiz {
     };
 }
 
-/** single/multi：0 基序号（数字/数组）或字母串糖 → 正确项下标。认不出就空着不点亮。 */
+/**
+ * single/multi：严格只认大写字母写法（"A" / "AB"）→ 正确项下标。
+ * 写了但不合规直接 throw，让老师一眼看到笔误；省略答案则不点亮（学生版可不带答案）。
+ */
 function correctOfChoice(answer: unknown, kind: 'single' | 'multi'): number[] {
     if (answer == null)
         return [];
-    const letterIndex = (text: string) => {
-        const ch = text.trim().toUpperCase();
-        return /^[A-F]$/.test(ch) ? ch.charCodeAt(0) - 65 : null;
-    };
     if (kind === 'single') {
-        if (typeof answer === 'number' && Number.isInteger(answer) && answer >= 0)
-            return [answer];
-        if (typeof answer === 'string') {
-            if (/^\d+$/.test(answer.trim()))
-                return [Number(answer.trim())];
-            const index = letterIndex(answer);
-            if (index != null)
-                return [index];
-        }
-        return [];
+        if (typeof answer === 'string' && /^[A-F]$/.test(answer))
+            return [answer.charCodeAt(0) - 65];
+        throw new Error('quiz card single answer must be one uppercase letter A-F');
     }
-    if (Array.isArray(answer)) {
-        return answer.filter((v): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0);
+    if (typeof answer === 'string' && /^[A-F]{1,6}$/.test(answer)) {
+        const indexes = [...answer].map(ch => ch.charCodeAt(0) - 65);
+        if (new Set(indexes).size === indexes.length)
+            return indexes;
     }
-    if (typeof answer === 'string') {
-        const text = answer.trim().toUpperCase();
-        if (/^[A-F]+$/.test(text))
-            return [...text].map(ch => ch.charCodeAt(0) - 65);
-    }
-    return [];
+    throw new Error('quiz card multi answer must be an uppercase letter string like "AB"');
 }
 
 /**
@@ -264,20 +253,13 @@ function resolveDifficulty(value: unknown): number | null {
     return null;
 }
 
-/** judge：true/"T"/"正确" → 0；false/"F"/"错误" → 1。 */
+/** judge：严格只认布尔 true / false；写了别的写法直接 throw。 */
 function correctOfJudge(answer: unknown): number[] {
-    if (answer === true)
-        return [0];
-    if (answer === false)
-        return [1];
-    if (typeof answer !== 'string')
+    if (answer == null)
         return [];
-    const text = answer.trim().toUpperCase();
-    if (text === 'T' || text === 'TRUE' || text === '正确')
-        return [0];
-    if (text === 'F' || text === 'FALSE' || text === '错误')
-        return [1];
-    return [];
+    if (typeof answer === 'boolean')
+        return [answer ? 0 : 1];
+    throw new Error('quiz card judge answer must be true or false');
 }
 
 /** kp：字符串或字符串数组 → 去重列表（显示级宽容，不做发布门那套路径校验）。 */

@@ -122,7 +122,7 @@ The pipeline: **parse → logical pagination (sections) → physical pagination
 npm install
 
 # Full test suite (what CI runs): unit + check-deps + check:libs + smoke +
-# quiz-smoke + build:host + e2e
+# build:host + e2e
 npm test
 
 # Individual pieces
@@ -212,10 +212,12 @@ Key layering rules:
   `touch-action` (default `pinch-zoom`) or the browser eats the pan and
   gestures die. Wire exactly one event source (pointer XOR touch) — Chromium
   fires both and double listeners double-flip pages.
-- **Quiz**: parse at the markdown-it token-stream level (core rule) →
-  `kit/quiz/client.js` + `panel.js` → host glue. Rooms attach via the classbuzz
-  room password (`host_attach`), not a host token. The standalone HTML player
-  also supports it via URL params `?room=XXXX&pass=YYYY`.
+- **Quiz**: the only authoring form is the JSON quiz fence (`quiz-single` and
+  friends). `core/quiz/fence.js` expands it at the markdown-it token-stream
+  level and attaches `data-md2s-quiz*` attributes directly; `core/quiz/parse.js`
+  reads those attributes back for the deck host. The deck-side send overlay is
+  `kit/quiz/deck-overlay.js` — it renders and publishes, but does not connect
+  to any backend.
 - **Lightbox**: zero DOM intrusion (event delegation on IMG, no attributes
   added), so IR/PPTX export is unaffected. The viewer `<img>` is centered by
   the parent flex box — never `absolute + left/top: 50%` (transform is

@@ -47,9 +47,9 @@ test("parseParams: 空 → 空对象；读不出 → null（原样保留标记�
 // ---- parseCommand / parseFenceInfo ----
 
 test("parseCommand: 独占一行识别，缩进 ≤3 空格", () => {
-  assert.deepStrictEqual(parseCommand("<!--quiz id=q1-->"), { verb: "quiz", paramsRaw: " id=q1" })
+  assert.deepStrictEqual(parseCommand("<!--fill id=f1-->"), { verb: "fill", paramsRaw: " id=f1" })
   assert.deepStrictEqual(parseCommand("   <!--step id=s1-->"), { verb: "step", paramsRaw: " id=s1" })
-  assert.strictEqual(parseCommand("文本 <!--quiz--> 行内不算"), null)
+  assert.strictEqual(parseCommand("文本 <!--fill--> 行内不算"), null)
   assert.deepStrictEqual(parseCommand("<!--todo-->"), { verb: "todo", paramsRaw: "" })
 })
 
@@ -137,36 +137,38 @@ test("旧双轨退役：```quiz 围栏与 <!--quiz--> 注释按 QUIZ_LEGACY_CARR
 
 // ---- normalizeJsonAnswer：JSON 题面围栏的答案归一（C′）----
 
-test("normalizeJsonAnswer: single 收 0 基数字/字母/数字串", () => {
-  assert.equal(normalizeJsonAnswer(0, "single"), 0)
+test("normalizeJsonAnswer: single 只认 A-F 单个大写字母", () => {
   assert.equal(normalizeJsonAnswer("B", "single"), 1)
-  assert.equal(normalizeJsonAnswer("2", "single"), 2)
-  assert.equal(normalizeJsonAnswer(-1, "single"), null)
-  assert.equal(normalizeJsonAnswer(1.5, "single"), null)
+  assert.equal(normalizeJsonAnswer("F", "single"), 5)
+  assert.equal(normalizeJsonAnswer(0, "single"), null, "数字拒收")
+  assert.equal(normalizeJsonAnswer("2", "single"), null, "数字串拒收")
+  assert.equal(normalizeJsonAnswer("b", "single"), null, "小写拒收")
+  assert.equal(normalizeJsonAnswer(" A", "single"), null, "空格拒收")
 })
 
-test("normalizeJsonAnswer: multi 收 0 基数字数组或字母串；空数组不猜", () => {
-  assert.deepStrictEqual(normalizeJsonAnswer([0, 2], "multi"), [0, 2])
+test("normalizeJsonAnswer: multi 只认大写字母串；数组/数字串/重复全拒", () => {
   assert.deepStrictEqual(normalizeJsonAnswer("AC", "multi"), [0, 2])
-  assert.equal(normalizeJsonAnswer([], "multi"), null)
-  assert.equal(normalizeJsonAnswer([0, "A"], "multi"), null, "混入非整数整体拒收")
+  assert.equal(normalizeJsonAnswer([0, 2], "multi"), null, "数字数组拒收")
+  assert.equal(normalizeJsonAnswer("02", "multi"), null, "数字串拒收")
+  assert.equal(normalizeJsonAnswer("aa", "multi"), null, "小写拒收")
+  assert.equal(normalizeJsonAnswer("AA", "multi"), null, "重复字母拒收")
+  assert.equal(normalizeJsonAnswer("", "multi"), null)
 })
 
-test("normalizeJsonAnswer: fill/essay 只收字符串", () => {
+test("normalizeJsonAnswer: fill/essay 只收文本字符串", () => {
   assert.equal(normalizeJsonAnswer("jps ", "fill"), "jps")
   assert.equal(normalizeJsonAnswer("", "fill"), null)
   assert.equal(normalizeJsonAnswer(42, "fill"), null)
   assert.equal(normalizeJsonAnswer(null, "essay"), null)
 })
 
-test("normalizeJsonAnswer: judge 布尔/T·F/正确·错误 → 0/1", () => {
+test("normalizeJsonAnswer: judge 只认布尔 true/false", () => {
   assert.equal(normalizeJsonAnswer(true, "judge"), 0)
   assert.equal(normalizeJsonAnswer(false, "judge"), 1)
-  assert.equal(normalizeJsonAnswer("T", "judge"), 0)
-  assert.equal(normalizeJsonAnswer("f", "judge"), 1)
-  assert.equal(normalizeJsonAnswer("正确", "judge"), 0)
-  assert.equal(normalizeJsonAnswer("错误", "judge"), 1)
-  assert.equal(normalizeJsonAnswer("X", "judge"), null)
+  assert.equal(normalizeJsonAnswer("T", "judge"), null)
+  assert.equal(normalizeJsonAnswer("正确", "judge"), null)
+  assert.equal(normalizeJsonAnswer("true", "judge"), null)
+  assert.equal(normalizeJsonAnswer(1, "judge"), null)
 })
 
 // ---- JSON 题面围栏的 scan 行为（文档级锁一条：info-string 不收参数）----
@@ -174,7 +176,7 @@ test("normalizeJsonAnswer: judge 布尔/T·F/正确·错误 → 0/1", () => {
 test("scan: quiz-single 的 info-string 参数按 UNKNOWN_PARAM 拦下（字段全在 JSON）", () => {
   const md = [
     "```quiz-single id=x",
-    '{ "stem": "题干", "options": ["甲", "乙"], "answer": 0 }',
+    '{ "stem": "题干", "options": ["甲", "乙"], "answer": "A" }',
     "```",
   ].join("\n")
   const result = scan(md)

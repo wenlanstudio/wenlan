@@ -16,7 +16,6 @@
 const MarkdownIt = require("../../lib/markdown-it")
 const plugins = require("../../lib/markdown-it-plugins")
 const { RE_FRONT_MATTER } = require("./frontMatter")
-const { registerQuiz } = require("../quiz/parse")
 const { registerQuizFence } = require("../quiz/fence")
 const { registerFencePolicy } = require("./fencePolicy")
 const { FENCE_ACTIONS } = require("../teaching-fences")
@@ -124,14 +123,8 @@ const md = () => {
 
   if (katex) registerMath(instance)
 
-  // 课堂竞答题标记（`<!--quiz {...}-->`）：挂在 core 规则链上，改写题干/选项的属性。
-  // 必须早于 sectionize——sectionize 只搬元素节点，注释节点会被丢掉，
-  // 那时再想认题已经晚了。
-  registerQuiz(instance)
-
-  // 题面围栏（```quiz）：在 quiz 规则之前展开成「标记 + 二次解析的题干/选项」，
-  // 于是上面那条规则与后面所有下游都不必区分题目是哪种载体。
-  // 顺序靠 ruler.before("quiz") 保证，不能靠注册先后猜。
+  // 题面围栏（```quiz-single 一族）：在 token 流展开题干/选项并直接挂
+  // data-md2s-quiz* 属性；必须早于 sectionize，分页/IR/PPTX 都从这些属性认题。
   registerQuizFence(instance)
 
   // 教学载荷围栏（check-code / match-output / sql-result）默认不进任何产物——

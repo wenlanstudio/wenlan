@@ -1,5 +1,5 @@
 ```quiz-single
-{ "id": "r1", "stem": "只有两个选项却答越界。", "options": ["对", "错"], "answer": 9 }
+{ "id": "r1", "stem": "只有两个选项却答越界。", "options": ["对", "错"], "answer": "C" }
 ```
 
 ```quiz-single

@@ -5,7 +5,7 @@ C′ JSON 题面围栏：四种语言 + judge 糖 + 教学元数据。
   "id": "CH2-001",
   "stem": "Hadoop 三种部署模式中，不启动任何守护进程的是哪一种？",
   "options": ["单机模式", "伪分布式", "完全分布式"],
-  "answer": 0,
+  "answer": "A",
   "point": 2,
   "difficulty": 2,
   "kp": ["部署模式"],
@@ -18,7 +18,7 @@ C′ JSON 题面围栏：四种语言 + judge 糖 + 教学元数据。
   "id": "CH2-022",
   "stem": "伪分布式相比单机模式的关键差别有（多选）：",
   "options": ["使用 HDFS", "使用 YARN", "需要 SSH 免密", "改多个配置文件"],
-  "answer": [0, 1, 2],
+  "answer": "ABC",
   "difficulty": 3,
   "kp": ["部署模式", "SSH免密/公钥认证"]
 }
@@ -29,7 +29,7 @@ C′ JSON 题面围栏：四种语言 + judge 糖 + 教学元数据。
   "id": "CH2-025",
   "type": "judge",
   "stem": "单机模式需要配置 SSH 免密登录才能运行 WordCount。",
-  "answer": "F",
+  "answer": false,
   "difficulty": 2
 }
 ```

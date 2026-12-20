@@ -10,7 +10,7 @@
  *   essay ：可省（人工批改）
  *
  * 认不出返回 null——宁可发布门报「没设答案」，也不能猜错把分判反。
- * 0 基承 md2slides core/quiz/parse.js（抢答态已验证）；`answer` 永远指
+ * 0 基是程序内部口径（发布门与放映 DOM 一致）；`answer` 永远指
  * 书写顺序，与选项乱序无关（SPEC §2.4：显示字母按当前顺序生成）。
  */
 
@@ -41,26 +41,35 @@ function normalizeAnswer(value, type = "single") {
 }
 
 /**
- * JSON 题面围栏（quiz-single 一族）的答案归一：输出与 normalizeAnswer 同一
- * 口径（0 基序号 / 序号数组 / 文本），输入先认 JSON 原生形状再退字母串糖：
- *   single：0 基数字，或字母/数字字符串
- *   multi ：0 基数字数组（判集合相等），或字母串
- *   fill/essay：字符串
- *   judge：true/"T"/"正确" → 0；false/"F"/"错误" → 1
+ * JSON 题面围栏（quiz-single 一族）的答案规范：只认一种写法，不再收糖。
  *
- * 刻意不收 number[] 之外的数组形状（如字母数组 ["A","C"]）——宁拒不猜，
- * JSON 作者多打一层引号比判分判反便宜。multi 空数组返回 null 而不是 []。
+ *   single ：单个大写字母 "A"–"F"
+ *   multi  ：大写字母串 "AB"（无空格、无重复、长度 ≤ 6）
+ *   judge  ：布尔 true / false
+ *   fill   ：答案文本字符串
+ *   essay  ：可省；写了只认文本字符串
+ *
+ * 输出仍是程序内部的 0 基序号 / 序号数组 / 文本（与 normalizeAnswer 同口径），
+ * 但输入侧严格。数字、数字串、数字数组、小写字母、"T"/"正确" 一律拒收——
+ * 发布门给出明确错误，比猜错判反便宜。
  */
+const JSON_ANSWER_HINT = {
+  single: 'single 只认单个大写字母 "A"–"F"',
+  multi: 'multi 只认大写字母串 "AB"（不收数组、数字或数字串）',
+  judge: 'judge 只认布尔 true / false',
+  fill: 'fill 只认答案文本字符串',
+  essay: 'essay 可省；写了只认文本字符串',
+}
+
+function jsonAnswerHint(type) {
+  return JSON_ANSWER_HINT[type] ?? JSON_ANSWER_HINT.single
+}
+
 function normalizeJsonAnswer(value, type = "single") {
   if (value == null) return null
 
   if (type === "judge") {
-    if (value === true) return 0
-    if (value === false) return 1
-    const text = String(value).trim().toUpperCase()
-    if (text === "T" || text === "TRUE" || text === "正确") return 0
-    if (text === "F" || text === "FALSE" || text === "错误") return 1
-    return null
+    return typeof value === "boolean" ? (value ? 0 : 1) : null
   }
 
   if (type === "fill" || type === "essay") {
@@ -68,30 +77,13 @@ function normalizeJsonAnswer(value, type = "single") {
   }
 
   if (type === "multi") {
-    if (Array.isArray(value)) {
-      if (!value.length) return null
-      const indexes = []
-      for (const item of value) {
-        if (!Number.isInteger(item) || item < 0) return null
-        indexes.push(item)
-      }
-      return indexes
-    }
-    const text = String(value).trim().toUpperCase()
-    if (/^[A-F]+$/.test(text)) return [...text].map(ch => ch.charCodeAt(0) - 65)
-    return null
+    if (typeof value !== "string" || !/^[A-F]{1,6}$/.test(value)) return null
+    const indexes = [...value].map(ch => ch.charCodeAt(0) - 65)
+    return new Set(indexes).size === indexes.length ? indexes : null
   }
 
-  // single
-  if (typeof value === "number") {
-    return Number.isInteger(value) && value >= 0 ? value : null
-  }
-  if (typeof value === "string") {
-    const text = value.trim()
-    if (/^[A-Fa-f]$/.test(text)) return text.toUpperCase().charCodeAt(0) - 65
-    if (/^\d+$/.test(text)) return Number(text)
-  }
-  return null
+  if (typeof value !== "string" || !/^[A-F]$/.test(value)) return null
+  return value.charCodeAt(0) - 65
 }
 
-module.exports = { normalizeAnswer, normalizeJsonAnswer }
+module.exports = { normalizeAnswer, normalizeJsonAnswer, jsonAnswerHint }

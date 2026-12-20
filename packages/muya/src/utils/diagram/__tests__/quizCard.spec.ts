@@ -14,7 +14,7 @@ const SINGLE = JSON.stringify({
     id: 'CH2-001',
     stem: '不启动任何守护进程的是哪一种？',
     options: ['单机模式', '伪分布式', '完全分布式'],
-    answer: 0,
+    answer: 'A',
     point: 2,
     difficulty: 2,
     kp: ['部署模式'],
@@ -60,7 +60,7 @@ describe('quiz card rendering', () => {
         const multi = render(JSON.stringify({
             stem: '多选',
             options: ['甲', '乙', '丙'],
-            answer: [0, 2],
+            answer: 'AC',
         }), 'quiz-multi');
         expect(multi.querySelector('.mu-quiz-card')!.classList.contains('mu-quiz-multi')).toBe(true);
         expect(multi.querySelectorAll('.mu-quiz-marker').length).toBe(3);
@@ -75,7 +75,7 @@ describe('quiz card rendering', () => {
         const root = render(JSON.stringify({
             type: 'judge',
             stem: '单机模式需要 SSH 免密。',
-            answer: 'F',
+            answer: false,
         }));
         const card = root.querySelector('.mu-quiz-card')!;
         expect(card.classList.contains('mu-quiz-judge')).toBe(true);
@@ -104,7 +104,7 @@ describe('quiz card rendering', () => {
             type: 'multi',
             stem: '题干',
             options: ['甲', '乙', '丙'],
-            answer: [0],
+            answer: 'A',
         }), 'quiz-single')).toThrow();
     });
 
@@ -118,11 +118,11 @@ describe('quiz card rendering', () => {
     });
 
     it('difficulty renders as ★ stars; out-of-range values show no badge', () => {
-        const three = render(JSON.stringify({ stem: '题干', options: ['甲', '乙'], answer: 0, difficulty: 3 }));
+        const three = render(JSON.stringify({ stem: '题干', options: ['甲', '乙'], answer: 'A', difficulty: 3 }));
         expect(three.querySelector('.mu-quiz-difficulty')!.textContent).toBe('★★★');
-        const six = render(JSON.stringify({ stem: '题干', options: ['甲', '乙'], answer: 0, difficulty: 6 }));
+        const six = render(JSON.stringify({ stem: '题干', options: ['甲', '乙'], answer: 'A', difficulty: 6 }));
         expect(six.querySelector('.mu-quiz-difficulty')).toBeNull();
-        const word = render(JSON.stringify({ stem: '题干', options: ['甲', '乙'], answer: 0, difficulty: 'hard' }));
+        const word = render(JSON.stringify({ stem: '题干', options: ['甲', '乙'], answer: 'A', difficulty: 'hard' }));
         expect(word.querySelector('.mu-quiz-difficulty')).toBeNull();
     });
 });
@@ -199,23 +199,34 @@ describe('bad structures must throw', () => {
     });
 
     it('missing stem', () => {
-        expect(() => render(JSON.stringify({ options: ['甲', '乙'], answer: 0 }))).toThrow(/stem/);
+        expect(() => render(JSON.stringify({ options: ['甲', '乙'], answer: 'A' }))).toThrow(/stem/);
     });
 
     it('single/multi without options', () => {
-        expect(() => render(JSON.stringify({ stem: '题干', answer: 0 }))).toThrow(/options/);
+        expect(() => render(JSON.stringify({ stem: '题干', answer: 'A' }))).toThrow(/options/);
     });
 
     it('relaxed JSON still renders (same leniency as the publish gate)', () => {
-        const relaxed = '{ stem: \'题干\', options: [\'甲\', \'乙\',], answer: 0 }';
+        const relaxed = '{ stem: \'题干\', options: [\'甲\', \'乙\',], answer: \'A\' }';
         expect(render(relaxed).querySelector('.mu-quiz-stem')!.textContent).toBe('题干');
+    });
+
+    it('answer writing is strict: no numbers, lowercase arrays or true/false sugar', () => {
+        expect(() => render(JSON.stringify({ stem: '题干', options: ['甲', '乙'], answer: 0 })))
+            .toThrow(/A-F/);
+        expect(() => render(JSON.stringify({ stem: '题干', options: ['甲', '乙'], answer: 'a' })))
+            .toThrow(/A-F/);
+        expect(() => render(JSON.stringify({ stem: '题干', options: ['甲', '乙', '丙'], answer: [0, 2] }), 'quiz-multi'))
+            .toThrow(/letter string/);
+        expect(() => render(JSON.stringify({ type: 'judge', stem: '题干', answer: 'T' })))
+            .toThrow(/true or false/);
     });
 });
 
 describe('exam interaction skin (ASSESSMENT-DELIVERY §五)', () => {
     const WITH_ANSWER = JSON.stringify({
         id: 'EX-1', stem: '选一个', options: ['甲', '乙', '丙'],
-        answer: 1, explain: '秘密解析',
+        answer: 'B', explain: '秘密解析',
     });
 
     function renderInteractive(code = WITH_ANSWER, type = 'quiz-single', opts: any = {}) {
@@ -249,7 +260,7 @@ describe('exam interaction skin (ASSESSMENT-DELIVERY §五)', () => {
 
     it('multi choice toggles independently', () => {
         const root = renderInteractive(JSON.stringify({
-            stem: '选多个', options: ['甲', '乙', '丙'], answer: [0, 2],
+            stem: '选多个', options: ['甲', '乙', '丙'], answer: 'AC',
         }), 'quiz-multi');
         const options = root.querySelectorAll('.mu-quiz-option');
         (options[0] as HTMLElement).click();

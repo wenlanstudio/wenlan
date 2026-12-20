@@ -16,7 +16,7 @@
 
 const { relaxJson } = require("../../render/blockSource")
 const { stripOptionPrefix } = require("./options")
-const { normalizeJsonAnswer } = require("./answers")
+const { normalizeJsonAnswer, jsonAnswerHint } = require("./answers")
 
 /** 围栏语言 → 缺省题型；JSON 的 type 只收 "judge"（且只写进 quiz-single）。 */
 const QUIZ_JSON_FENCE_TYPE = {
@@ -133,11 +133,15 @@ function parseJsonQuizBody(bodyText, fenceVerb) {
   }
 
   // ---- answer / 计分参数 ----
-  const answer = normalizeJsonAnswer(spec.answer, isJudge ? "judge" : type)
+  const answerType = isJudge ? "judge" : type
+  const answer = normalizeJsonAnswer(spec.answer, answerType)
   if (answer === null && type !== "essay") {
+    const hint = jsonAnswerHint(answerType)
     problems.push({
-      code: "QUIZ_NO_ANSWER",
-      message: `${fenceVerb} 缺 answer 或 answer 认不出（非 essay 必填，宁拒不猜）`,
+      code: spec.answer == null ? "QUIZ_NO_ANSWER" : "QUIZ_BAD_ANSWER",
+      message: spec.answer == null
+        ? `${fenceVerb} 缺 answer（${hint}）`
+        : `${fenceVerb} answer 写法不合规（${hint}）`,
     })
   }
   const shuffle =

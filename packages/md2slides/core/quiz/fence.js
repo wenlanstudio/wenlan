@@ -1,49 +1,47 @@
 "use strict"
 
 /**
- * core/quiz/fence.js — JSON 题面围栏 → token 展开（题面语法的渲染侧）。
+ * core/quiz/fence.js — JSON 题面围栏 → 题卡 DOM 属性（渲染侧唯一入口）。
  *
- * 2026-11-10 双轨裁决引入 ```quiz 题面围栏；**2026-11-30 C′ 修订：旧双轨退役**，
  * 题目唯一载体 = JSON 题面围栏（```quiz-single 一族，围栏语言即题型、info-string
- * 零参数、块体是题目 JSON）。本规则把 JSON 围栏展开成「等价注释标记 + 题面 tokens」：
- * registerQuiz 的行号反查 scan 记录机制原样保留——判分口径（judge 归一、0 基答案、
- * 五级星级）自动与发布门同源，两侧不可能漂移。
+ * 零参数、块体是题目 JSON）。本规则在 token 流上把 JSON 围栏展开成题干/选项
+ * tokens，并直接挂 data-md2s-quiz* 属性；分页、切页续块、元素游走、IR、PPTX
+ * 都从这些属性认题，不再经过任何中间标记。
  *
- * 实现选择「token 级编译期展开」，而不是渲染后替换 DOM，也不是新增题目卡渲染器：
- *   一个 JSON fence token → 等价的 html_block 标记 + 题面二次解析出的 tokens。
- * 于是 quiz/parse.js 的 registerQuiz 一字不改就认得它，题干段落与选项列表照旧
- * 拿 data-md2s-quiz* 属性；分页、切页续块、元素游走、IR、PPTX、classbuzz 宿主
- * 全部零改动复用。题面走的是**同一个** markdown-it 实例，所以 `$…$` / `$$…$$`
- * 由 registerMath 的 KaTeX 规则渲染，加粗、行内代码、图片、表格同样白捡——
- * 这就是「内嵌二次解析」。
+ * 判分口径来自 teaching-fences 的 scan()（id 内容寻址、0 基答案、judge 归一），
+ * 与发布门同源；parseJsonQuizBody 负责字段归一，结构坏到无法成题时不展开，
+ * 原样渲染成代码块（老师一眼看见没生效）。
  *
  * 与载荷围栏的分野（务必别混）：载荷围栏 = 块体即秘密，fencePolicy 默认 hide，
  * 学生版整块删；题面围栏 = 块体即题面，必须完整进放映/PPTX/学生版。本规则
  * 在 fencePolicy 之前把 fence token 换掉，因此 hide 表碰不到它。
- *
- * JSON 读不出时**不展开**：原样渲染成代码块，老师能一眼看出这题没生效
- * （宁拒不猜、不静默吞笔误）。
  */
 
-const { QUIZ_JSON_FENCE_VERBS, parseJsonQuizBody } = require("../teaching-fences")
+const { scan, QUIZ_JSON_FENCE_VERBS, parseJsonQuizBody } = require("../teaching-fences")
+const { ATTR_QUIZ, ATTR_META, ATTR_OPTIONS } = require("./parse")
 
 /** info-string：首词动词 + 参数体（JSON 围栏参数体必须为空，校验在 scan）。 */
 const RE_INFO = /^\s*([A-Za-z][\w-]*)\b\s*([\s\S]*)$/
 
 /**
- * 挂到 markdown-it 实例上。必须在 registerQuiz 之后调用——规则要排在 quiz
- * **之前**（ruler.after("block") 后注册的会插到更前面，用 before 才稳）。
+ * 挂到 markdown-it 实例上。紧跟 block 规则：此时围栏已是 token，后面
+ * sectionize 等规则还没搬 DOM，属性挂上去就能一路带到渲染产物。
  *
  * @param {object} instance markdown-it 实例
  * @returns {object} instance（链式）
  */
 function registerQuizFence(instance) {
-  instance.core.ruler.before("quiz", "quizFence", state => {
+  instance.core.ruler.after("block", "quizFence", state => {
     // 二次解析会递归跑同一条 core 链；块体里再出现题面围栏不再展开，
     // 否则一份讲义里嵌语法示例就能把解析器带进递归。
     if (state.env && state.env.__quizFenceNested) return false
 
     const tokens = state.tokens
+    // scan 是 id / answer / limit 的唯一权威（内容寻址、0 基口径）：
+    // 按围栏开栏行反查记录，渲染侧不自带第二套编号。
+    const records = new Map()
+    for (const quiz of scan(state.src).quizzes) records.set(quiz.line, quiz)
+
     for (let i = 0; i < tokens.length; i++) {
       const token = tokens[i]
       if (token.type !== "fence") continue
@@ -52,11 +50,6 @@ function registerQuizFence(instance) {
       const fenceVerb = m[1].toLowerCase()
       if (!QUIZ_JSON_FENCE_VERBS.has(fenceVerb)) continue
 
-      // ---- JSON 题面围栏（C′）：块体 JSON → 等价题面 tokens ----
-      // 字段归一与发布门同一份 parseJsonQuizBody；marker 只写可读性参数——
-      // registerQuiz 按标记行号反查 scan 记录拿 id/answer/limit，真正的判分
-      // 口径来自 scan，两侧不可能漂移。JSON 读不出时不展开，原样渲染成
-      // 代码块（老师一眼看见没生效）。
       const parsed = parseJsonQuizBody(String(token.content ?? ""), fenceVerb)
       if (!parsed.ok) continue
       const fields = parsed.fields
@@ -86,21 +79,29 @@ function registerQuizFence(instance) {
         if (t.type === "inline") t.children = []
       }
 
-      const marker = new state.Token("html_block", "", 0)
-      const readable = [
-        fields.id ? `id=${fields.id}` : "",
-        fields.isJudge ? "type=judge" : `type=${fields.type}`,
-        `point=${fields.point ?? 5}`,
-      ]
-        .filter(Boolean)
-        .join(" ")
-      marker.content = `<!--quiz ${readable}-->\n`
-      marker.block = true
-      // marker.map[0] = 围栏开栏行（0 基）：quizRule 的行号反查正是它 +1
-      if (token.map) marker.map = [fenceStart, fenceStart + 1]
+      // 直接挂题卡属性：题干拿 id/meta，选项列表拿同一个 id。
+      // scan 不认（结构坏 / 缩进超限 / 围栏体内）时不挂，宁可当普通题面渲染。
+      const rec = records.get(fenceStart + 1)
+      if (rec) {
+        const stemTok = inner.find(t => t.type === "paragraph_open")
+        const optionsTok = inner.find(t => t.type === "bullet_list_open" || t.type === "ordered_list_open")
+        // 放映抢答链只吃「题干 + 选项列表」成对出现的卡；fill/essay 没有选项，
+        // 题面照常渲染但不挂题卡属性（与发布门/旧行为同口径）。
+        if (stemTok && optionsTok) {
+          stemTok.attrSet(ATTR_QUIZ, rec.id)
+          stemTok.attrSet(ATTR_META, JSON.stringify({
+            answer: rec.answer,
+            limit: rec.limit,
+            id: rec.id,
+          }))
+          optionsTok.attrSet(ATTR_OPTIONS, rec.id)
+        }
+      }
 
-      tokens.splice(i, 1, marker, ...inner)
-      i += inner.length // marker 交给后续 quiz 规则消费，跳过刚插入的块体 tokens
+      tokens.splice(i, 1, ...inner)
+      // Replace 1 token with inner.length tokens: the next unprocessed token
+      // starts at i + inner.length; the for-loop's i++ closes that gap.
+      i += inner.length - 1
     }
     return false
   })

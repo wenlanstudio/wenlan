@@ -1,15 +1,15 @@
 C′ JSON 题面围栏的发布门校验：每一种坏法各一道。
 
 ```quiz-single
-{ "stem": "缺 options 的单选", "answer": 0 }
+{ "stem": "缺 options 的单选", "answer": "A" }
 ```
 
 ```quiz-multi
-{ "stem": "选项不足的多选", "options": ["甲", "乙"], "answer": [0] }
+{ "stem": "选项不足的多选", "options": ["甲", "乙"], "answer": "A" }
 ```
 
 ```quiz-single
-{ "stem": "答案越界", "options": ["甲", "乙"], "answer": 5 }
+{ "stem": "答案越界", "options": ["甲", "乙"], "answer": "F" }
 ```
 
 ```quiz-single
@@ -21,11 +21,11 @@ C′ JSON 题面围栏的发布门校验：每一种坏法各一道。
 ```
 
 ```quiz-single
-{ "stem": "难度越界", "options": ["甲", "乙"], "answer": 0, "difficulty": 6 }
+{ "stem": "难度越界", "options": ["甲", "乙"], "answer": "A", "difficulty": 6 }
 ```
 
 ```quiz-single
-{ "stem": "kp 带空白", "options": ["甲", "乙"], "answer": 0, "kp": "核心 配置" }
+{ "stem": "kp 带空白", "options": ["甲", "乙"], "answer": "A", "kp": "核心 配置" }
 ```
 
 ```quiz-essay
@@ -41,4 +41,4 @@ C′ JSON 题面围栏的发布门校验：每一种坏法各一道。
 ```
 
 ```quiz-single
-{ "stem": "没闭合的题", "options": ["甲", "乙"], "answer": 0 }
+{ "stem": "没闭合的题", "options": ["甲", "乙"], "answer": "A" }

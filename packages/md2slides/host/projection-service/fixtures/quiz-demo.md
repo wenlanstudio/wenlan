@@ -1,6 +1,6 @@
 ---
-title: 课堂竞答演示
-author: md2slides × classbuzz
+title: 课堂题卡演示
+author: md2slides
 headingDivider: 3
 ---
 
@@ -20,8 +20,8 @@ headingDivider: 3
   "answer": "B"
 }
 ```
-放映时题干旁边会出现一个「发放」按钮。点它 → classbuzz 把题发给学生手机 →
-学生抢答 → 揭晓后**结果回到这一页**（底部浮层：正确答案 / 选项分布 / 最快 / 榜单）。
+放映时题干旁边会出现一个「发题」按钮。点它 → 宿主把题发给学生端 →
+学生作答 → 揭晓后**结果回到这一页**（底部浮层：选项分布 / 最快 / 榜单）。
 
 ---
 
@@ -56,12 +56,7 @@ headingDivider: 3
 ```
 ---
 
-## 怎么接上 classbuzz
+## 题面写法
 
-1. 起服务：`cd classbuzz && npm start`
-2. 浏览器开 `http://127.0.0.1:3000/host` → 创建房间 → 导入名单
-3. 教师页上会显示**房口令**，把它填进 md2slides 的配置：
-   - Typora 宿主：`<Typora resources>/plugin/md2slides/config.json` 的
-     `CLASSBUZZ_ROOM` / `CLASSBUZZ_PASSCODE`
-   - 独立 HTML 放映器：URL 参数 `?room=XXXX&pass=YYYY`
-4. 重启 Typora（壳是插件，改了要重启才生效）
+题目只认 JSON 题面围栏；`answer` 严格写法见 `samples/AUTHORING-SPEC.md` §2.4。
+放映页只负责渲染题卡和发题浮层，连接学生端由宿主负责。

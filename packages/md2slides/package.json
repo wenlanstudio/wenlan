@@ -59,7 +59,6 @@
     "check": "node tools/check-deps.js",
     "check:libs": "node tools/check-diagram-libs.js",
     "smoke": "node tools/smoke.js",
-    "quiz": "node tools/quiz-smoke.js",
     "build:host": "node tools/build-host.js",
     "fetch:plantuml": "node tools/fetch-plantuml.js",
     "e2e": "node e2e/check.js",
@@ -74,7 +73,7 @@
     "test:teaching": "node --test \"core/teaching-fences/test/*.test.js\"",
     "test:projection": "node --test \"host/projection-service/test/*.test.js\"",
     "start:projection": "node host/projection-service/src/server.js",
-    "test": "npm run test:unit && npm run test:teaching && node tools/check-deps.js && node tools/check-diagram-libs.js && node tools/smoke.js && node tools/quiz-smoke.js && node tools/build-host.js && node e2e/check.js",
+    "test": "npm run test:unit && npm run test:teaching && node tools/check-deps.js && node tools/check-diagram-libs.js && node tools/smoke.js && node tools/build-host.js && node e2e/check.js",
     "pack:marktext": "node tools/build-host.js && node tools/pack-marktext.js"
   },
   "devDependencies": {

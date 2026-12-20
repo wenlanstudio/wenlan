@@ -15,7 +15,7 @@
     { "code": "QUIZ_JSON_FIELD", "line": 7, "verb": "quiz-multi" },
     { "code": "QUIZ_ANSWER_OUT_OF_RANGE", "line": 11, "verb": "quiz-single" },
     { "code": "BAD_ENUM", "line": 15, "verb": "quiz-single" },
-    { "code": "QUIZ_NO_ANSWER", "line": 15, "verb": "quiz-single" },
+    { "code": "QUIZ_BAD_ANSWER", "line": 15, "verb": "quiz-single" },
     { "code": "QUIZ_NO_ANSWER", "line": 19, "verb": "quiz-fill" },
     { "code": "BAD_ENUM", "line": 23, "verb": "quiz-single" },
     { "code": "QUIZ_KP_PATH", "line": 27, "verb": "quiz-single" },
